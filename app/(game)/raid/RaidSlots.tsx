@@ -30,13 +30,17 @@ import { assetUrl } from '@/lib/asset-versions';
 
 import { claimAllRaidRewardsAction, openRaidAction } from './actions';
 import { DEFAULT_RAID_OPEN_PREFS, type RaidOpenPrefs } from '@/lib/game/raid/open-prefs';
+import { RAID_SEG_COOKIE } from '@/lib/game/raid/seg-cookie';
 
 /** 참여 가능한 레이드 세그먼트 키 — 주소 ?seg= 값과 같다(all은 주소에 안 적는다). */
 type OpenSeg = 'all' | 'invite' | 'guild' | 'friend';
 const OPEN_SEGS: readonly OpenSeg[] = ['all', 'invite', 'guild', 'friend'];
-function isOpenSeg(v: string | null): v is OpenSeg {
-  return v !== null && (OPEN_SEGS as readonly string[]).includes(v);
+function isOpenSeg(v: string | null | undefined): v is OpenSeg {
+  return v != null && (OPEN_SEGS as readonly string[]).includes(v);
 }
+/** 고른 탭은 기기마다 기억한다(2026-11-28 IIIIIIII #P68wh9j6 건의). localStorage가 아니라 쿠키인 이유 —
+ * 서버 렌더가 처음부터 그 탭으로 그려야 '전체'가 잠깐 보였다 바뀌는 깜빡임·하이드레이션 어긋남이 없다(page.tsx가 읽음).
+ * 기억한 탭이 비어 있어도 그 탭으로 연다(사용자 결정). */
 
 /**
  * 슬롯 셀 — 활성 레이드와 정산 대기(미수령 보상)를 한 목록에서 표현(grow 패턴).
@@ -333,6 +337,7 @@ export function RaidSlots({
   openPrefs = DEFAULT_RAID_OPEN_PREFS,
   openRaids = [],
   nowIso,
+  savedSeg,
 }: {
   cells: RaidSlotCell[];
   /** 동시 진행 한도(오늘 산 +1회 포함). 칸 수 = 한도와 셀 수 중 큰 쪽(정산 안 한 채 새로 연 경우 넘칠 수 있다). */
@@ -349,18 +354,21 @@ export function RaidSlots({
   openRaids?: FriendRaid[];
   /** 서버 렌더 시각 — 보정 시계의 출발점. */
   nowIso: string;
+  /** 기기에 기억한 탭(쿠키 원문) — 검증은 여기서 한다. */
+  savedSeg?: string;
 }) {
   const router = useRouter();
   const { showError, showHeaderToast } = useResourceToast();
   // 참여 가능한 레이드 세그먼트(전체/초대/길드/친구) — 고른 탭은 주소(?seg=)에 적어 둔다(2026-10-22, 유저 문의).
   // 화면 안 state만으로는 상세에 들어갔다 뒤로 오면 목록이 다시 그려지며 전체로 돌아갔다. replaceState라
   // 탭 전환이 기록을 쌓지 않고, 상세의 뒤로가기(router.back)가 ?seg= 그대로의 목록으로 돌아온다.
-  // 다른 화면에서 /raid로 새로 들어오면 주소에 seg가 없어 전체에서 시작한다(이전과 같음).
+  // 다른 화면에서 /raid로 새로 들어오면 주소에 seg가 없으니 기기에 기억한 탭(쿠키, 11-28)으로 연다. 주소가 있으면 주소가 우선.
   const sp = useSearchParams();
   const segParam = sp.get('seg');
-  const [seg, setSeg] = useState<OpenSeg>(isOpenSeg(segParam) ? segParam : 'all');
+  const [seg, setSeg] = useState<OpenSeg>(isOpenSeg(segParam) ? segParam : isOpenSeg(savedSeg) ? savedSeg : 'all');
   const changeSeg = (k: OpenSeg) => {
     setSeg(k);
+    document.cookie = `${RAID_SEG_COOKIE}=${k}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
     window.history.replaceState(null, '', k === 'all' ? '/raid' : `/raid?seg=${k}`);
   };
   const [pending, startTransition] = useTransition();

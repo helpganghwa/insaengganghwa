@@ -1,3 +1,4 @@
+import { cookies } from 'next/headers';
 import { and, desc, eq, gt, gte, inArray, isNull, ne, sql } from 'drizzle-orm';
 
 import { getSessionUserId } from '@/lib/auth/session';
@@ -21,6 +22,7 @@ import { kstDateString, kstStartOfDay } from '@/lib/kst';
 import type { RaidBoss } from '@/lib/game/raid/bosses';
 import { raidFreeOpenActive } from '@/lib/game/raid/free-open';
 import { raidOpenPrefsFrom } from '@/lib/game/raid/open-prefs';
+import { RAID_SEG_COOKIE } from '@/lib/game/raid/seg-cookie';
 
 import { getReceivedInvites } from '@/lib/game/raid/invite';
 
@@ -363,6 +365,7 @@ export default async function RaidPage() {
         openPrefs={openPrefs}
         openRaids={openRaids}
         nowIso={new Date().toISOString()}
+        savedSeg={(await cookies()).get(RAID_SEG_COOKIE)?.value}
       />
     </div>
   );
