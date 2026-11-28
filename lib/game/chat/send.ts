@@ -97,6 +97,7 @@ export async function sendChatCore(
             body: chatMessages.body,
             hiddenAt: chatMessages.hiddenAt,
             deletedAt: chatMessages.deletedAt,
+            mentions: chatMessages.mentions,
             nickname: characters.nickname,
           })
           .from(chatMessages)

@@ -3,6 +3,8 @@ import 'server-only';
 import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
+import { replyExcerpt } from './reply-excerpt';
+
 import { db } from '@/lib/db/client';
 import { chatBlocks, chatMessages, chatReports } from '@/lib/db/schema/chat';
 import { friendLinks } from '@/lib/db/schema/friends';
@@ -39,20 +41,25 @@ export type ChatReplyRef =
   | { id: string; uid: string; nick: string; body: string }
   | { id: string; gone: 'deleted' | 'unavailable' };
 
-/** 인용 본문 길이 — 한 줄 말줄임이라 길게 보낼 이유가 없다(페이로드 절약). */
-export const CHAT_REPLY_EXCERPT = 40;
+export { CHAT_REPLY_EXCERPT } from './reply-excerpt';
 
 /** 원문 행 → 인용. 없음(정리·탈퇴)·운영 숨김=unavailable, 본인 삭제=deleted. */
 export function toReplyRef(
   replyToId: bigint | null,
-  orig: { userId: string | null; body: string | null; hiddenAt: Date | null; deletedAt: Date | null } | null,
+  orig: {
+    userId: string | null;
+    body: string | null;
+    hiddenAt: Date | null;
+    deletedAt: Date | null;
+    mentions?: unknown;
+  } | null,
   nickOf: (uid: string) => string | undefined,
 ): ChatReplyRef | undefined {
   if (replyToId === null) return undefined;
   const id = String(replyToId);
   if (!orig || !orig.userId || orig.body === null || orig.hiddenAt) return { id, gone: 'unavailable' };
   if (orig.deletedAt) return { id, gone: 'deleted' };
-  return { id, uid: orig.userId, nick: nickOf(orig.userId) ?? '대장장이', body: orig.body.slice(0, CHAT_REPLY_EXCERPT) };
+  return { id, uid: orig.userId, nick: nickOf(orig.userId) ?? '대장장이', body: replyExcerpt(orig.body, normMentions(orig.mentions)) };
 }
 
 /** 발신자 표시 메타 — /api/chat/recent 정규화 응답의 users 값(감사 C). DTO에서 분리. */
@@ -332,6 +339,7 @@ export async function getRecentChat(
         rqBody: rq.body,
         rqHiddenAt: rq.hiddenAt,
         rqDeletedAt: rq.deletedAt,
+        rqMentions: rq.mentions,
       })
       .from(chatMessages)
       .leftJoin(rq, and(eq(rq.id, chatMessages.replyToId), eq(rq.serverId, serverId)))
@@ -374,12 +382,13 @@ export async function getRecentChat(
         body: r.deletedAt ? CHAT_DELETED_BODY : r.body,
         createdAt: r.createdAt.toISOString(),
         ...(r.deletedAt ? { deleted: true } : {}),
-        ...(r.replyToId !== null
+        // 본인이 지운 답장은 인용 줄도 감춘다(11-28) — 자리표시 위에 원문 인용만 남아 있으면 어색하다.
+        ...(r.replyToId !== null && !r.deletedAt
           ? {
               reply: toReplyRef(
                 r.replyToId,
                 r.rqUserId
-                  ? { userId: r.rqUserId, body: r.rqBody, hiddenAt: r.rqHiddenAt, deletedAt: r.rqDeletedAt }
+                  ? { userId: r.rqUserId, body: r.rqBody, hiddenAt: r.rqHiddenAt, deletedAt: r.rqDeletedAt, mentions: r.rqMentions }
                   : null,
                 (uid) => fields.get(uid)?.nickname,
               ),

@@ -12,6 +12,7 @@ import { type FaceBox } from '@/components/faceCrop';
 import { TitleTag } from '@/components/TitleTag';
 import type { ChatMessageDto, ChatReplyRef, ChatUserMeta } from '@/lib/game/chat/service';
 import { CHAT_DELETED_BODY } from '@/lib/game/chat/filter';
+import { replyExcerpt } from '@/lib/game/chat/reply-excerpt';
 
 /** 정규화 응답 조립용 빈 메타 — 시스템 라인/미등재 유저(종전 sys DTO의 빈 값과 동일). */
 const EMPTY_CHAT_USER_META: ChatUserMeta = {
@@ -165,7 +166,7 @@ type MiniProfile = {
 
 /** 답장 원문 → 인용(0254). 낙관 렌더용 — 서버 확정본이 오면 서버 값으로 바뀐다. */
 function replyRefOf(m: ChatMessageDto): ChatReplyRef {
-  return { id: m.id, uid: m.userId, nick: m.nickname, body: m.body.slice(0, 40) };
+  return { id: m.id, uid: m.userId, nick: m.nickname, body: replyExcerpt(m.body, m.mentions) };
 }
 
 /** 원문이 삭제·숨김되면 그 원문을 인용한 답장의 인용 줄만 회색 문구로 바꾼다. */
@@ -891,7 +892,7 @@ export function ChatDock() {
   const markDeleted = useCallback((id: string) => {
     const mark = (m: ChatMessageDto): ChatMessageDto =>
       m.id === id && !m.deleted
-        ? { ...m, body: CHAT_DELETED_BODY, mentions: null, deleted: true }
+        ? { ...m, body: CHAT_DELETED_BODY, mentions: null, deleted: true, reply: undefined } // 지운 답장은 인용 줄도 감춘다
         : goneQuote(m, id, 'deleted');
     const touches = (list: ChatMessageDto[]) => list.some((m) => m.id === id || m.reply?.id === id);
     setMessages((prev) => (touches(prev) ? prev.map(mark) : prev));
