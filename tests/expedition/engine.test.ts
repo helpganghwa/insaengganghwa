@@ -143,7 +143,10 @@ describe('expedition engine — 슬롯', () => {
     expect(effectiveSlots(24000)).toBe(9);
     expect(effectiveSlots(26999)).toBe(9);
     expect(effectiveSlots(27000)).toBe(10);
-    expect(effectiveSlots(999999)).toBe(10);
+    expect(effectiveSlots(29999)).toBe(10);
+    expect(effectiveSlots(30000)).toBe(11); // 2026-11-29 11~12칸
+    expect(effectiveSlots(33000)).toBe(12);
+    expect(effectiveSlots(999999)).toBe(12);
   });
   it('상수 참조 무결(엔진↔밸런스)', () => {
     expect(EXPEDITION_HOURS).toBe(8);

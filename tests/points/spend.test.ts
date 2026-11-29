@@ -233,15 +233,15 @@ describe.skipIf(skip)('포인트 쓰기 — DB 통합(스테이징 테스트 계
   it('추가 파견: 어제 산 미출발 오퍼는 진입(ensureOffers) 때 사라지고, 오늘 산 오퍼는 남는다', async () => {
     const [stale] = (await testDb.execute(sql`
       insert into expeditions (user_id, server_id, slot, region, difficulty, duration_ms, reward, rolled_at)
-      select ${U}::uuid, ${S}, 99, 'swamp', 'normal', 28800000, '{"kind":"dia","diamond":1}'::jsonb, now() - interval '1 day'
-      where not exists (select 1 from expeditions where user_id=${U}::uuid and server_id=${S} and slot=99 and status in ('offer','running'))
+      select ${U}::uuid, ${S}, 199, 'swamp', 'normal', 28800000, '{"kind":"dia","diamond":1}'::jsonb, now() - interval '1 day'
+      where not exists (select 1 from expeditions where user_id=${U}::uuid and server_id=${S} and slot=199 and status in ('offer','running'))
       returning id::text as id`)) as unknown as { id: string }[];
-    if (!stale) return; // 99번 칸이 쓰이는 중이면 건드리지 않는다
+    if (!stale) return; // 199번 칸이 쓰이는 중이면 건드리지 않는다
     await setMp(50);
     try {
       const r = await buyExtra(U, S, { item: 'expedition', kind: 'melee', key: key() });
       await ensureOffers(U, S);
-      const left = (await testDb.execute(sql`select slot from expeditions where user_id=${U}::uuid and server_id=${S} and slot in (99, ${r.slots[0]!}) and status='offer'`)) as unknown as { slot: number }[];
+      const left = (await testDb.execute(sql`select slot from expeditions where user_id=${U}::uuid and server_id=${S} and slot in (199, ${r.slots[0]!}) and status='offer'`)) as unknown as { slot: number }[];
       expect(left.map((x) => Number(x.slot))).toEqual(r.slots);
     } finally {
       await testDb.execute(sql`delete from expeditions where user_id=${U}::uuid and server_id=${S} and slot > 5 and status='offer'`);

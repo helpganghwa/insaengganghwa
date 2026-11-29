@@ -902,16 +902,17 @@ export const FIRST_MILESTONES: readonly { key: string; metric: FirstMilestoneMet
 /* ═══════════════════════ 파견 (정본: docs/EXPEDITION.md, v1) ═══════════════════════ */
 /* 모든 수치는 확률 공시(/probability §파견)와 1:1 — 변경 시 BALANCE.md·공시 동기(§33). */
 
-/** 동시 파견 슬롯 수(유저×서버) — 전부 합산 강화로 해금(EXPEDITION_SLOT_UNLOCKS). 일일 시작 상한 없음(2026-08-28). 5칸째는 2026-09-09, 6칸째는 2026-10-29, 7~10칸은 2026-11-27 추가.
- * 10이 해금 칸의 끝 — 11번부터는 추가 파견 칸 구역(EXPEDITION_EXTRA_SLOT_BASE)이라 더 늘리려면 0248처럼 추가 칸 번호를 먼저 옮겨야 한다. */
-export const EXPEDITION_SLOTS = 10;
+/** 동시 파견 슬롯 수(유저×서버) — 전부 합산 강화로 해금(EXPEDITION_SLOT_UNLOCKS). 일일 시작 상한 없음(2026-08-28). 5칸째는 2026-09-09, 6칸째는 2026-10-29, 7~10칸은 2026-11-27, 11~12칸은 2026-11-29 추가.
+ * 해금 칸은 EXPEDITION_EXTRA_SLOT_BASE(100)까지 늘릴 수 있다 — 추가 파견 칸 번호는 0256이 101번부터로 옮겼다. */
+export const EXPEDITION_SLOTS = 12;
 /**
  * 추가 파견 칸(2026-10-10, POINT-SHOP §6) — 대난투 포인트·마일리지로 산 '오늘만 쓰는' 칸. 번호는 해금 칸과 분리된 구역
- * **EXPEDITION_EXTRA_SLOT_BASE+1(=11)부터**, 산 순서가 아니라 그때 비어 있는 가장 작은 번호(어제 산 칸의 진행 중 파견이 번호를 쥐고 있을 수 있다).
+ * **EXPEDITION_EXTRA_SLOT_BASE+1(=101)부터**, 산 순서가 아니라 그때 비어 있는 가장 작은 번호(어제 산 칸의 진행 중 파견이 번호를 쥐고 있을 수 있다).
  * 화면에는 번호 대신 '추가 파견'. 2026-10-29 6칸 추가 때 "해금 칸 바로 뒤(6부터)"에서 분리 — 해금 칸이 늘 때마다 번호가 겹치지 않게
- * 10까지는 해금 칸 예약 구역으로 비워 둔다. 옛 6~8번 추가 칸 행은 0248이 +5 renumber(코드보다 먼저 적용).
+ * 해금 칸 예약 구역을 비워 둔다. 옛 6~8번 추가 칸 행은 0248이 +5 renumber(11번부터), 2026-11-29 12칸 확장 때 0256이 11~100번을 +90
+ * renumber(101번부터) — 둘 다 코드보다 먼저 적용. 100까지 예약해 두어 앞으로 해금 칸을 늘려도 번호 이동이 필요 없다.
  */
-export const EXPEDITION_EXTRA_SLOT_BASE = 10;
+export const EXPEDITION_EXTRA_SLOT_BASE = 100;
 export const isExtraExpeditionSlot = (slot: number): boolean => slot > EXPEDITION_EXTRA_SLOT_BASE;
 
 /** 파견지 6종 — zones.region 코드 재사용(전부 즉시 개방, 게이트 없음). */
@@ -950,6 +951,8 @@ export const EXPEDITION_DAILY_LIMIT_SINCE_ISO = '2026-09-01T01:29:30.000Z';
  * 2026-11-27 7~10칸 추가(18k/21k/24k/27k, 3,000 간격 유지 — 사용자 A안) — 지인(26.3k) 재요청. 7일 활동 440명 중 15k 이상은
  * 지인·세이렌느(16.7k)뿐이라 즉시 효과는 지인 +3칸(≈ 💎3,000/일, 전체 파견 유입의 약 3%). 대성공 식은 그대로(상한 35%).
  * 파견 화면은 잠긴 칸 중 **다음 1칸만** 보여 준다(lib/game/expedition/queries.ts) — 10칸이면 초반 유저에게 잠긴 카드 9장이 늘어서던 것.
+ * 2026-11-29 11·12칸 추가(30k/33k, 3,000 간격 유지 — 사용자 지시 '최대 12칸까지 일단'). 실측(11-29 prod): 합산 1.2만대가 3k를 올리는 데
+ * 20일→40일로 구간마다 약 두 배, 지인 24k→26.3k는 32일 — 간격 고정이어도 칸 증가가 저절로 느려진다. 공지에는 칸 수를 적지 않는다(사용자).
  */
 export const EXPEDITION_SLOT_UNLOCKS: readonly { slot: number; enhanceSum: number }[] = [
   { slot: 1, enhanceSum: 0 },
@@ -962,6 +965,8 @@ export const EXPEDITION_SLOT_UNLOCKS: readonly { slot: number; enhanceSum: numbe
   { slot: 8, enhanceSum: 21_000 },
   { slot: 9, enhanceSum: 24_000 },
   { slot: 10, enhanceSum: 27_000 },
+  { slot: 11, enhanceSum: 30_000 },
+  { slot: 12, enhanceSum: 33_000 },
 ] as const;
 /** 합산 강화 → 열린 슬롯 수(0~EXPEDITION_SLOTS). */
 export function expeditionSlotsFor(enhanceSum: number): number {
