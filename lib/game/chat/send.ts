@@ -181,69 +181,39 @@ export async function sendChatCore(
   // 도전 과제 '채팅 메시지 보내기'(2026-07-21) — 메시지는 7일 보존이라 영구 마킹으로 기록.
   await markChallengeEvent(db, userId, serverId, 'chat_send');
 
-  // 알림 대상 — 멘션(최대 3명) + 답장 받은 사람(0254). 둘 다면 답장으로 한 번만.
-  type PushTarget = { uid: string; kind: 'mention' | 'reply' };
-  const replyUid = reply && 'uid' in reply && reply.uid !== userId ? reply.uid : null;
-  let pushTargets: PushTarget[] = [
-    ...(replyUid ? [{ uid: replyUid, kind: 'reply' as const }] : []),
-    ...mentionTargets.filter((t) => t.uid !== replyUid).map((t) => ({ uid: t.uid, kind: 'mention' as const })),
-  ];
-  // 길드 채널 답장 — 원문 작성자가 그새 길드를 떠났으면 볼 수 없는 메시지의 알림이 된다(멘션과 같은 규칙).
-  if (replyUid && guildId) {
-    try {
-      const [still] = await db
-        .select({ uid: guildMembers.userId })
-        .from(guildMembers)
-        .where(
-          and(eq(guildMembers.serverId, serverId), eq(guildMembers.guildId, guildId), eq(guildMembers.userId, replyUid)),
-        )
-        .limit(1);
-      if (!still) pushTargets = pushTargets.filter((t) => t.uid !== replyUid);
-    } catch {
-      /* 조회 실패 — 발송이 낫다고 보고 진행 */
-    }
-  }
+  // 알림은 멘션만(최대 3명) — 답장은 알림을 보내지 않는다(2026-11-29 사용자 결정: 알림은 멘션으로만).
+  let pushTargets = mentionTargets.map((t) => t.uid);
   if (pushTargets.length > 0) {
     // 나를 차단한 유저에게는 푸시 미발송 — 차단 우회 알림 채널 방지(2026-07-22).
     try {
       const blockers = await db
         .select({ uid: chatBlocks.userId })
         .from(chatBlocks)
-        .where(and(eq(chatBlocks.blockedUserId, userId), inArray(chatBlocks.userId, pushTargets.map((t) => t.uid))));
+        .where(and(eq(chatBlocks.blockedUserId, userId), inArray(chatBlocks.userId, pushTargets)));
       const blockerSet = new Set(blockers.map((b) => b.uid));
-      pushTargets = pushTargets.filter((t) => !blockerSet.has(t.uid));
+      pushTargets = pushTargets.filter((uid) => !blockerSet.has(uid));
     } catch {
       // 차단 조회 실패 — 푸시 스킵보다 발송이 낫다고 보고 진행.
     }
   }
   if (pushTargets.length > 0) {
     // 경계규칙 1 — 이 채널의 서버가 활성(last_server_id)인 유저에게만. 다른 서버에서 플레이
-    // 중인 유저에게 타 서버 채팅 알림은 오알림이다(조회 실패 시엔 발송이 낫다고 보고 진행).
+    // 중인 유저에게 타 서버 채팅 멘션 푸시는 오알림이다(조회 실패 시엔 발송이 낫다고 보고 진행).
     try {
-      const active = new Set(await filterByActiveServer(pushTargets.map((t) => t.uid), serverId));
-      pushTargets = pushTargets.filter((t) => active.has(t.uid));
+      const active = new Set(await filterByActiveServer(pushTargets, serverId));
+      pushTargets = pushTargets.filter((uid) => active.has(uid));
     } catch {
       /* keep unfiltered */
     }
   }
-  // 멘션은 거른 뒤 최대 3명(기존 규칙) — 답장 대상은 별도로 항상 포함.
-  {
-    let n = 0;
-    pushTargets = pushTargets.filter((t) => t.kind === 'reply' || ++n <= 3);
-  }
   if (pushTargets.length > 0) {
-    const where = channel === 'guild' ? '길드 ' : '';
     await Promise.all(
-      pushTargets.map((t) =>
-        sendPushToUser(t.uid, {
-          title:
-            t.kind === 'reply'
-              ? `💬 ${message.nickname}님이 ${where}채팅에서 답장했어요`
-              : `💬 ${message.nickname}님이 ${where}채팅에서 언급했어요`,
+      pushTargets.slice(0, 3).map((uid) =>
+        sendPushToUser(uid, {
+          title: `💬 ${message.nickname}님이 ${channel === 'guild' ? '길드 ' : ''}채팅에서 언급했어요`,
           body: body.slice(0, 60),
           url: `/?chat=${channel}`,
           serverId,
-          // 멘션과 같은 묶음·같은 설정 토글 — 답장도 '나를 부른 채팅'이다.
           tag: 'chat-mention',
           category: 'chat_mention',
         }).catch(() => null),
