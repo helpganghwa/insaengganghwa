@@ -86,5 +86,41 @@ const BG: Record<string, string> = {
 const tasks: Promise<void>[] = [];
 if (only.includes('boss')) for (const [k, d] of Object.entries(BOSS)) tasks.push(pro(`boss-${k}`, `${d}, ${STYLE_SOLEMN}, ${PAL}, ${STYLE_FRONT}`, 256, 256, true, true));
 if (only.includes('bg')) for (const [k, d] of Object.entries(BG)) tasks.push(pro(`bg-${k}`, `${d}, ${STYLE_BG}`, 400, 240, false, false));
+
+// 2차(12-01 사용자: 배경 B 협곡 확정, 다른 컨셉으로 더) — 머리 다섯이 색으로 확실히 갈리게, 협곡 초록에 묻히지 않는 몸 색.
+const FIVE =
+  'exactly five heads on five long necks rising from one body in a symmetrical fan, the center head is the largest';
+const R2: Record<string, [string, string]> = {
+  elemental: [
+    `colossal hydra rising out of water, ${FIVE} and wears an ornate gold crown, the four side heads have strongly different colors: far left head pure white ice with frost crystal crest, inner left head bright gold with crackling yellow lightning horns, inner right head heavy grey granite stone plates, far right head deep sapphire blue with flowing water fins, broad chest with bronze armor plates and a round gold medallion`,
+    'refined palette of jade green body, pure white, bright gold, granite grey and sapphire blue, elegant and luxurious',
+  ],
+  crystal: [
+    `colossal crystal hydra rising out of water, ${FIVE} with a crown of emerald gemstones, its body covered in polished jade crystal scales, each side head made of a different gemstone: clear diamond white, golden topaz, dark smoky quartz, deep blue sapphire, glowing facets catching light, gold filigree bands around the necks`,
+    'refined palette of jade, diamond white, topaz gold, smoky grey and sapphire blue, elegant and luxurious, jewel-like',
+  ],
+  ivory: [
+    `colossal sacred river hydra in an oriental style rising out of water, ${FIVE} with long flowing whiskers and a gold crown, body of pale ivory white scales with gold edges, long flowing manes on each neck in different colors: icy pale blue, golden yellow, slate grey, deep sea blue, and jade green on the center head, gold ornaments on the chest`,
+    'refined palette of ivory white, antique gold and soft jewel tones, elegant and luxurious',
+  ],
+  bronze: [
+    `colossal armored temple guardian hydra rising out of water, ${FIVE} and wears a tall gold crown, the whole body covered in ornate aged bronze armor over dark scales, each side head wears a different metal mask with a colored glowing gem: white frost gem, yellow lightning gem, grey stone gem, blue water gem, a large jade gem on the chest plate`,
+    'refined palette of aged bronze, dark charcoal scales, antique gold and small bright jewel glows, elegant and luxurious',
+  ],
+};
+if (only.includes('r2')) for (const [k, [d, pal]] of Object.entries(R2)) tasks.push(pro(`r2-${k}`, `${d}, ${STYLE_SOLEMN}, ${pal}, ${STYLE_FRONT}`, 256, 256, true, true));
+
+// 3차(12-01 사용자: 히드라 말고 다른 컨셉도 한두 가지) — 정면에서 부위 5곳이 갈리는 모양.
+const R3: Record<string, [string, string]> = {
+  fox: [
+    'colossal sacred five-tailed fox spirit sitting upright facing the viewer, noble calm face with glowing gold eyes, pure white fur with antique gold markings and a small gold ornament on its brow, exactly five huge fluffy tails fanned out symmetrically behind it like a peacock display, each tail tip glowing a clearly different color: icy white blue, bright gold, deep jade green, sapphire blue, soft crimson, both front paws together in front',
+    'refined palette of snow white, antique gold and soft jewel tone glows, elegant and luxurious',
+  ],
+  turtle: [
+    'colossal ancient fortress turtle standing in shallow water facing the viewer, a huge head with wise glowing gold eyes, two massive front legs, on its great domed shell stands a stone fortress with three distinct towers: a tall central keep with a gold roof, a left watchtower with a blue roof, a right watchtower with a red roof, stone walls and small banners, moss and vines on the shell',
+    'refined palette of weathered stone grey, aged bronze shell, moss green and colored tower roofs, elegant and luxurious',
+  ],
+};
+if (only.includes('r3')) for (const [k, [d, pal]] of Object.entries(R3)) tasks.push(pro(`r3-${k}`, `${d}, ${STYLE_SOLEMN}, ${pal}, ${STYLE_FRONT}`, 256, 256, true, true));
 const res = await Promise.allSettled(tasks);
 for (const r of res) if (r.status === 'rejected') console.error('✗', r.reason?.message ?? r.reason);

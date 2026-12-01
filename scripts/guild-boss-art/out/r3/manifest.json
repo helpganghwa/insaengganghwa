@@ -1,0 +1,16 @@
+{
+ "r3-fox": {
+  "kind": "pro+style",
+  "prompt": "colossal sacred five-tailed fox spirit sitting upright facing the viewer, noble calm face with glowing gold eyes, pure white fur with antique gold markings and a small gold ornament on its brow, exactly five huge fluffy tails fanned out symmetrically behind it like a peacock display, each tail tip glowing a clearly different color: icy white blue, bright gold, deep jade green, sapphire blue, soft crimson, both front paws together in front, majestic solemn colossal boss monster, dignified calm noble gaze, awe-inspiring overwhelming presence, grand imposing scale, glowing gold eyes, detailed pixel art rendering with rich texture and shading, not gory, all-ages, refined palette of snow white, antique gold and soft jewel tone glows, elegant and luxurious, pixel art game boss sprite, full body, perfectly symmetrical front view facing the viewer, centered, clean readable silhouette, refined elegant detailed pixel art, no text",
+  "files": [
+   "scripts/guild-boss-art/out/r3/r3-fox/0.png"
+  ]
+ },
+ "r3-turtle": {
+  "kind": "pro+style",
+  "prompt": "colossal ancient fortress turtle standing in shallow water facing the viewer, a huge head with wise glowing gold eyes, two massive front legs, on its great domed shell stands a stone fortress with three distinct towers: a tall central keep with a gold roof, a left watchtower with a blue roof, a right watchtower with a red roof, stone walls and small banners, moss and vines on the shell, majestic solemn colossal boss monster, dignified calm noble gaze, awe-inspiring overwhelming presence, grand imposing scale, glowing gold eyes, detailed pixel art rendering with rich texture and shading, not gory, all-ages, refined palette of weathered stone grey, aged bronze shell, moss green and colored tower roofs, elegant and luxurious, pixel art game boss sprite, full body, perfectly symmetrical front view facing the viewer, centered, clean readable silhouette, refined elegant detailed pixel art, no text",
+  "files": [
+   "scripts/guild-boss-art/out/r3/r3-turtle/0.png"
+  ]
+ }
+}

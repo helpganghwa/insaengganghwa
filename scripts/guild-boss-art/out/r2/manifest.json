@@ -1,0 +1,30 @@
+{
+ "r2-ivory": {
+  "kind": "pro+style",
+  "prompt": "colossal sacred river hydra in an oriental style rising out of water, exactly five heads on five long necks rising from one body in a symmetrical fan, the center head is the largest with long flowing whiskers and a gold crown, body of pale ivory white scales with gold edges, long flowing manes on each neck in different colors: icy pale blue, golden yellow, slate grey, deep sea blue, and jade green on the center head, gold ornaments on the chest, majestic solemn colossal boss monster, dignified calm noble gaze, awe-inspiring overwhelming presence, grand imposing scale, glowing gold eyes, detailed pixel art rendering with rich texture and shading, not gory, all-ages, refined palette of ivory white, antique gold and soft jewel tones, elegant and luxurious, pixel art game boss sprite, full body, perfectly symmetrical front view facing the viewer, centered, clean readable silhouette, refined elegant detailed pixel art, no text",
+  "files": [
+   "scripts/guild-boss-art/out/r2/r2-ivory/0.png"
+  ]
+ },
+ "r2-elemental": {
+  "kind": "pro+style",
+  "prompt": "colossal hydra rising out of water, exactly five heads on five long necks rising from one body in a symmetrical fan, the center head is the largest and wears an ornate gold crown, the four side heads have strongly different colors: far left head pure white ice with frost crystal crest, inner left head bright gold with crackling yellow lightning horns, inner right head heavy grey granite stone plates, far right head deep sapphire blue with flowing water fins, broad chest with bronze armor plates and a round gold medallion, majestic solemn colossal boss monster, dignified calm noble gaze, awe-inspiring overwhelming presence, grand imposing scale, glowing gold eyes, detailed pixel art rendering with rich texture and shading, not gory, all-ages, refined palette of jade green body, pure white, bright gold, granite grey and sapphire blue, elegant and luxurious, pixel art game boss sprite, full body, perfectly symmetrical front view facing the viewer, centered, clean readable silhouette, refined elegant detailed pixel art, no text",
+  "files": [
+   "scripts/guild-boss-art/out/r2/r2-elemental/0.png"
+  ]
+ },
+ "r2-bronze": {
+  "kind": "pro+style",
+  "prompt": "colossal armored temple guardian hydra rising out of water, exactly five heads on five long necks rising from one body in a symmetrical fan, the center head is the largest and wears a tall gold crown, the whole body covered in ornate aged bronze armor over dark scales, each side head wears a different metal mask with a colored glowing gem: white frost gem, yellow lightning gem, grey stone gem, blue water gem, a large jade gem on the chest plate, majestic solemn colossal boss monster, dignified calm noble gaze, awe-inspiring overwhelming presence, grand imposing scale, glowing gold eyes, detailed pixel art rendering with rich texture and shading, not gory, all-ages, refined palette of aged bronze, dark charcoal scales, antique gold and small bright jewel glows, elegant and luxurious, pixel art game boss sprite, full body, perfectly symmetrical front view facing the viewer, centered, clean readable silhouette, refined elegant detailed pixel art, no text",
+  "files": [
+   "scripts/guild-boss-art/out/r2/r2-bronze/0.png"
+  ]
+ },
+ "r2-crystal": {
+  "kind": "pro+style",
+  "prompt": "colossal crystal hydra rising out of water, exactly five heads on five long necks rising from one body in a symmetrical fan, the center head is the largest with a crown of emerald gemstones, its body covered in polished jade crystal scales, each side head made of a different gemstone: clear diamond white, golden topaz, dark smoky quartz, deep blue sapphire, glowing facets catching light, gold filigree bands around the necks, majestic solemn colossal boss monster, dignified calm noble gaze, awe-inspiring overwhelming presence, grand imposing scale, glowing gold eyes, detailed pixel art rendering with rich texture and shading, not gory, all-ages, refined palette of jade, diamond white, topaz gold, smoky grey and sapphire blue, elegant and luxurious, jewel-like, pixel art game boss sprite, full body, perfectly symmetrical front view facing the viewer, centered, clean readable silhouette, refined elegant detailed pixel art, no text",
+  "files": [
+   "scripts/guild-boss-art/out/r2/r2-crystal/0.png"
+  ]
+ }
+}
