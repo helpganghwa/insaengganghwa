@@ -97,8 +97,9 @@ function SecondaryButton({ children, className = '', ...p }: React.ButtonHTMLAtt
 function Tablet({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   return <div className={`wbg-tablet rounded-xl px-3 py-2.5 ${className}`}>{children}</div>;
 }
-function Roman({ i }: { i: number }) {
-  return <span className="wbg-engr w-4 shrink-0 text-center font-black">{['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ'][i] ?? i + 1}</span>;
+function RankNum({ i }: { i: number }) {
+  // 로마 숫자(Ⅰ Ⅱ)는 앱 글꼴에 없어 다른 글꼴로 대체돼 어색했다(12-01 사용자 '폰트가 이상해') — 숫자 그대로, 금빛으로.
+  return <span className="wbg-engr w-4 shrink-0 text-center font-black">{i + 1}</span>;
 }
 /** 흐르는 물결 막대. */
 function Ripple({ pct, color }: { pct: number; color: string }) {
@@ -116,7 +117,7 @@ function remain(ms: number): string {
   return h > 0 ? `마감까지 ${h}시간 ${m % 60}분` : `마감까지 ${m}분`;
 }
 
-export type HydraFx = { idle: string; masks: Record<GuildPart, string> };
+export type HydraFx = { idle: string; masks: Record<GuildPart, string>; outlines: Record<GuildPart, string> };
 
 /** 무대 — 협곡(눌러 어둡게) + 전신 보스(대기 9프레임) + 고른 머리 테두리(마스크) + 표식 + 누르는 영역. */
 function HydraStage({
@@ -150,9 +151,12 @@ function HydraStage({
       <div className={`absolute bottom-0 ${ended ? 'opacity-50 grayscale' : ''}`} style={{ left, width: BOSS, height: BOSS }}>
         <div className={`wbg-idle wbg-fade absolute inset-0 transition-[filter] duration-200 ${sel && dimOthers ? 'wbg-dim' : 'wbg-lit'}`} style={{ backgroundImage: `url(${fx.idle})` }} />
         {sel ? (
-          <div key={sel} className="wbg-glow absolute inset-0">
-            <div className="wbg-idle wbg-mask absolute inset-0" style={{ backgroundImage: `url(${fx.idle})`, WebkitMaskImage: `url(${fx.masks[sel]})`, maskImage: `url(${fx.masks[sel]})` }} />
-          </div>
+          <>
+            {/* 고른 머리 밝게(부드러운 마스크 — 목 아래로 흐려짐) */}
+            <div key={`m${sel}`} className="wbg-idle wbg-mask absolute inset-0" style={{ backgroundImage: `url(${fx.idle})`, WebkitMaskImage: `url(${fx.masks[sel]})`, maskImage: `url(${fx.masks[sel]})` }} />
+            {/* 금빛 윤곽선 — 그림이 배경과 맞닿는 곳만(정확한 테두리) */}
+            <div key={`o${sel}`} className="wbg-idle wbg-outline absolute inset-0" style={{ backgroundImage: `url(${fx.outlines[sel]})` }} />
+          </>
         ) : null}
         {flags
           ? GUILD_PARTS.map((p) => {
@@ -397,7 +401,7 @@ function PartPanel({ d, sel }: { d: GuildBossDetail; sel: GuildPart | null }) {
             const c = colorOf(g, s.guildId);
             return (
               <div key={s.guildId} className={`flex items-center gap-2 ${s.guildId === gid ? '-mx-1 rounded-md bg-emerald-500/10 px-1' : ''}`}>
-                <Roman i={i} />
+                <RankNum i={i} />
                 <span className="w-14 shrink-0 truncate font-bold" style={{ color: c }}>
                   {g?.name ?? ''}
                 </span>
@@ -429,7 +433,7 @@ function RankingTablet({ d }: { d: GuildBossDetail }) {
             const g = d.guilds[r.guildId];
             return (
               <div key={r.guildId} className={`flex items-center gap-2 ${r.guildId === gid ? '-mx-1 rounded-md bg-emerald-500/10 px-1' : ''}`}>
-                <Roman i={i} />
+                <RankNum i={i} />
                 <GuildBadge emblemUrl={g?.emblemUrl ?? null} emblemColor={g?.emblemColor ?? null} name={g?.name ?? '사라진 길드'} size={13} className="min-w-0 truncate font-bold text-slate-100" />
                 {r.firsts > 0 ? <span className="shrink-0 text-[10px] text-slate-400">1등 {r.firsts}곳</span> : null}
                 {r.guildId === gid ? <span className="shrink-0 text-[10px] text-emerald-300">우리</span> : null}

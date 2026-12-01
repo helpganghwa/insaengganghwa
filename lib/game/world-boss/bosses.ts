@@ -136,6 +136,14 @@ export const HYDRA_MASKS = {
   stone: '/sprites/world-boss/hydra/mask-stone.webp',
   wave: '/sprites/world-boss/hydra/mask-wave.webp',
 } as const;
+/** 카르나스 고른 머리의 금빛 윤곽선(9프레임) — 그림이 투명한 배경과 맞닿는 곳만 1px(목처럼 몸과 이어진 곳엔 선이 없다, 12-01 사용자 '테두리를 정확히'). */
+export const HYDRA_OUTLINES = {
+  crown: '/sprites/world-boss/hydra/outline-crown.webp',
+  ice: '/sprites/world-boss/hydra/outline-ice.webp',
+  bolt: '/sprites/world-boss/hydra/outline-bolt.webp',
+  stone: '/sprites/world-boss/hydra/outline-stone.webp',
+  wave: '/sprites/world-boss/hydra/outline-wave.webp',
+} as const;
 
 export const WORLD_BOSS_KINDS: Record<WorldBossKindCode, WorldBossKind> = { ember_phoenix: EMBER_PHOENIX, shadow_queen: SHADOW_QUEEN, hydra_karnas: HYDRA_KARNAS };
 export const DEFAULT_WORLD_BOSS_KIND: WorldBossKindCode = 'ember_phoenix';
