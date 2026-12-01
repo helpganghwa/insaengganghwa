@@ -5,7 +5,7 @@ import { RefreshOnResume } from '@/components/RefreshOnResume';
 import { assetUrl } from '@/lib/asset-versions';
 import { getSessionUserId } from '@/lib/auth/session';
 import { getActiveServerId } from '@/lib/game/servers';
-import { SHADOW_QUEEN_FX, worldBossAnimUrl, worldBossBgUrl, worldBossName, worldBossSpriteUrl } from '@/lib/game/world-boss/bosses';
+import { HYDRA_MASKS, SHADOW_QUEEN_FX, worldBossAnimUrl, worldBossBgUrl, worldBossName, worldBossSpriteUrl } from '@/lib/game/world-boss/bosses';
 import { getWorldBossDetail } from '@/lib/game/world-boss/queries';
 import { getSoloBossDetail } from '@/lib/game/world-boss/solo-queries';
 import { getGuildBossDetail } from '@/lib/game/world-boss/guild-queries';
@@ -23,6 +23,7 @@ export default async function WorldBossPage({ params }: { params: Promise<{ boss
   // 길드 쟁탈 보스(0257) — 부위 순위·길드 세금. 아니면 개인 보스 → 원정대 보스 순으로.
   const guild = await getGuildBossDetail(bossId, serverId, userId);
   if (guild) {
+    const HYDRA_MASKS_URL = { crown: assetUrl(HYDRA_MASKS.crown), ice: assetUrl(HYDRA_MASKS.ice), bolt: assetUrl(HYDRA_MASKS.bolt), stone: assetUrl(HYDRA_MASKS.stone), wave: assetUrl(HYDRA_MASKS.wave) };
     const withSrc = (s: string | null) => (s ? assetUrl(s) : null);
     const detail = guild.me?.loadout ? { ...guild, me: { ...guild.me, loadout: { ...guild.me.loadout, pieces: guild.me.loadout.pieces.map((p) => ({ ...p, src: withSrc(p.src) })) } } } : guild;
     return (
@@ -30,9 +31,8 @@ export default async function WorldBossPage({ params }: { params: Promise<{ boss
         <RefreshOnResume />
         <GuildBossView
           detail={detail}
-          spriteSrc={assetUrl(worldBossSpriteUrl(guild.bossCode))}
           bgSrc={assetUrl(worldBossBgUrl(guild.bossCode))}
-          idleSrc={assetUrl(worldBossAnimUrl(guild.bossCode))}
+          fx={{ idle: assetUrl(worldBossAnimUrl(guild.bossCode)), masks: HYDRA_MASKS_URL }}
           bossName={worldBossName(guild.bossCode)}
         />
       </>

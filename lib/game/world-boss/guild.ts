@@ -6,12 +6,12 @@ import { soloPhaseFor } from './solo';
 
 export const GUILD_PARTS = ['crown', 'ice', 'bolt', 'stone', 'wave'] as const;
 export type GuildPart = (typeof GUILD_PARTS)[number];
-export const GUILD_PART_LABEL: Record<GuildPart, { name: string; react: string; desc: string }> = {
-  crown: { name: '왕관 머리', react: '맥동', desc: '3·6·9번째 타격 ×1.7, 나머지 ×0.7' },
-  ice: { name: '서리 머리', react: '서리 바람', desc: '20% 빗나감, 맞으면 ×1.25' },
-  bolt: { name: '번개 머리', react: '번개', desc: '피해 폭 ×0.5~1.5' },
-  stone: { name: '바위 머리', react: '단단함', desc: '피해 폭 ×0.9~1.1' },
-  wave: { name: '물결 머리', react: '밀물', desc: '갈수록 세짐 ×0.78 → ×1.23' },
+export const GUILD_PART_LABEL: Record<GuildPart, { name: string; short: string; react: string; desc: string }> = {
+  crown: { name: '왕관 머리', short: '왕관', react: '맥동', desc: '세 번째 타격마다 크게 들어가요' },
+  ice: { name: '서리 머리', short: '서리', react: '서리 바람', desc: '가끔 빗나가지만 맞으면 더 세요' },
+  bolt: { name: '번개 머리', short: '번개', react: '번개', desc: '피해가 크게 오르내려요' },
+  stone: { name: '바위 머리', short: '바위', react: '단단함', desc: '피해가 고르게 들어가요' },
+  wave: { name: '물결 머리', short: '물결', react: '밀물', desc: '칠수록 점점 세져요' },
 };
 export function isGuildPart(v: unknown): v is GuildPart {
   return typeof v === 'string' && (GUILD_PARTS as readonly string[]).includes(v);

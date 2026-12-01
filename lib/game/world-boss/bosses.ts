@@ -128,13 +128,13 @@ const HYDRA_KARNAS: WorldBossKind = {
     leave: { linking: '협곡 물속으로 가라앉으며', pastPolite: '협곡 물속으로 가라앉았어요', pastFormal: '협곡 물속으로 가라앉았습니다' },
   },
 };
-/** 카르나스 머리 다섯의 자리(정지 그림 256px 기준 잘라 내기 상자 x0,y0,x1,y1) — 전투 무대의 머리 확대가 원본을 잘라 쓴다(12-01). */
-export const HYDRA_HEAD_BOX = {
-  ice: [4, 88, 72, 164],
-  bolt: [50, 44, 110, 116],
-  crown: [96, 18, 160, 98],
-  stone: [146, 44, 206, 116],
-  wave: [184, 88, 252, 164],
+/** 카르나스 머리별 선택 마스크(9프레임, 대기 애니와 같은 박자) — 고른 머리 테두리를 그림 윤곽 그대로 그린다(12-01 시안 v3). */
+export const HYDRA_MASKS = {
+  crown: '/sprites/world-boss/hydra/mask-crown.webp',
+  ice: '/sprites/world-boss/hydra/mask-ice.webp',
+  bolt: '/sprites/world-boss/hydra/mask-bolt.webp',
+  stone: '/sprites/world-boss/hydra/mask-stone.webp',
+  wave: '/sprites/world-boss/hydra/mask-wave.webp',
 } as const;
 
 export const WORLD_BOSS_KINDS: Record<WorldBossKindCode, WorldBossKind> = { ember_phoenix: EMBER_PHOENIX, shadow_queen: SHADOW_QUEEN, hydra_karnas: HYDRA_KARNAS };
