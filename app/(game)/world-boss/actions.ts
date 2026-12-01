@@ -17,6 +17,7 @@ import { cancelInvite, cancelJoinRequest, createParty, decideJoin, departParty, 
 import { getWorldBossBattle, getWorldBossDepartedMore, getWorldBossInvitable, getWorldBossStatus } from '@/lib/game/world-boss/queries';
 import { bestLoadoutOf, knownWeakOf, soloLoadoutForAvatar } from '@/lib/game/world-boss/loadout';
 import { runSolo } from '@/lib/game/world-boss/solo-server';
+import { runGuildAttack } from '@/lib/game/world-boss/guild-server';
 import { getSoloReplay } from '@/lib/game/world-boss/solo-queries';
 import { WORLD_BOSS_PARTY_MAX, parseWorldBossTraits, worldBossWeakBonus } from '@/lib/game/guild/balance';
 import { EquipError, equipItems } from '@/lib/game/equipment/equip';
@@ -424,5 +425,22 @@ export async function soloEquipBestAction(bossId: string) {
     if (e instanceof AvatarGoneError) { rev(bossId); return err('AVATAR_GONE'); }
     if (e instanceof EquipError) return err(e.code === 'SLOT_TAKEN' ? 'SLOT_TAKEN' : 'UNKNOWN');
     return fail(e, 'soloEquipBest');
+  }
+}
+
+// ── 길드 쟁탈 월드보스(0257) ────────────────────────────────────────────────
+
+/** 공격 1번 — 고른 부위에 10타. 서버가 한 번에 굴려 저장하고 화면은 한 타씩 보여 준다. key = 공격마다 화면이 만든 uuid. */
+export async function guildAttackAction(bossId: string, part: string, key: string) {
+  const g = await gate();
+  if ('status' in g) return g;
+  if (!isId(bossId)) return err('BOSS_NOT_FOUND');
+  if (!isUuid(key) || typeof part !== 'string') return err('BAD_REQUEST');
+  try {
+    const r = await runGuildAttack(g.u, g.sid, bossId, part, key);
+    // 순위표는 마무리 카드를 닫을 때 router.refresh로 다시 읽는다 — 연출 도중 화면이 갈리지 않게(여왕과 같다).
+    return { status: 'success' as const, run: r };
+  } catch (e) {
+    return fail(e, 'guildAttack');
   }
 }

@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { Ticker } from '@/components/Ticker';
 import { WorldBossSprite } from '@/components/WorldBossSprite';
 import { assetUrl } from '@/lib/asset-versions';
-import { worldBossBgUrl, worldBossIsSolo, worldBossSpriteUrl } from '@/lib/game/world-boss/bosses';
+import { worldBossBgUrl, worldBossIsGuild, worldBossIsSolo, worldBossSpriteUrl } from '@/lib/game/world-boss/bosses';
 
 type Common = { name: string; /** 보스 종류 코드 — 그림·배경. */ bossCode: string; stage: number; lootDiamond: number; lootBoxes: number; href: string; traits?: { code: string; name: string }[] };
 
@@ -20,8 +20,12 @@ export function WorldBossZoneCard(
 ) {
   const left = props.mode === 'left';
   // 보스 종류별 색 묶음 — 불사조 주황, 거미 여왕(개인 보스, 0253) 보라+은빛. 개인 보스는 전리품·특성 줄이 없다(문구·페이즈 표기는 불사조와 같다, 11-13 사용자).
-  const solo = worldBossIsSolo(props.bossCode);
-  const C = solo
+  // 길드 쟁탈 보스(0257)는 비취 — 전리품 줄 없음(길드 세금은 마감 때 순위로 나뉜다), 페이즈는 서버 페이즈.
+  const guild = worldBossIsGuild(props.bossCode);
+  const solo = worldBossIsSolo(props.bossCode) || guild;
+  const C = guild
+    ? { border: 'border-emerald-500/60', badge: 'bg-emerald-700/85 text-emerald-50', num: 'text-emerald-300', btn: 'bg-emerald-800/90 text-emerald-50 ring-1 ring-amber-200/60' }
+    : solo
     ? { border: 'border-violet-500/60', badge: 'bg-violet-700/85 text-violet-50', num: 'text-violet-300', btn: 'bg-violet-800/90 text-violet-50 ring-1 ring-slate-300/60' }
     : { border: 'border-orange-800/70', badge: 'bg-orange-700/85 text-orange-50', num: 'text-orange-400', btn: 'bg-orange-800/90 text-orange-50 ring-1 ring-orange-500/60' };
   const phase = props.stage;
@@ -56,7 +60,7 @@ export function WorldBossZoneCard(
       <div className="absolute inset-y-2 left-[88px] right-2 z-[2] flex min-w-0 flex-col justify-between whitespace-nowrap">
         <span className="flex min-w-0 items-center gap-1">
           <span className={`shrink-0 rounded-[4px] px-1 text-[8.5px] font-extrabold leading-[1.5] ${left ? 'bg-zinc-700 text-zinc-300' : C.badge}`}>
-            {left ? '원정 종료' : '월드보스'}
+            {left ? (guild ? '쟁탈 종료' : '원정 종료') : guild ? '길드 쟁탈' : '월드보스'}
           </span>
           <b className={`min-w-0 truncate text-[12px] [text-shadow:0_1px_2px_#000] ${left ? 'text-zinc-200' : 'text-stone-100'}`}>{props.name}</b>
           {/* 특성 이름 — 카드 우측 상단(10-11 사용자: 이모지 대신 이름만). 상세에서 효과를 본다. */}
@@ -65,7 +69,7 @@ export function WorldBossZoneCard(
           )}
         </span>
         <span className={`text-[18px] font-black leading-none [text-shadow:0_1px_3px_#000] ${left ? 'text-zinc-300' : C.num}`}>
-          {left ? `최종 ${phase}페이즈` : `${phase}페이즈`}
+          {left ? `최종 ${phase}페이즈` : guild ? `서버 ${phase}페이즈` : `${phase}페이즈`}
         </span>
         <Ticker intervalMs={60_000}>
           {(now) => (

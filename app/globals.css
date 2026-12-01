@@ -598,6 +598,16 @@ html.ig-modal-open [data-app-shell] .animate-pulse, html.ig-modal-open [data-app
 .wb-zone-label.wb-solo::after { box-shadow: 0 0 7px 3px rgba(139, 92, 246, 0.9); }
 
 
+/* 길드 쟁탈 보스(오두룡 카르나스, 0257) — 대기 9프레임 왕복(여왕과 같은 박자), 머리 확대 피격 흔들림, 피해 숫자 튀어오름. */
+.wbg-idle { background-repeat: no-repeat; background-position: 0 0; animation: wbq-anim 1.6s steps(9, jump-none) infinite alternate; }
+.wbg-hit { animation: wbg-hit .28s ease-out; }
+@keyframes wbg-hit { 0% { transform: translate(0, 0) scale(1); filter: brightness(1.8); } 30% { transform: translate(-3px, 1px) scale(.97); } 60% { transform: translate(2px, -1px); } 100% { transform: translate(0, 0) scale(1); filter: none; } }
+.wbg-pop { animation: wbg-pop .45s ease-out; }
+@keyframes wbg-pop { 0% { transform: translateY(8px) scale(.85); opacity: 0; } 60% { transform: translateY(-2px) scale(1.06); opacity: 1; } 100% { transform: none; } }
+.wb-zone-host.wb-guild::before { box-shadow: 0 0 0 2px rgba(253, 230, 138, 1), 0 0 14px 6px rgba(16, 185, 129, 0.85); }
+.wb-zone-label.wb-guild::after { box-shadow: 0 0 7px 3px rgba(16, 185, 129, 0.9); }
+@media (prefers-reduced-motion: reduce) { .wbg-idle, .wbg-hit, .wbg-pop { animation: none; } }
+
 /* 채팅 답장 인용 이동(0254) — 원래 메시지 행이 잠깐 노랗게 2번. ChatDock onJump이 붙였다 뗀다. */
 @keyframes chat-reply-flash {
   0%, 100% { background-color: transparent; }
