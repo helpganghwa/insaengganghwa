@@ -36,7 +36,12 @@ function man(v: number): string {
 }
 const PALETTE = ['#60a5fa', '#f472b6', '#fb923c', '#a3e635', '#facc15', '#c084fc', '#22d3ee', '#f87171'];
 function colorOf(g: GuildRef | undefined, id: string): string {
-  if (g?.emblemColor && /^#[0-9a-f]{6}$/i.test(g.emblemColor)) return g.emblemColor;
+  // 길드 대표색이 너무 어두우면(어두운 무대에서 막대·글자가 안 보임) 정해진 밝은 색으로.
+  if (g?.emblemColor && /^#[0-9a-f]{6}$/i.test(g.emblemColor)) {
+    const v = parseInt(g.emblemColor.slice(1), 16);
+    const lum = (0.299 * ((v >> 16) & 255) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255)) / 255;
+    if (lum >= 0.35) return g.emblemColor;
+  }
   let h = 0;
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return PALETTE[h % PALETTE.length]!;
@@ -393,7 +398,7 @@ function Prep({ d, me, part, onPart, onBack, onEquipBest, onGo, pending }: { d: 
                   <div className="h-1.5 flex-1 rounded bg-slate-800">
                     <div className="h-1.5 rounded" style={{ width: `${(s.damage / max) * 100}%`, background: colorOf(g, s.guildId) }} />
                   </div>
-                  <span className={`w-14 text-right font-mono ${i === myIdx ? 'text-emerald-200' : 'text-slate-200'}`}>{man(s.damage)}</span>
+                  <span className={`w-[76px] shrink-0 whitespace-nowrap text-right font-mono ${i === myIdx ? 'text-emerald-200' : 'text-slate-200'}`}>{man(s.damage)}</span>
                 </div>
               );
             })}
@@ -575,7 +580,7 @@ function Battle({ d, run, spriteSrc, bgSrc, onDone, ctlRef }: { d: GuildBossDeta
                       <div className="h-2 flex-1 rounded bg-slate-800">
                         <div className="h-2 rounded transition-[width] duration-300" style={{ width: `${(shownOf(s) / max) * 100}%`, background: colorOf(g, s.guildId) }} />
                       </div>
-                      <span className="w-14 text-right font-mono text-slate-100">{man(shownOf(s))}</span>
+                      <span className="w-[76px] shrink-0 whitespace-nowrap text-right font-mono text-slate-100">{man(shownOf(s))}</span>
                     </div>
                   );
                 })}
