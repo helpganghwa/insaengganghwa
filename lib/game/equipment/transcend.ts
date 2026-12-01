@@ -4,10 +4,12 @@
 // 아이템 스프라이트 자체는 전 등급 불변(GDD §3.1) — 여기서 정하는 건 프레임/별 장식 규칙뿐.
 //
 // 색 구간(10레벨 단위): +0 무프레임 → +1~10 일반(회) → +11~20 희귀(청) → +21~30 영웅(보)
-//             → +31~40 전설(금) → +41~ 신화(적, 무한).
+//             → +31~40 전설(금) → +41~50 신화(적) → +51~ 천공(청록, 무한, 2026-12-01).
 // 각 색 구간 내 별 장식: 전반 5레벨(+1~+5) = 큰 별만 / 후반 5레벨(+6~+10) = 큰 별 + 위성 별 3개.
+// 마지막(무한) 등급 천공은 +56부터 위성 별을 계속 유지 — 10마다 반복하면 +61·+71에서 장식이 줄어 강등처럼 보인다
+// (종전 +41~ 신화 무한일 때 +50→+51이 그랬다, 사용자 12-01 결정).
 
-export type TranscendTier = 'none' | 'normal' | 'rare' | 'heroic' | 'legend' | 'mythic';
+export type TranscendTier = 'none' | 'normal' | 'rare' | 'heroic' | 'legend' | 'mythic' | 'celestial';
 
 /** 시각 튜닝 상수 — 디자인 확정 후 변경은 여기 숫자만. (transcend-visual-system 메모리 §락) */
 export const TRANSCEND_TUNING = {
@@ -61,10 +63,11 @@ const TIER_DEF: Record<Exclude<TranscendTier, 'none'>, { ko: string; rgb: readon
   heroic: { ko: '영웅', rgb: [168, 92, 220] },
   legend: { ko: '전설', rgb: [236, 166, 54] },
   mythic: { ko: '신화', rgb: [228, 64, 52] },
+  celestial: { ko: '천공', rgb: [45, 212, 191] },
 };
 
-/** 색 구간 = 10레벨씩 한 등급. 마지막(신화)은 +41~ 무한. */
-const TIERS: Exclude<TranscendTier, 'none'>[] = ['normal', 'rare', 'heroic', 'legend', 'mythic'];
+/** 색 구간 = 10레벨씩 한 등급. 마지막(천공)은 +51~ 무한. */
+const TIERS: Exclude<TranscendTier, 'none'>[] = ['normal', 'rare', 'heroic', 'legend', 'mythic', 'celestial'];
 const LEVELS_PER_TIER = 10;
 
 /** transcend_level → 시각 등급 스타일. 음수만 0으로 clamp(상한 없음 — 초월 무한). */
@@ -80,10 +83,16 @@ export function transcendStyle(rawLevel: number): TranscendStyle {
       hasFrame: false,
     };
   }
-  const tier = TIERS[Math.min(TIERS.length - 1, Math.floor((level - 1) / LEVELS_PER_TIER))]!;
+  const tierIdx = Math.min(TIERS.length - 1, Math.floor((level - 1) / LEVELS_PER_TIER));
+  const tier = TIERS[tierIdx]!;
   const def = TIER_DEF[tier];
   // 색 구간 내 위치(0..9): 전반(0~4)=큰 별만(sub 0), 후반(5~9)=큰 별+위성 3개(sub 1).
-  const sub: 0 | 1 = (level - 1) % LEVELS_PER_TIER >= LEVELS_PER_TIER / 2 ? 1 : 0;
+  // 마지막(무한) 등급은 구간 시작 +5 이후로 sub 1 고정(+56~ 천공은 계속 위성 별).
+  const lastStart = (TIERS.length - 1) * LEVELS_PER_TIER + 1;
+  const sub: 0 | 1 =
+    tierIdx === TIERS.length - 1
+      ? level - lastStart >= LEVELS_PER_TIER / 2 ? 1 : 0
+      : (level - 1) % LEVELS_PER_TIER >= LEVELS_PER_TIER / 2 ? 1 : 0;
   return {
     level,
     tier,
