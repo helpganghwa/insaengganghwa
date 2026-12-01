@@ -15,6 +15,7 @@ import { pickRandomAppearance, type Appearance } from './appearance-v3';
 import { weaponKindOf } from '@/lib/game/equipment/weapon-kind';
 import { markFailedAndRefund } from './pipeline';
 import { generationAgeMin } from './gen-age';
+import { exhaustedPixellabKeyIdxs } from './pixellab-balance';
 import { configuredPixellabKeyIdxs, nextPixellabKeyIdx, pixellabKeyByIdx, profileGenConcurrency } from './pixellab-keys';
 import type { ProfileGender } from './refs';
 
@@ -147,7 +148,7 @@ type ClaimedJob = {
  * 가장 오래된 queued 1건을 queued→starting으로 전이하며 options.pixellabKeyIdx=배정키 기록
  * (starting도 키별 카운트에 잡히도록). starting은 poll(downloading만) 대상 아님 → 안전.
  */
-async function claimSlot(): Promise<ClaimedJob | null> {
+async function claimSlot(skipKeys: ReadonlySet<number> = new Set()): Promise<ClaimedJob | null> {
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(${DRAIN_LOCK_KEY})`);
     // 키별 활성(starting+downloading) 카운트 — options.pixellabKeyIdx 없으면 key1(레거시 정합).
@@ -165,7 +166,12 @@ async function claimSlot(): Promise<ClaimedJob | null> {
     let best = Infinity;
     let tie = false;
     // 이 배포에 설정된 키만 돈다(key2·key3는 env가 있을 때만 — pixellab-keys.ts). 인덱스가 1,3처럼 비어도 된다.
-    for (const k of configuredPixellabKeyIdxs()) {
+    // 다 쓴 키(잔여 생성·충전 잔액 모두 바닥, pixellab-balance.ts)는 뺀다 — 전부 바닥이면 종전처럼 전부 쓴다
+    // (대기열에 묶어 두면 60분 뒤 스윕 환불이라, 바로 실패·환불하는 편이 낫다).
+    const configured = configuredPixellabKeyIdxs();
+    const usable = configured.filter((k) => !skipKeys.has(k));
+    const pool = usable.length > 0 ? usable : configured;
+    for (const k of pool) {
       const n = byKey[k] ?? 0;
       if (n >= PROFILE_GEN_PER_KEY) continue;
       if (n < best) {
@@ -192,7 +198,7 @@ async function claimSlot(): Promise<ClaimedJob | null> {
       const idxs = configuredPixellabKeyIdxs();
       let cand = nextPixellabKeyIdx(lastKey);
       for (let s = 0; s < idxs.length; s++) {
-        if ((byKey[cand] ?? 0) === best) break;
+        if ((byKey[cand] ?? 0) === best && pool.includes(cand)) break;
         cand = nextPixellabKeyIdx(cand);
       }
       target = cand;
@@ -354,6 +360,9 @@ export async function drainQueue(): Promise<{
   let launched = 0;
   let failed = 0;
   const maxLaunch = profileGenConcurrency();
+  // 다 쓴 키는 이번 드레인의 새 배정에서 뺀다(잔액 1분 캐시). 진행 중 잡은 원래 키로 계속 폴링된다.
+  const skipKeys = await exhaustedPixellabKeyIdxs();
+  if (skipKeys.size > 0) console.warn(`[profile-v3] 사용량 바닥 키 배정 제외: key${[...skipKeys].join(',key')}`);
   for (let i = 0; i < maxLaunch; i++) {
     // 발주 한 건이 Claude 합성(이미지 3장 vision) + Pixellab POST라 수십 초가 걸린다.
     // 상한(키당 4 × 키수)까지 무조건 돌면 크론 maxDuration을 넘겨 함수가 잘리고, 그 순간
@@ -362,7 +371,7 @@ export async function drainQueue(): Promise<{
       budgetHit = true;
       break;
     }
-    const job = await claimSlot();
+    const job = await claimSlot(skipKeys);
     if (!job) break; // 여유 없음 or 큐 빔
     const r = await launchJob(job);
     if (r.ok) launched += 1;

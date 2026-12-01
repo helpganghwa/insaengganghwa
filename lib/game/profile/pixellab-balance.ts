@@ -79,3 +79,28 @@ export async function pixellabBalances(): Promise<PixellabBalance[]> {
   cache = { at: Date.now(), v };
   return v;
 }
+
+/**
+ * 다 쓴 키 판정(2026-12-01) — 구독 생성 횟수가 거의 없고 충전 잔액도 없으면 새 아바타 배정에서 뺀다.
+ * 종전엔 배정이 '진행 중 잡 수'만 보고 가장 한가한 키를 골라, 다 쓴 키는 발주 즉시 실패(환불)하면서
+ * 늘 0개로 보여 오히려 새 잡이 그 키로 몰렸다(12-01 key4 500/10,000·$0).
+ * 실측 아바타 1개 ≈ 9~10회(11월 키별 발주 수 대비 사용량) — 50회 = 동시 4개 진행분 + 여유.
+ */
+export const PIXELLAB_MIN_GENERATIONS = 50;
+export const PIXELLAB_MIN_USD = 1;
+
+export function isPixellabKeyExhausted(b: Pick<PixellabBalance, 'ok' | 'remaining' | 'usd'>): boolean {
+  // 조회 실패·값 없음은 '모름'이라 빼지 않는다(잔액 API 장애가 생성 전체를 막지 않게).
+  if (!b.ok || b.remaining == null) return false;
+  return b.remaining < PIXELLAB_MIN_GENERATIONS && (b.usd ?? 0) < PIXELLAB_MIN_USD;
+}
+
+/** 새 배정에서 뺄 키 인덱스 — 1분 캐시(pixellabBalances)라 발주마다 외부 호출이 늘지 않는다. 실패하면 빈 집합. */
+export async function exhaustedPixellabKeyIdxs(): Promise<Set<number>> {
+  try {
+    const bs = await pixellabBalances();
+    return new Set(bs.filter(isPixellabKeyExhausted).map((b) => b.idx));
+  } catch {
+    return new Set();
+  }
+}
