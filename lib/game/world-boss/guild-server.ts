@@ -136,7 +136,7 @@ export async function runGuildAttack(userId: string, serverId: number, bossId: s
         coalesce((select json_agg(e) from (
           select ci.code as key, ci.slot::text as slot, ue.enhance_level as level, ue.transcend_level as transcend
             from user_equipment ue join catalog_items ci on ci.id = ue.catalog_item_id
-           where ue.user_id = ${userId}::uuid and ue.server_id = ${serverId} and ue.equipped_slot is not null and ci.active) e), '[]'::json) as eq`)) as unknown as {
+           where ue.user_id = ${userId}::uuid and ue.server_id = ${serverId} and ue.equipped_slot is not null) e), '[]'::json) as eq`)) as unknown as { // 비활성 장비도 친다 — 원정대 보스 출발 전투력과 같은 기준
       avatar: { snap: unknown; isDefault: boolean } | null;
       eq: { key: string; slot: string; level: number; transcend: number }[];
     }[];
