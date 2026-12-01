@@ -3,9 +3,9 @@
 import { useRouter } from 'next/navigation';
 import { useMemo, useState, useTransition } from 'react';
 
-import { WORLD_BOSS_PARTY_MAX, worldBossTraitDef } from '@/lib/game/guild/balance';
+import { WORLD_BOSS_PARTY_MAX, WORLD_BOSS_STAY_MS, worldBossTraitDef } from '@/lib/game/guild/balance';
 import type { AdminWorldBossBoard, SpawnOverlap } from '@/lib/game/world-boss/admin';
-import { DEFAULT_WORLD_BOSS_KIND, WORLD_BOSS_KIND_OPTIONS } from '@/lib/game/world-boss/bosses';
+import { DEFAULT_WORLD_BOSS_KIND, WORLD_BOSS_KIND_OPTIONS, worldBossKind } from '@/lib/game/world-boss/bosses';
 
 import { ServerBadge } from '../ServerBadge';
 import { cancelWorldBossAction, spawnWorldBossAction } from './actions';
@@ -21,6 +21,7 @@ const ERROR_KO: Record<string, string> = {
   BAD_KIND: '모르는 보스 종류예요.',
   ZONE_BUSY: '그 구역엔 이미 출현 중이거나 예정인 보스가 있어요(구역당 하나).',
   SOLO_BUSY: '그림자 거미 여왕은 이미 출현 중이거나 예정되어 있어요(서버당 하나).',
+  GUILD_BUSY: '오두룡 카르나스는 이미 출현 중이거나 예정되어 있어요(서버당 하나).',
   ZONE_NOT_FOUND: '구역을 찾을 수 없어요.',
   PAST: '지난 시각이에요. 즉시 소환하거나 앞 시각으로 잡아 주세요.',
   TOO_FAR: '30일 안쪽으로만 예약할 수 있어요.',
@@ -175,7 +176,7 @@ export function WorldBossAdminClient({ board, mapSrc }: { board: AdminWorldBossB
           <label className="block text-xs text-zinc-400">
             출현 시각(KST)
             <input type="datetime-local" className={`${field} mt-1`} value={atLocal} onChange={(e) => setAtLocal(e.target.value)} />
-            <span className="mt-1 block text-[11px] text-zinc-500">그 시각부터 48시간 머물러요.</span>
+            <span className="mt-1 block text-[11px] text-zinc-500">그 시각부터 {Math.round((worldBossKind(bossCode).stayMs ?? WORLD_BOSS_STAY_MS) / 3_600_000)}시간 머물러요.</span>
           </label>
         )}
         {liveCount > 0 && (

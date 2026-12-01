@@ -9,15 +9,19 @@
  * 이름·문장 모음은 💎📦 외 이모지·줄표를 쓰지 않는다(10-11 사용자). josa 표기(#{을} 등)는 호출부가 josa()로 풀어 쓴다.
  */
 
-export type WorldBossKindCode = 'ember_phoenix' | 'shadow_queen';
+export type WorldBossKindCode = 'ember_phoenix' | 'shadow_queen' | 'hydra_karnas';
 
 export type WorldBossKind = {
   code: WorldBossKindCode;
   name: string;
   /** 개인 보스(0253) — 원정대 대신 누구나 혼자 10타 도전(서버에 한 번에 하나), 최고 기록 순위(docs/WORLD-BOSS-SOLO.md). 소환 때 요구 장비(pool)를 뽑는다. */
   solo?: boolean;
-  /** 화면 색 묶음 — 배지·숫자·테두리·바탕(Tailwind 색 이름). 불사조 orange, 거미 여왕 violet. */
-  accent: 'orange' | 'violet';
+  /** 길드 쟁탈 보스(0257) — 길드원이 하루 한 번 부위 하나에 10타, 부위별 길드 순위로 길드 세금(docs/WORLD-BOSS-GUILD.md). 서버에 한 번에 하나. */
+  guild?: boolean;
+  /** 머무는 시간 — 없으면 공통 WORLD_BOSS_STAY_MS(48시간). 길드 쟁탈 보스는 24시간. */
+  stayMs?: number;
+  /** 화면 색 묶음 — 배지·숫자·테두리·바탕(Tailwind 색 이름). 불사조 orange, 거미 여왕 violet, 카르나스 emerald(비취). */
+  accent: 'orange' | 'violet' | 'emerald';
   /** 정지 그림(256px 정면). */
   sprite: string;
   /** 대기 애니 띠(9프레임, 0번 = 정지 그림)와 같은 박자의 빛 띠. */
@@ -103,7 +107,37 @@ export const SHADOW_QUEEN_FX = {
   webnet: '/sprites/world-boss/shadow-queen/webnet.webp',
 } as const;
 
-export const WORLD_BOSS_KINDS: Record<WorldBossKindCode, WorldBossKind> = { ember_phoenix: EMBER_PHOENIX, shadow_queen: SHADOW_QUEEN };
+
+/** 오두룡 카르나스(12-01) — 길드 쟁탈 보스. 물에서 솟은 다섯 머리 히드라, 폭포 협곡. 대표 색 비취 + 앤티크 금. */
+const HYDRA_KARNAS: WorldBossKind = {
+  code: 'hydra_karnas',
+  name: '오두룡 카르나스',
+  guild: true,
+  stayMs: 24 * 60 * 60 * 1000,
+  accent: 'emerald',
+  sprite: '/sprites/world-boss/hydra/boss.webp',
+  anim: '/sprites/world-boss/hydra/idle.webp',
+  ember: null,
+  bg: '/sprites/world-boss/hydra/bg.webp',
+  bgEmber: null,
+  lines: {
+    // 원정대 재생용 문장 — 길드 쟁탈 보스는 원정대가 없어 쓰이지 않지만 표의 모양을 맞춘다.
+    attack: [(n, w) => `${n}, ${w}#{을} 휘두른다`],
+    bareAttack: [(n) => `${n}#{이} 일격을 날린다`],
+    strike: [(_, n) => `물결이 ${n}#{을} 덮쳤다. 쓰러짐`],
+    leave: { linking: '협곡 물속으로 가라앉으며', pastPolite: '협곡 물속으로 가라앉았어요', pastFormal: '협곡 물속으로 가라앉았습니다' },
+  },
+};
+/** 카르나스 머리 다섯의 자리(정지 그림 256px 기준 잘라 내기 상자 x0,y0,x1,y1) — 전투 무대의 머리 확대가 원본을 잘라 쓴다(12-01). */
+export const HYDRA_HEAD_BOX = {
+  ice: [4, 88, 72, 164],
+  bolt: [50, 44, 110, 116],
+  crown: [96, 18, 160, 98],
+  stone: [146, 44, 206, 116],
+  wave: [184, 88, 252, 164],
+} as const;
+
+export const WORLD_BOSS_KINDS: Record<WorldBossKindCode, WorldBossKind> = { ember_phoenix: EMBER_PHOENIX, shadow_queen: SHADOW_QUEEN, hydra_karnas: HYDRA_KARNAS };
 export const DEFAULT_WORLD_BOSS_KIND: WorldBossKindCode = 'ember_phoenix';
 /** 어드민 소환 선택지. */
 export const WORLD_BOSS_KIND_OPTIONS: { code: WorldBossKindCode; name: string }[] = Object.values(WORLD_BOSS_KINDS).map((k) => ({ code: k.code, name: k.name }));
@@ -131,6 +165,9 @@ export function worldBossAnimUrl(code?: string | null): string {
 }
 export function worldBossIsSolo(code?: string | null): boolean {
   return !!worldBossKind(code).solo;
+}
+export function worldBossIsGuild(code?: string | null): boolean {
+  return !!worldBossKind(code).guild;
 }
 export function worldBossEmberUrl(code?: string | null): string | null {
   return worldBossKind(code).ember;

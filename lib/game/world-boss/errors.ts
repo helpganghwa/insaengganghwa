@@ -23,7 +23,11 @@ export type WorldBossErrorCode =
   | 'NOT_RESIDENT'
   | 'NO_RUNS'
   | 'NO_POWER'
-  | 'BAD_REQUEST';
+  | 'BAD_REQUEST'
+  // 길드 쟁탈 월드보스(0257)
+  | 'NOT_GUILD_BOSS'
+  | 'NO_GUILD'
+  | 'NO_EQUIPMENT';
 
 export class WorldBossError extends Error {
   constructor(public readonly code: WorldBossErrorCode) {

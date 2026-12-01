@@ -12,7 +12,7 @@ import { guilds } from '@/lib/db/schema/guild';
 import { worldBosses } from '@/lib/db/schema/world-boss';
 import { WORLD_BOSS_LEFT_NOTE_MS, WORLD_BOSS_WEAK_BONUS, parseWorldBossTraits, worldBossStageFor, worldBossTraitDef, worldBossWeakBonus, worldBossWeakPerSlot } from '@/lib/game/guild/balance';
 
-import { worldBossName } from './bosses';
+import { worldBossIsGuild, worldBossIsSolo, worldBossName } from './bosses';
 import { bestLoadoutOf, knownWeakOf, loadoutsOf, piecePower } from './loadout';
 import { parseWeak } from './weak';
 import type { WorldBossMapBoss, WorldBossMapLeft, WorldBossMapState } from './map-types';
@@ -464,7 +464,10 @@ export async function worldBossesAtConquestReveal(serverId: number, kstDay: stri
        and b.leave_at > ((${kstDay}::date + 1)::timestamp) at time zone 'Asia/Seoul'`)) as unknown as {
     zone: string; boss_code: string; stage: number; ld: string; loot_boxes: number;
   }[];
-  return rows.map((r) => ({ zone: r.zone, name: worldBossName(r.boss_code), stage: r.stage, lootDiamond: Number(r.ld), lootBoxes: r.loot_boxes }));
+  // 구역 전리품이 주인을 따라가는 원정대 보스만 — 개인·길드 쟁탈 보스는 점령과 무관하다.
+  return rows
+    .filter((r) => !worldBossIsSolo(r.boss_code) && !worldBossIsGuild(r.boss_code))
+    .map((r) => ({ zone: r.zone, name: worldBossName(r.boss_code), stage: r.stage, lootDiamond: Number(r.ld), lootBoxes: r.loot_boxes }));
 }
 
 /**

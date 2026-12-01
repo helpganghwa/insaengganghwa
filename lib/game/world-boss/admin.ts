@@ -5,7 +5,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { adminActions } from '@/lib/db/schema/ops';
 import { WORLD_BOSS_STAY_MS, drawWorldBossTraits, worldBossWeakPerSlot } from '@/lib/game/guild/balance';
-import { DEFAULT_WORLD_BOSS_KIND, type WorldBossKindCode, worldBossIsSolo, worldBossName } from './bosses';
+import { DEFAULT_WORLD_BOSS_KIND, type WorldBossKindCode, worldBossIsGuild, worldBossIsSolo, worldBossKind, worldBossName } from './bosses';
 import { TOWER_POOL_PER_SLOT } from '@/lib/game/balance';
 import { drawPool } from '@/lib/game/tower/engine';
 import { kstDateString } from '@/lib/kst';
@@ -95,7 +95,7 @@ export async function adminWorldBossBoard(serverIds: number[]): Promise<AdminWor
 export type SpawnOverlap = { id: string; zoneName: string; status: 'scheduled' | 'active'; spawnAt: string; leaveAt: string };
 export type SpawnResult =
   | { ok: true; bossId: string; status: 'scheduled' | 'active'; zoneName: string; spawnAt: string; leaveAt: string }
-  | { ok: false; code: 'ZONE_NOT_FOUND' | 'ZONE_BUSY' | 'SOLO_BUSY' | 'PAST' | 'TOO_FAR' }
+  | { ok: false; code: 'ZONE_NOT_FOUND' | 'ZONE_BUSY' | 'SOLO_BUSY' | 'GUILD_BUSY' | 'PAST' | 'TOO_FAR' }
   | { ok: false; code: 'OVERLAP'; overlapping: SpawnOverlap[] }
   /** 떠나는 시각이 점령전 자정 공개 창(23:50~00:10 KST)에 걸림 — allowOverlap(확인)으로 다시 부르면 소환한다. */
   | { ok: false; code: 'NEAR_MIDNIGHT'; leaveAt: string };
@@ -117,10 +117,14 @@ export async function spawnWorldBossByAdmin(input: {
   const spawnAt = input.spawnAt ?? new Date(now.getTime() - 1000);
   if (input.spawnAt && input.spawnAt.getTime() < now.getTime() - 60_000) return { ok: false, code: 'PAST' };
   if (spawnAt.getTime() > now.getTime() + WORLD_BOSS_SCHEDULE_MAX_MS) return { ok: false, code: 'TOO_FAR' };
-  const leaveAt = new Date(spawnAt.getTime() + WORLD_BOSS_STAY_MS);
+  // 머무는 시간은 종류별(길드 쟁탈 보스 24시간, 12-01) — 없으면 공통 48시간.
+  const stayMs = worldBossKind(input.bossCode ?? DEFAULT_WORLD_BOSS_KIND).stayMs ?? WORLD_BOSS_STAY_MS;
+  const guild = worldBossIsGuild(input.bossCode);
+  const leaveAt = new Date(spawnAt.getTime() + stayMs);
   // 떠나는 시각이 점령전 자정 공개 창(23:50~00:10 KST)에 걸리면 정산 크론(5분 틱)이 공개 뒤에 돌아 새 주인이 전리품을 받을 수 있다(10-11 감사) — 확인을 거쳐야 소환.
   const kstMin = ((leaveAt.getTime() + 9 * HOUR) % (24 * HOUR)) / 60000;
-  if ((kstMin >= 23 * 60 + 50 || kstMin < 10) && !input.allowNearMidnight) return { ok: false, code: 'NEAR_MIDNIGHT', leaveAt: leaveAt.toISOString() };
+  // 길드 쟁탈 보스는 구역 주인과 무관해 이 확인이 필요 없다.
+  if (!guild && (kstMin >= 23 * 60 + 50 || kstMin < 10) && !input.allowNearMidnight) return { ok: false, code: 'NEAR_MIDNIGHT', leaveAt: leaveAt.toISOString() };
 
   const result = await db.transaction(async (tx): Promise<SpawnResult> => {
     // 서버 단위 잠금(10-11 사용자) — 어드민 화면을 둘 열고 다른 구역에 동시에 소환해도 겹침 확인을 차례로 거친다. 구역 행 잠금은 같은 구역 경쟁용.
@@ -143,6 +147,11 @@ export async function spawnWorldBossByAdmin(input: {
       const soloLive = (await tx.execute(sql`select 1 as x from world_bosses where server_id = ${input.serverId} and pool is not null and status in ('scheduled', 'active') limit 1`)) as unknown as unknown[];
       if (soloLive.length > 0) return { ok: false, code: 'SOLO_BUSY' };
     }
+    // 길드 쟁탈 보스(0257)도 서버에 한 번에 하나(출현 중·예정 포함) — 날짜마다 1번 공격·부위 순위가 한 마리 기준.
+    if (guild) {
+      const guildLive = (await tx.execute(sql`select 1 as x from world_bosses where server_id = ${input.serverId} and boss_code = ${input.bossCode} and status in ('scheduled', 'active') limit 1`)) as unknown as unknown[];
+      if (guildLive.length > 0) return { ok: false, code: 'GUILD_BUSY' };
+    }
     if (live.length > 0 && !input.allowOverlap) {
       return {
         ok: false,
@@ -153,15 +162,16 @@ export async function spawnWorldBossByAdmin(input: {
     // 특성(0~2개)과 약점 묶음은 소환 때 고정(§3) — 약점 수는 특성을 따른다.
     // 개인 보스(0253)는 특성·약점 대신 부위별 요구 장비(탑 규칙, 부위당 TOWER_POOL_PER_SLOT개)를 뽑는다.
     const solo = worldBossIsSolo(input.bossCode);
-    const traits = solo ? [] : drawWorldBossTraits(cryptoRand);
-    const weak = solo ? [] : await drawWeakForNewBoss(tx, worldBossWeakPerSlot(traits));
+    // 길드 쟁탈 보스는 특성·약점·요구 장비가 없다.
+    const traits = solo || guild ? [] : drawWorldBossTraits(cryptoRand);
+    const weak = solo || guild ? [] : await drawWeakForNewBoss(tx, worldBossWeakPerSlot(traits));
     const pool = solo ? drawPool((await loadCatalogBySlot(tx)) as { weapon: string[]; armor: string[]; accessory: string[] }, () => Math.floor(cryptoRand() * 10000), TOWER_POOL_PER_SLOT) : null;
     if (pool && (pool.weapon.length === 0 || pool.armor.length === 0 || pool.accessory.length === 0)) throw new Error('world boss solo pool empty');
     const [ins] = (await tx.execute(sql`
       insert into world_bosses (server_id, zone_id, region, boss_code, kst_day, spawn_at, leave_at, status, spawn_owner_guild_id, weak, traits, pool)
       values (${input.serverId}, ${zone.id}, ${zone.region}, ${input.bossCode ?? DEFAULT_WORLD_BOSS_KIND}, ${kstDateString(spawnAt)}::date,
               ${input.spawnAt ? sql`${spawnAt.toISOString()}::timestamptz` : sql`now()`},
-              ${input.spawnAt ? sql`${leaveAt.toISOString()}::timestamptz` : sql`now() + ${WORLD_BOSS_STAY_MS} * interval '1 millisecond'`}, 'scheduled',
+              ${input.spawnAt ? sql`${leaveAt.toISOString()}::timestamptz` : sql`now() + ${stayMs} * interval '1 millisecond'`}, 'scheduled',
               ${zone.owner}::bigint, ${JSON.stringify(weak)}::jsonb, ${JSON.stringify(traits)}::jsonb, ${pool ? JSON.stringify(pool) : null}::jsonb)
       returning id::text as id, spawn_at, leave_at`)) as unknown as { id: string; spawn_at: string | Date; leave_at: string | Date }[]; // 즉시 소환은 DB 시계(now())로 — 앱 시계가 빠르면 바로 이어지는 출현 처리가 못 집었다(10-11 재검사)
     await tx.insert(adminActions).values({

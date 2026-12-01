@@ -11,8 +11,9 @@ import { db } from '@/lib/db/client';
 import { logWorldEvent } from '@/lib/game/world/event';
 import { raiseOpsAlert } from '@/lib/ops/alert';
 import { sendPushToUsers } from '@/lib/push/send';
-import { worldBossKind, worldBossName } from './bosses';
+import { worldBossIsGuild, worldBossKind, worldBossName } from './bosses';
 import { settleSoloBoss } from './solo-settle';
+import { settleGuildBoss } from './guild-settle';
 
 /**
  * 월드보스 생애(docs/WORLD-BOSS.md §1·§4·§5) — 크론(/api/cron/world-boss, 5분)이 서버마다 차례로 부른다.
@@ -122,6 +123,13 @@ async function settleOne(serverId: number, id: string): Promise<SettledBoss | nu
         await settleSoloBoss(tx, { serverId, bossId: b.id, bossName: worldBossName(b.boss_code), zoneName: b.zone_name, stage: Number(b.stage), leavePolite: leaveS.pastPolite });
         await tx.execute(sql`update world_bosses set status = 'left', settled_at = now() where id = ${id}::bigint`);
         return { id, zoneId: b.zone_id, zoneName: b.zone_name, region: b.region, bossCode: b.boss_code, stage: Number(b.stage), lootDiamond: 0, lootBoxes: 0, guildId: null, guildName: null, disbanded: 0 } satisfies SettledBoss;
+      }
+      if (worldBossIsGuild(b.boss_code)) {
+        // 길드 쟁탈 보스(0257) — 부위 순위 점수 비율로 서버 페이즈 × 💎1,500 📦150을 길드 세금에. 개인 보상·원정대 없음.
+        const r = await settleGuildBoss(tx, { serverId, bossId: b.id, bossName: worldBossName(b.boss_code), leavePolite: worldBossKind(b.boss_code).lines.leave.pastPolite });
+        await tx.execute(sql`update world_bosses set status = 'left', stage = greatest(stage, ${r.serverPhase}), settled_guild_id = ${r.topGuildId}::bigint, settled_at = now() where id = ${id}::bigint`);
+        const [tg] = r.topGuildId ? ((await tx.execute(sql`select name from guilds where id = ${r.topGuildId}::bigint`)) as unknown as { name: string }[]) : [];
+        return { id, zoneId: b.zone_id, zoneName: b.zone_name, region: b.region, bossCode: b.boss_code, stage: r.serverPhase, lootDiamond: r.diamond, lootBoxes: r.boxes, guildId: r.topGuildId, guildName: tg?.name ?? null, disbanded: 0 } satisfies SettledBoss;
       }
       const loot = { diamond: Number(b.loot_diamond), boxes: Number(b.loot_boxes) };
       const bossName = worldBossName(b.boss_code);
