@@ -57,7 +57,7 @@ describe.skipIf(!T)('길드 쟁탈 월드보스 — 공격·정산(DB 통합)', 
   afterAll(async () => {
     for (const [gid, t] of Object.entries(tax)) await testDb.execute(sql`update guilds set tax_pool_diamond=${t.d}::bigint, tax_pool_boxes=${t.b} where id=${gid}::bigint`);
     await testDb.execute(sql`delete from mailbox where type='world_boss' and created_at >= ${t0.toISOString()}::timestamptz and title like '오두룡 카르나스%'`);
-    await testDb.execute(sql`delete from guild_audit_logs where action='world_boss_loot' and created_at >= ${t0.toISOString()}::timestamptz`).catch(() => undefined);
+    await testDb.execute(sql`delete from guild_audit_log where action='world_boss_loot' and created_at >= ${t0.toISOString()}::timestamptz`);
     if (bossId) await testDb.execute(sql`delete from world_bosses where id=${bossId}::bigint`);
     await endTestDb();
   });
