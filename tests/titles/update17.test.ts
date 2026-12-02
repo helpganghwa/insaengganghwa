@@ -38,6 +38,10 @@ describe('업데이트 17 숨김 칭호', () => {
     const at = kst('2026-11-04T15:00:00+09:00');
     expect(enhanceMomentTitles({ outcome: 'success', fromLevel: 403, toLevel: 404, effectiveRateBp: 9000, resolvedAt: at })).toEqual(['enh_404']);
     expect(enhanceMomentTitles({ outcome: 'down', fromLevel: 405, toLevel: 404, effectiveRateBp: 9000, resolvedAt: at })).toEqual(['enh_404']);
+    // 메가 성공(+2)으로 +404를 건너뛰어도 지급(12-02). +404 아래에서 끝나거나 +404에서 출발한 메가는 지급하지 않는다.
+    expect(enhanceMomentTitles({ outcome: 'mega', fromLevel: 403, toLevel: 405, effectiveRateBp: 9000, resolvedAt: at })).toEqual(['enh_404']);
+    expect(enhanceMomentTitles({ outcome: 'mega', fromLevel: 401, toLevel: 403, effectiveRateBp: 9000, resolvedAt: at })).toEqual([]);
+    expect(enhanceMomentTitles({ outcome: 'mega', fromLevel: 404, toLevel: 406, effectiveRateBp: 9000, resolvedAt: at })).toEqual([]);
     expect(enhanceMomentTitles({ outcome: 'hold', fromLevel: 404, toLevel: 404, effectiveRateBp: 9000, resolvedAt: at })).toEqual([]);
   });
 

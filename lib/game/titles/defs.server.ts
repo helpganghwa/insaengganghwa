@@ -6246,7 +6246,7 @@ export const TITLE_SECRETS: TitleSecret[] = [
  {
   code: "enh_404",
   cat: "강화",
-  cond: "강화 단계가 정확히 +404가 됨",
+  cond: "강화 단계가 정확히 +404가 되거나, 메가 성공으로 +404를 건너뜀",
   diff: "어려움"
  },
  {

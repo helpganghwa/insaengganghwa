@@ -43,7 +43,7 @@ try {
        where result in ('success', 'mega') and effective_rate_bp <= ${NEEDLE_MAX_RATE_BP}
       union
       select distinct user_id::text, server_id::int, 'enh_404' from lg
-       where to_level = ${NOT_FOUND_LEVEL} and from_level <> ${NOT_FOUND_LEVEL}
+       where (to_level = ${NOT_FOUND_LEVEL} and from_level <> ${NOT_FOUND_LEVEL}) or (result = 'mega' and from_level < ${NOT_FOUND_LEVEL} and to_level > ${NOT_FOUND_LEVEL})
       union
       select distinct user_id::text, server_id::int, 'enh_midnight' from lg
        where (created_at at time zone 'Asia/Seoul')::time < time '00:00:01'`;
