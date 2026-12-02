@@ -91,7 +91,7 @@ export function WorldBossZoneCard(
           left ? 'bg-zinc-700 text-zinc-200 ring-1 ring-zinc-500/60' : C.btn
         }`}
       >
-        {left ? '결과 보기' : '토벌하기'}
+        {left ? '결과 보기' : guild ? '공격하기' : '토벌하기'}
       </span>
     </Link>
   );

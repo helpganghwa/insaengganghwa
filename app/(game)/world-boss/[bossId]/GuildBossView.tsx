@@ -307,7 +307,7 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
             bgSrc={bgSrc}
             fx={fx}
             sel={sel}
-            onPick={active ? pick : undefined}
+            onPick={pick} // 끝난 뒤에도 머리를 눌러 최종 순위를 본다(공격 버튼만 막힌다)
             top={<BoardTop d={d} bossName={bossName} attacksLeft={attacksLeft} sel={sel} onReward={() => setSheet('reward')} onParts={() => setSheet('parts')} onRecords={me && me.hits.length > 0 ? () => setSheet('records') : null} />}
           />
           <div className="space-y-2.5 px-3 pt-3">
