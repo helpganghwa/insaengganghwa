@@ -12,7 +12,7 @@ import type { db } from '@/lib/db/client';
 import { logGuildAudit } from '@/lib/game/guild/audit';
 
 import { GUILD_PARTS, guildPool, guildScores, guildServerPhase, guildShares } from './guild';
-import { loadGuildBoard } from './guild-server';
+import { finalizeGuildRuns, loadGuildBoard } from './guild-server';
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const fmt = (n: number) => n.toLocaleString('ko-KR');
@@ -20,6 +20,8 @@ const fmt = (n: number) => n.toLocaleString('ko-KR');
 export type GuildSettleOut = { serverPhase: number; guilds: number; topGuildId: string | null; diamond: number; boxes: number };
 
 export async function settleGuildBoss(tx: Tx, input: { serverId: number; bossId: string; bossName: string; leavePolite: string }): Promise<GuildSettleOut> {
+  // 끝나지 않은 공격(쌓인 급류 포함)을 먼저 확정한다 — 자정 확정과 같은 규칙, 마감이 자정 전이어도 쌓인 만큼은 들어간다.
+  await finalizeGuildRuns(tx, input.bossId, input.serverId, 'all');
   const board = await loadGuildBoard(tx, input.bossId);
   const total = GUILD_PARTS.reduce((a, p) => a + board[p].reduce((s, r) => s + r.damage, 0), 0);
   const serverPhase = guildServerPhase(total);

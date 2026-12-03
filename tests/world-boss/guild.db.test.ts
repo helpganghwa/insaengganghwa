@@ -3,14 +3,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { spawnWorldBossByAdmin } from '@/lib/game/world-boss/admin';
 import { WorldBossError } from '@/lib/game/world-boss/errors';
 import { getGuildBossDetail } from '@/lib/game/world-boss/guild-queries';
-import { runGuildAttack } from '@/lib/game/world-boss/guild-server';
+import { guildStep } from '@/lib/game/world-boss/guild-server';
 import { settleLeftBosses } from '@/lib/game/world-boss/spawn';
 
 import { endTestDb, sql, testDb } from '../db';
 
 /**
- * 길드 쟁탈 월드보스(0257) 통합 테스트(스테이징 DB) — 테스트 계정(테스트 길드 1375)과 다른 길드원 한 명이 각자 공격 →
- * 날짜마다 1번 → 원정대 차단 → 서버당 하나 → 정산(길드 세금 적립·결과 행·우편)을 실제 표에서 돌린다. 끝나면 되돌린다.
+ * 길드 쟁탈 월드보스(0257·0258) 통합 테스트(스테이징 DB) — 테스트 계정(테스트 길드 1375)과 다른 길드원 한 명이
+ * 급류 공격을 한 타씩 치고(공격 5타 → 급류 → 멈춤·반격), 자정 확정·물안개·정산(끝나지 않은 공격 확정 → 길드 세금·결과 행·우편)을
+ * 실제 표에서 돌린다. 끝나면 되돌린다.
  */
 const T = process.env.TEST_USER_ID ?? '';
 const S = 1;
@@ -62,34 +63,92 @@ describe.skipIf(!T)('길드 쟁탈 월드보스 — 공격·정산(DB 통합)', 
     await endTestDb();
   });
 
-  it('공격 1번 → 부위 순위·서버 누적, 재전송은 같은 공격, 같은 날 두 번째는 NO_RUNS', async () => {
-    const key = crypto.randomUUID();
-    const r = await runGuildAttack(T, S, bossId, 'crown', key);
-    expect(r.hits).toHaveLength(10);
-    expect(r.score).toBe(r.hits.reduce((a, h) => a + h.d, 0));
-    expect(r.guildId).toBe(myGuild);
-    expect(r.rankBefore).toBeNull();
-    expect(r.rankAfter).toBe(1);
-    expect(r.partAfter).toBe(r.score);
-    const again = await runGuildAttack(T, S, bossId, 'crown', key);
-    expect(again.replayed).toBe(true);
-    expect(again.hitId).toBe(r.hitId);
-    expect(await code(runGuildAttack(T, S, bossId, 'ice', crypto.randomUUID()))).toBe('NO_RUNS');
+  const step = (uid: string, action: string, part: string, n: number, rand?: () => number) => guildStep(uid, S, bossId, { action, part, step: n }, rand);
+  const partDmg = async (gid: string, part: string) =>
+    Number((await q<{ d: string }>(sql`select coalesce(sum(damage),0)::text as d from world_boss_guild_parts where boss_id=${bossId}::bigint and guild_id=${gid}::bigint and part=${part}`))[0]!.d);
+
+  it('공격 5타는 한 타씩 바로 확정, 두 번 누름은 그대로, 급류는 멈춰야 확정', async () => {
+    let r = await step(T, 'hit', 'crown', 0);
+    expect(r.run).toMatchObject({ part: 'crown', status: 'base', step: 1, pending: 0 });
+    expect(r.run.base).toHaveLength(1);
+    const again = await step(T, 'hit', 'crown', 0);
+    expect(again.stale).toBe(true);
+    expect(again.run.step).toBe(1);
+    for (let n = 1; n < 5; n++) r = await step(T, 'hit', 'ice', n); // 부위는 첫 타 때만 쓴다
+    expect(r.run).toMatchObject({ part: 'crown', status: 'push', step: 5 });
+    const base = r.run.base.reduce((a, h) => a + h.d, 0);
+    expect(r.run.banked).toBe(base);
+    expect(await partDmg(myGuild, 'crown')).toBe(base);
+    const [tj] = await q<{ a: string; b: string }>(sql`select jsonb_typeof(hits) as a, jsonb_typeof(extra) as b from world_boss_guild_hits where id=${r.run.id}::bigint`);
+    expect(tj).toEqual({ a: 'array', b: 'array' });
+
+    r = await step(T, 'more', '', 5, () => 0.5); // 성공(97%)·폭 1.0·치명 없음
+    expect(r.run.status).toBe('push');
+    expect(r.run.pending).toBeGreaterThan(0);
+    expect(await partDmg(myGuild, 'crown')).toBe(base); // 급류는 아직 확정 전
+    const pend = r.run.pending;
+    r = await step(T, 'stop', '', 6);
+    expect(r.run).toMatchObject({ status: 'done', ended: 'stop', pending: 0, banked: base + pend });
+    expect(await partDmg(myGuild, 'crown')).toBe(base + pend);
+    expect((await step(T, 'more', '', 7)).stale).toBe(true);
     const [b] = await q<{ total: string }>(sql`select total_damage::text as total from world_bosses where id=${bossId}::bigint`);
-    expect(Number(b!.total)).toBe(r.score);
+    expect(Number(b!.total)).toBe(base + pend);
     const d = await getGuildBossDetail(bossId, S, T);
     expect(d?.me).toMatchObject({ guildId: myGuild, attacksLeftToday: 0 });
+    expect(d?.me?.today).toMatchObject({ status: 'done', ended: 'stop' });
+    expect(d?.guildToday.find((g) => g.userId === T)).toMatchObject({ part: 'crown', baseDone: 5, extraDone: 1, banked: base + pend });
     expect(d?.parts.find((p) => p.part === 'crown')?.standings[0]).toMatchObject({ guildId: myGuild, rank: 1 });
-  }, 20_000);
+  }, 30_000);
+
+  it('반격이면 쌓인 급류만 잃는다(공격 5타는 남음)', async () => {
+    // 위 공격을 어제로 옮겨 오늘 새로 친다.
+    await testDb.execute(sql`update world_boss_guild_hits set kst_date = kst_date - 1 where boss_id=${bossId}::bigint and user_id=${T}::uuid`);
+    const before = await partDmg(myGuild, 'stone');
+    let r = await step(T, 'hit', 'stone', 0);
+    for (let n = 1; n < 5; n++) r = await step(T, 'hit', 'stone', n);
+    r = await step(T, 'more', '', 5, () => 0.5);
+    const pend = r.run.pending;
+    r = await step(T, 'more', '', 6, () => 0.999); // 반격
+    expect(r.run).toMatchObject({ status: 'done', ended: 'counter', pending: 0 });
+    expect(r.run.extra.at(-1)).toEqual({ x: true, l: pend });
+    expect(await partDmg(myGuild, 'stone')).toBe(before + r.run.banked);
+    expect(r.run.banked).toBe(r.run.base.reduce((a, h) => a + h.d, 0));
+  }, 30_000);
 
   it('잘못된 부위·원정대 액션은 막힌다, 카르나스는 서버당 하나', async () => {
-    expect(await code(runGuildAttack(T, S, bossId, 'tail', crypto.randomUUID()))).toBe('BAD_REQUEST');
+    expect(await code(step(T, 'hit', 'tail', 0))).toBe('BAD_REQUEST');
+    expect(await code(step(T, 'jump', 'crown', 0))).toBe('BAD_REQUEST');
     const r = await spawnWorldBossByAdmin({ serverId: S, zoneId: ZONE + 1, spawnAt: null, adminUserId: T, allowOverlap: true, allowNearMidnight: true, bossCode: 'hydra_karnas' });
     expect(r).toMatchObject({ ok: false, code: 'GUILD_BUSY' });
   }, 20_000);
 
-  it('정산 — 서버 페이즈 × 💎1,500 📦150을 점수 비율로 길드 세금에, 결과 행·우편', async () => {
-    if (other) await runGuildAttack(other.uid, S, bossId, 'stone', crypto.randomUUID());
+  it('자정이 지나면 쌓인 급류까지 확정, 마감 3시간 전은 물안개', async () => {
+    if (!other) return;
+    let r = await step(other.uid, 'hit', 'wave', 0);
+    for (let n = 1; n < 5; n++) r = await step(other.uid, 'hit', 'wave', n);
+    r = await step(other.uid, 'more', '', 5, () => 0.5);
+    const total = r.run.banked + r.run.pending;
+    await testDb.execute(sql`update world_boss_guild_hits set kst_date = kst_date - 1 where id=${r.run.id}::bigint`);
+    await getGuildBossDetail(bossId, S, T); // 읽기 화면이 확정
+    const [row] = await q<{ status: string; ended: string; score: string; pending: string }>(sql`select status, ended, score::text as score, pending::text as pending from world_boss_guild_hits where id=${r.run.id}::bigint`);
+    expect(row).toEqual({ status: 'done', ended: 'midnight', score: String(total), pending: '0' });
+    expect(await partDmg(other.gid, 'wave')).toBe(total);
+
+    await testDb.execute(sql`update world_bosses set leave_at = now() + interval '2 hours' where id=${bossId}::bigint`);
+    const d = await getGuildBossDetail(bossId, S, T);
+    expect(d?.fogged).toBe(true);
+    expect(d?.ranking).toEqual([]);
+    for (const p of d!.parts) expect(p.standings.every((s) => s.guildId === myGuild && s.rank === null)).toBe(true);
+    await testDb.execute(sql`update world_bosses set leave_at = now() + interval '1 day' where id=${bossId}::bigint`);
+  }, 30_000);
+
+  it('정산 — 끝나지 않은 공격 확정 → 서버 페이즈 × 💎1,500 📦150을 점수 비율로 길드 세금에, 결과 행·우편', async () => {
+    let open: Awaited<ReturnType<typeof step>> | null = null;
+    if (other) {
+      open = await step(other.uid, 'hit', 'stone', 0);
+      for (let n = 1; n < 5; n++) open = await step(other.uid, 'hit', 'stone', n);
+      open = await step(other.uid, 'more', '', 5, () => 0.5);
+    }
     // 서버 페이즈가 1 이상이 되게 피해를 보탠다(테스트 계정 전투력이 작아도 정산 경로를 타게).
     await testDb.execute(sql`update world_boss_guild_parts set damage = damage + 30000000 where boss_id=${bossId}::bigint and guild_id=${myGuild}::bigint and part='crown'`);
     await testDb.execute(sql`update world_bosses set leave_at = now() - interval '1 second' where id=${bossId}::bigint`);
@@ -109,6 +168,10 @@ describe.skipIf(!T)('길드 쟁탈 월드보스 — 공격·정산(DB 통합)', 
     const d = await getGuildBossDetail(bossId, S, T);
     expect(d?.status).toBe('left');
     expect(d?.ranking[0]).toMatchObject({ guildId: myGuild, rank: 1 });
-    expect(await code(runGuildAttack(T, S, bossId, 'crown', crypto.randomUUID()))).toBe('BOSS_NOT_ACTIVE');
+    if (open) {
+      const [row] = await q<{ status: string; ended: string; score: string }>(sql`select status, ended, score::text as score from world_boss_guild_hits where id=${open.run.id}::bigint`);
+      expect(row).toEqual({ status: 'done', ended: 'settle', score: String(open.run.banked + open.run.pending) });
+    }
+    expect(await code(step(T, 'hit', 'crown', 0))).toBe('BOSS_NOT_ACTIVE');
   }, 30_000);
 });

@@ -17,7 +17,7 @@ import { cancelInvite, cancelJoinRequest, createParty, decideJoin, departParty, 
 import { getWorldBossBattle, getWorldBossDepartedMore, getWorldBossInvitable, getWorldBossStatus } from '@/lib/game/world-boss/queries';
 import { bestLoadoutOf, knownWeakOf, soloLoadoutForAvatar } from '@/lib/game/world-boss/loadout';
 import { runSolo } from '@/lib/game/world-boss/solo-server';
-import { runGuildAttack } from '@/lib/game/world-boss/guild-server';
+import { guildStep } from '@/lib/game/world-boss/guild-server';
 import { getSoloReplay } from '@/lib/game/world-boss/solo-queries';
 import { WORLD_BOSS_PARTY_MAX, parseWorldBossTraits, worldBossWeakBonus } from '@/lib/game/guild/balance';
 import { EquipError, equipItems } from '@/lib/game/equipment/equip';
@@ -430,17 +430,20 @@ export async function soloEquipBestAction(bossId: string) {
 
 // ── 길드 쟁탈 월드보스(0257) ────────────────────────────────────────────────
 
-/** 공격 1번 — 고른 부위에 10타. 서버가 한 번에 굴려 저장하고 화면은 한 타씩 보여 준다. key = 공격마다 화면이 만든 uuid. */
-export async function guildAttackAction(bossId: string, part: string, key: string) {
+/**
+ * 급류 공격 한 타 — action 'hit'(공격 5타 중 한 타, 첫 타가 오늘 공격의 시작) · 'more'(급류 한 번 더) · 'stop'(멈추고 확정).
+ * step = 화면이 아는 지금까지의 타 수(두 번 누름·재전송이면 서버가 지금 상태만 돌려준다).
+ */
+export async function guildStepAction(bossId: string, input: { action: string; part: string; step: number }) {
   const g = await gate();
   if ('status' in g) return g;
   if (!isId(bossId)) return err('BOSS_NOT_FOUND');
-  if (!isUuid(key) || typeof part !== 'string') return err('BAD_REQUEST');
+  if (!input || typeof input.action !== 'string' || typeof input.part !== 'string' || typeof input.step !== 'number') return err('BAD_REQUEST');
   try {
-    const r = await runGuildAttack(g.u, g.sid, bossId, part, key);
-    // 순위표는 마무리 카드를 닫을 때 router.refresh로 다시 읽는다 — 연출 도중 화면이 갈리지 않게(여왕과 같다).
-    return { status: 'success' as const, run: r };
+    const r = await guildStep(g.u, g.sid, bossId, { action: input.action, part: input.part, step: input.step });
+    // 순위표는 전투를 닫을 때 router.refresh로 다시 읽는다 — 연출 도중 화면이 갈리지 않게(여왕과 같다).
+    return { status: 'success' as const, ...r };
   } catch (e) {
-    return fail(e, 'guildAttack');
+    return fail(e, 'guildStep');
   }
 }

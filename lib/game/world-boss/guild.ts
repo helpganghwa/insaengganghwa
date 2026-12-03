@@ -7,60 +7,71 @@ import { soloPhaseFor } from './solo';
 export const GUILD_PARTS = ['crown', 'ice', 'bolt', 'stone', 'wave'] as const;
 export type GuildPart = (typeof GUILD_PARTS)[number];
 export const GUILD_PART_LABEL: Record<GuildPart, { name: string; short: string; react: string; desc: string }> = {
-  crown: { name: '왕관 머리', short: '왕관', react: '맥동', desc: '세 번째 타격마다 크게 들어가요' },
-  ice: { name: '서리 머리', short: '서리', react: '서리 바람', desc: '가끔 빗나가지만 맞으면 더 세요' },
-  bolt: { name: '번개 머리', short: '번개', react: '번개', desc: '피해가 크게 오르내려요' },
-  stone: { name: '바위 머리', short: '바위', react: '단단함', desc: '피해가 고르게 들어가요' },
-  wave: { name: '물결 머리', short: '물결', react: '밀물', desc: '칠수록 점점 세져요' },
+  crown: { name: '왕관 머리', short: '왕관', react: '맥동', desc: '3·6·9번째 급류가 크게 들어가요' },
+  ice: { name: '서리 머리', short: '서리', react: '서리 바람', desc: '급류가 가끔 빗나가지만 맞으면 세요' },
+  bolt: { name: '번개 머리', short: '번개', react: '번개', desc: '급류 성공 확률이 낮고 한 방이 가장 세요' },
+  stone: { name: '바위 머리', short: '바위', react: '단단함', desc: '급류 성공 확률이 가장 높고 완만해요' },
+  wave: { name: '물결 머리', short: '물결', react: '밀물', desc: '급류가 갈수록 세져요' },
 };
 export function isGuildPart(v: unknown): v is GuildPart {
   return typeof v === 'string' && (GUILD_PARTS as readonly string[]).includes(v);
 }
 
-export const GUILD_HITS_PER_RUN = 10;
+/** 공격 1번 = 공격 5타(한 타씩, 바로 확정) + 급류 추가 공격 최대 10타(한 타씩 '한 번 더'·'멈추기'). */
+export const GUILD_BASE_HITS = 5;
+export const GUILD_EXTRA_MAX = 10;
 export const GUILD_SPREAD: readonly [number, number] = [0.8, 1.2];
 export const GUILD_CRIT_CHANCE = 0.1;
 export const GUILD_CRIT_MULT = 1.5;
 /** 하루(KST) 공격 1번 — 추가 구매 없음. */
 export const GUILD_RUNS_PER_DAY = 1;
 
-/** r = 반응 이름표: 'miss'(서리 빗나감) · 'pulse'(왕관 맥동·번개 강타) · null. */
+/** r = 반응 이름표: 'miss'(서리 빗나감) · 'pulse'(왕관 맥동) · null. */
 export type GuildHit = { d: number; c: boolean; r: 'miss' | 'pulse' | null };
-
-/** 10타를 굴린다. rand = [0,1) 균등(서버는 crypto 기반). 다섯 부위 모두 1판 기대값이 같다(전투력 × 10 × 1.05). */
-export function rollGuildRun(power: number, part: GuildPart, rand: () => number): GuildHit[] {
-  const hits: GuildHit[] = [];
-  for (let i = 0; i < GUILD_HITS_PER_RUN; i++) {
-    let mult = 1;
-    let spread: readonly [number, number] = GUILD_SPREAD;
-    let r: GuildHit['r'] = null;
-    if (part === 'crown') {
-      const pulse = i % 3 === 2 && i < 9; // 3·6·9번째
-      mult = pulse ? 1.7 : 0.7;
-      if (pulse) r = 'pulse';
-    } else if (part === 'ice') {
-      if (rand() < 0.2) {
-        hits.push({ d: 0, c: false, r: 'miss' });
-        continue;
-      }
-      mult = 1.25;
-    } else if (part === 'bolt') {
-      spread = [0.5, 1.5];
-    } else if (part === 'stone') {
-      spread = [0.9, 1.1];
-    } else if (part === 'wave') {
-      mult = 0.775 + 0.05 * i;
-    }
-    const s = spread[0] + (spread[1] - spread[0]) * rand();
-    if (part === 'bolt' && s >= 1.3) r = 'pulse';
-    const base = power * mult * s;
-    const crit = base > 0 && rand() < GUILD_CRIT_CHANCE;
-    hits.push({ d: Math.round(base * (crit ? GUILD_CRIT_MULT : 1)), c: crit, r });
-  }
-  return hits;
+/** 급류 한 타 — 반격이면 x(쌓인 급류 피해를 잃고 공격이 끝난다). */
+export type GuildExtraHit = GuildHit | { x: true; l?: number };
+/** 공격이 끝난 까닭 — 멈춤·10타 채움·반격·자정 확정·보스 정산 때 확정. */
+export type GuildRunEnd = 'stop' | 'max' | 'counter' | 'midnight' | 'settle';
+export function isCounter(h: GuildExtraHit): h is { x: true; l?: number } {
+  return 'x' in h;
 }
-export function guildRunScore(hits: readonly GuildHit[]): number {
-  return hits.reduce((a, h) => a + h.d, 0);
+
+/**
+ * 급류 n번째(0부터) 성공 확률·한 방 배율·빗나감 — 2026-12-03 사용자 확정.
+ * 최선으로 치면 다섯 머리 모두 급류 기대값 ≈ 전투력 × 5.25(공격 5타와 같다) → 한 번 공격 평균 = 예전 10타와 같다.
+ */
+const BASE_P = [0.97, 0.94, 0.9, 0.85, 0.79, 0.72, 0.64, 0.55, 0.45, 0.35] as const;
+export const GUILD_EXTRA: Record<GuildPart, { p: readonly number[]; mult: (i: number) => number; miss: number }> = {
+  crown: { p: BASE_P, mult: (i) => (i % 3 === 2 ? 3.43 : 1.25), miss: 0 },
+  ice: { p: BASE_P, mult: () => 2.33, miss: 0.25 },
+  bolt: { p: BASE_P.map((x) => Math.round((x - 0.1) * 100) / 100), mult: () => 2.85, miss: 0 },
+  stone: { p: BASE_P.map((x) => Math.min(0.99, Math.round((x + 0.03) * 100) / 100)), mult: () => 1.55, miss: 0 },
+  wave: { p: BASE_P, mult: (i) => Math.round((1.09 + 0.364 * i) * 1000) / 1000, miss: 0 },
+};
+
+function dmg(power: number, mult: number, rand: () => number, r: GuildHit['r']): GuildHit {
+  const s = GUILD_SPREAD[0] + (GUILD_SPREAD[1] - GUILD_SPREAD[0]) * rand();
+  const base = power * mult * s;
+  const crit = base > 0 && rand() < GUILD_CRIT_CHANCE;
+  return { d: Math.round(base * (crit ? GUILD_CRIT_MULT : 1)), c: crit, r };
+}
+
+/** 공격 5타 중 한 타 — 부위와 무관하게 ×1(폭 ×0.8~1.2, 치명 10% ×1.5). rand = [0,1) 균등(서버는 crypto 기반). */
+export function rollGuildBaseHit(power: number, rand: () => number): GuildHit {
+  return dmg(power, 1, rand, null);
+}
+
+/** 급류 i번째(0부터) 한 타 — 먼저 성공 판정(실패 = 반격), 그다음 서리 빗나감, 그다음 피해. */
+export function rollGuildExtraHit(power: number, part: GuildPart, i: number, rand: () => number): GuildExtraHit {
+  const e = GUILD_EXTRA[part];
+  if (i < 0 || i >= GUILD_EXTRA_MAX) throw new Error('extra index out of range');
+  if (rand() >= e.p[i]!) return { x: true };
+  if (e.miss > 0 && rand() < e.miss) return { d: 0, c: false, r: 'miss' };
+  return dmg(power, e.mult(i), rand, part === 'crown' && i % 3 === 2 ? 'pulse' : null);
+}
+
+export function guildHitsScore(hits: readonly GuildExtraHit[]): number {
+  return hits.reduce((a, h) => a + (isCounter(h) ? 0 : h.d), 0);
 }
 
 // ── 부위 페이즈 ──────────────────────────────────────────────────────────────

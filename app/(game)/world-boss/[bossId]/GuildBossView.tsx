@@ -1,26 +1,33 @@
 'use client';
 
 /**
- * 길드 쟁탈 월드보스(오두룡 카르나스, 0257) 화면 — 시안 v3(12-01 사용자 승인 "이 시안으로 1차 구현"):
- * 목록 대신 **보스 몸 위에서** 머리 다섯을 직접 눌러 고른다. 무대 300px·전신 256px, 머리마다 지금 1등 길드 표식(색·이름·페이즈),
- * 고른 머리는 그림 윤곽 그대로 금빛 테두리(머리별 9프레임 마스크)·나머지는 어둡게. 협곡 석판 판넬·물결 막대·물방울 10타.
+ * 길드 쟁탈 월드보스(오두룡 카르나스, 0257·0258) 화면.
+ * - 첫 화면(시안 v3 + 12-03 시안 PYfgr3Md): 보스 몸 위에서 머리 다섯을 직접 눌러 고른다. 오늘의 공격 · 고른 머리(급류 확률 곡선·순위별 보상·순위)
+ *   · 우리 길드 오늘 공격 · 쟁탈 석판. 순위 줄은 여왕 순위 줄처럼 오른쪽 배경에 아바타(길드 줄은 가장 많이 넣은 길드원).
+ *   마감 3시간 전부터 물안개 — 서버가 다른 길드 순위를 빼고 내려보내고, 화면은 그 자리를 흐르는 안개로 덮는다.
+ * - 전투(12-03 시안 25mEBjKA): 공격 5타를 버튼으로 한 타씩 → 급류 '한 번 더'·'멈추기'. 한 타마다 서버에 저장(나가도 이어 친다).
  * 운영자 소환 사실은 쓰지 않는다.
  */
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { Black_Han_Sans } from 'next/font/google';
+import { useEffect, useId, useRef, useState, useTransition } from 'react';
 
 import { BackFab } from '@/components/BackNav';
+import { type FaceBox, meleeFaceCropStyle } from '@/components/faceCrop';
 import { GuildBadge } from '@/components/GuildBadge';
 import { ModalButton, ModalLayout } from '@/components/ModalLayout';
 import { ModalShell } from '@/components/ModalShell';
 import { useResourceToast } from '@/components/ResourceToast';
 import * as haptic from '@/lib/game/haptic';
-import { GUILD_PARTS, GUILD_PART_LABEL, GUILD_POOL_PER_PHASE, GUILD_RANK_WEIGHTS, type GuildHit, type GuildPart, guildPartPhase } from '@/lib/game/world-boss/guild';
-import type { GuildRunResult } from '@/lib/game/world-boss/guild-server';
-import type { GuildBossDetail, GuildRef } from '@/lib/game/world-boss/guild-queries';
+import { GUILD_BASE_HITS, GUILD_EXTRA, GUILD_EXTRA_MAX, GUILD_PARTS, GUILD_PART_LABEL, GUILD_POOL_PER_PHASE, GUILD_RANK_WEIGHTS, type GuildExtraHit, type GuildHit, type GuildPart, guildPartPhase, isCounter } from '@/lib/game/world-boss/guild';
+import type { GuildRunState } from '@/lib/game/world-boss/guild-server';
+import type { GuildBossDetail, GuildRef, GuildTodayRow } from '@/lib/game/world-boss/guild-queries';
 import { modalHistory } from '@/lib/ui/modal-history';
 
-import { equipBestAction, guildAttackAction } from '../actions';
+import { equipBestAction, guildStepAction } from '../actions';
+
+// 피해 숫자·눈금 글꼴(숫자만 쓰므로 latin만 받는다).
+const NUM = Black_Han_Sans({ weight: '400', subsets: ['latin'], display: 'swap' });
 
 const PIX = { imageRendering: 'pixelated' as const };
 const n = (v: number) => v.toLocaleString('ko-KR');
@@ -47,7 +54,6 @@ function colorOf(g: GuildRef | undefined, id: string): string {
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return PALETTE[h % PALETTE.length]!;
 }
-const rankText = (r: number | null) => (r == null ? '순위 밖' : `${r}등`);
 
 // ── 그림 좌표(정지 그림 256px 기준) ─────────────────────────────────────────────
 /** 누르는 영역 — 머리와 목(몸통 가운데는 누르지 않음). 테두리는 이 다각형이 아니라 머리별 윤곽선(그림이 배경과 맞닿는 곳)으로 그린다. */
@@ -98,19 +104,6 @@ function SecondaryButton({ children, className = '', ...p }: React.ButtonHTMLAtt
 function Tablet({ children, className = '' }: { children: React.ReactNode; className?: string }) {
   return <div className={`wbg-tablet rounded-xl px-3 py-2.5 ${className}`}>{children}</div>;
 }
-function RankNum({ i }: { i: number }) {
-  // 로마 숫자(Ⅰ Ⅱ)는 앱 글꼴에 없어 다른 글꼴로 대체돼 어색했다(12-01 사용자 '폰트가 이상해') — 숫자 그대로, 금빛으로.
-  return <span className="wbg-engr w-4 shrink-0 text-center font-black">{i + 1}</span>;
-}
-/** 흐르는 물결 막대. */
-function Ripple({ pct, color }: { pct: number; color: string }) {
-  return (
-    <div className="h-[6px] flex-1 rounded-full bg-slate-800">
-      <div className="wbg-ripple h-[6px] rounded-full transition-[width] duration-300" style={{ width: `${Math.max(2, Math.min(100, pct))}%`, background: `repeating-linear-gradient(90deg,${color} 0 10px,${color}cc 10px 20px)` }} />
-    </div>
-  );
-}
-
 function remain(ms: number): string {
   const m = Math.ceil(ms / 60_000);
   if (m <= 0) return '곧 마감';
@@ -129,6 +122,7 @@ function HydraStage({
   onPick,
   dimOthers = true,
   flags = true,
+  fog = false,
   top,
   children,
 }: {
@@ -139,6 +133,7 @@ function HydraStage({
   onPick?: (p: GuildPart) => void;
   dimOthers?: boolean;
   flags?: boolean;
+  fog?: boolean;
   top: React.ReactNode;
   children?: React.ReactNode;
 }) {
@@ -174,8 +169,14 @@ function HydraStage({
                   }`}
                   style={{ left: x, top: y }}
                 >
-                  <span className="h-[6px] w-[6px] rounded-full" style={{ background: top1 ? colorOf(g, top1.guildId) : '#475569' }} />
-                  <span className="max-w-[54px] truncate font-sans">{g?.name ?? '비어 있음'}</span>
+                  {fog ? (
+                    <span className="h-[6px] w-[6px] rounded-full bg-slate-400" />
+                  ) : top1 && g?.emblemUrl ? (
+                    <GuildBadge emblemUrl={g.emblemUrl} emblemColor={g.emblemColor} size={10} />
+                  ) : (
+                    <span className="h-[6px] w-[6px] rounded-full" style={{ background: top1 ? colorOf(g, top1.guildId) : '#475569' }} />
+                  )}
+                  <span className="max-w-[54px] truncate font-sans">{fog ? '???' : (g?.name ?? '비어 있음')}</span>
                   <span className="text-emerald-300">P{v.stage + 1}</span>
                 </div>
               );
@@ -197,8 +198,37 @@ function HydraStage({
         ) : null}
         {children}
       </div>
+      {fog ? (
+        <>
+          <FogLayer className="z-[6]" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-12 z-[7] text-center">
+            <div className="wbg-fogbanner font-black text-slate-50">물안개</div>
+            <div className="text-[11px] font-bold text-slate-200 [text-shadow:0_1px_3px_#000]">순위는 마감 뒤에 걷혀요</div>
+          </div>
+        </>
+      ) : null}
       {top}
     </div>
+  );
+}
+
+/** 흐르는 물안개 — SVG 난류 무늬를 천천히 움직인다(그림 파일 없이). */
+function FogLayer({ className = '', strength = 0.55 }: { className?: string; strength?: number }) {
+  const id = `wbgfog${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  return (
+    <svg className={`pointer-events-none absolute inset-0 h-full w-full ${className}`} preserveAspectRatio="none" viewBox="0 0 390 400" aria-hidden>
+      <defs>
+        <filter id={id} x="0" y="0" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.007 0.022" numOctaves={3} seed={4}>
+            <animate attributeName="baseFrequency" dur="18s" values="0.007 0.022;0.0083 0.026;0.007 0.022" repeatCount="indefinite" />
+          </feTurbulence>
+          <feColorMatrix type="matrix" values={`0 0 0 0 .89  0 0 0 0 .91  0 0 0 0 .94  0 0 0 ${strength * 2.4} -${strength * 0.95}`} />
+        </filter>
+      </defs>
+      <rect width="430" height="400" filter={`url(#${id})`}>
+        <animate attributeName="x" dur="25s" values="0;-24;0" repeatCount="indefinite" />
+      </rect>
+    </svg>
   );
 }
 
@@ -208,31 +238,24 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
   const router = useRouter();
   const { showError } = useResourceToast();
   const [view, setView] = useState<'board' | 'battle'>('board');
-  // 처음엔 아무 머리도 고르지 않는다(실수로 공격하지 않게, 시안 v3).
-  const [sel, setSel] = useState<GuildPart | null>(null);
-  const [run, setRun] = useState<GuildRunResult | null>(null);
-  const [sheet, setSheet] = useState<'reward' | 'parts' | 'records' | 'gear' | null>(null);
-  const [pending, start] = useTransition();
-  const keyRef = useRef<string | null>(null);
-  // 낙관적으로 줄인 남은 공격 — 새 데이터(router.refresh)가 오면 base가 달라져 버려진다.
-  const [used, setUsed] = useState<{ base: GuildBossDetail } | null>(null);
   const d = detail;
   const me = d.me;
+  const today = me?.today ?? null;
   const active = d.status === 'active';
-  const attacksLeft = me && used?.base !== detail ? me.attacksLeftToday : 0;
+  // 처음엔 아무 머리도 고르지 않는다(실수로 공격하지 않게) — 오늘 공격을 하다 나왔으면 그 머리.
+  const [sel, setSel] = useState<GuildPart | null>(today && today.status !== 'done' ? today.part : null);
+  const [sheet, setSheet] = useState<'reward' | 'parts' | 'records' | 'gear' | null>(null);
+  const [pending, start] = useTransition();
 
-  // 휴대폰 뒤로가기 — 전투 중이면 결과로, 그 밖은 첫 화면으로(여왕과 같은 방식).
-  const battleCtl = useRef<{ skip: () => boolean } | null>(null);
+  // 휴대폰 뒤로가기 — 전투 중이면 첫 화면으로(한 타마다 저장돼 있어 그대로 나와도 된다).
   const onHardBack = useRef<() => boolean>(() => false);
   useEffect(() => {
     onHardBack.current = () => {
-      if (view === 'battle' && battleCtl.current?.skip()) return true;
-      setRun(null);
       setView('board');
       router.refresh();
       return false;
     };
-  }, [view, router]);
+  }, [router]);
   const inSub = view !== 'board';
   useEffect(() => {
     if (!inSub) return;
@@ -254,24 +277,6 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
     haptic.tap();
     setSel((cur) => (cur === p ? null : p));
   }
-  function attack() {
-    if (!sel) return;
-    keyRef.current ??= crypto.randomUUID();
-    const key = keyRef.current;
-    const part = sel;
-    start(async () => {
-      const r = await guildAttackAction(d.id, part, key).catch(() => ({ status: 'error' as const, code: 'UNKNOWN' as const, message: '연결이 끊겼어요. 다시 눌러 주세요.' }));
-      if (r.status !== 'success') {
-        showError(r.message);
-        if (r.code !== 'UNKNOWN' && r.code !== 'RATE_LIMITED') keyRef.current = null;
-        return;
-      }
-      keyRef.current = null;
-      setUsed({ base: detail });
-      setRun(r.run);
-      setView('battle');
-    });
-  }
   function equipBest() {
     start(async () => {
       const r = await equipBestAction(d.id).catch(() => ({ status: 'error' as const, message: '연결이 끊겨 바꾸지 못했어요. 다시 시도해 주세요.' }));
@@ -279,24 +284,21 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
     });
   }
   function closeBattle() {
-    setRun(null);
-    setSel(null);
     setView('board');
     router.refresh();
   }
 
+  const power = me?.loadout?.power ?? 0;
+  const battlePart: GuildPart | null = today && today.status !== 'done' ? today.part : sel;
   let cta: React.ReactNode;
   if (!active) cta = <PrimaryButton disabled>{d.status === 'settling' ? '정산 중' : '쟁탈 종료'}</PrimaryButton>;
   else if (!me) cta = <PrimaryButton disabled>로그인이 필요해요</PrimaryButton>;
+  else if (today?.status === 'done') cta = <PrimaryButton disabled>오늘 공격을 마쳤어요</PrimaryButton>;
+  else if (today) cta = <PrimaryButton onClick={() => setView('battle')}>{`이어서 공격 · ${GUILD_PART_LABEL[today.part].name}`}</PrimaryButton>;
   else if (!me.guildId) cta = <PrimaryButton disabled>길드에 가입하면 공격할 수 있어요</PrimaryButton>;
-  else if (attacksLeft <= 0) cta = <PrimaryButton disabled>오늘 공격을 마쳤어요</PrimaryButton>;
   else if (!sel) cta = <PrimaryButton disabled>공격할 머리를 골라 주세요</PrimaryButton>;
-  else
-    cta = (
-      <PrimaryButton onClick={attack} disabled={pending || (me.loadout?.power ?? 0) <= 0}>
-        {(me.loadout?.power ?? 0) <= 0 ? '장비를 장착해 주세요' : `${GUILD_PART_LABEL[sel].name} 공격`}
-      </PrimaryButton>
-    );
+  else if (power <= 0) cta = <PrimaryButton disabled>장비를 장착해 주세요</PrimaryButton>;
+  else cta = <PrimaryButton onClick={() => setView('battle')}>{`${GUILD_PART_LABEL[sel].name} 공격`}</PrimaryButton>;
 
   return (
     <div className="pb-2">
@@ -307,12 +309,17 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
             bgSrc={bgSrc}
             fx={fx}
             sel={sel}
+            fog={d.fogged}
             onPick={pick} // 끝난 뒤에도 머리를 눌러 최종 순위를 본다(공격 버튼만 막힌다)
-            top={<BoardTop d={d} bossName={bossName} attacksLeft={attacksLeft} sel={sel} onReward={() => setSheet('reward')} onParts={() => setSheet('parts')} onRecords={me && me.hits.length > 0 ? () => setSheet('records') : null} />}
+            top={<BoardTop d={d} bossName={bossName} onReward={() => setSheet('reward')} onParts={() => setSheet('parts')} onRecords={me && me.history.length > 0 ? () => setSheet('records') : null} />}
           />
           <div className="space-y-2.5 px-3 pt-3">
+            {active && me && (me.guildId || today) ? <TodayCard today={today} /> : null}
+            {d.status === 'left' ? <EndedCard d={d} /> : null}
             <PartPanel d={d} sel={sel} />
+            {d.status !== 'left' && d.guildToday.length > 0 ? <GuildTodayList rows={d.guildToday} /> : null}
             <RankingTablet d={d} />
+            {d.status === 'left' ? <HeadFirsts d={d} /> : null}
           </div>
           <FloatingBar>
             {active && me?.guildId ? <SecondaryButton onClick={() => setSheet('gear')}>장비 보기</SecondaryButton> : null}
@@ -320,10 +327,10 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
           </FloatingBar>
         </>
       )}
-      {view === 'battle' && run && <Battle key={run.hitId} d={d} run={run} bgSrc={bgSrc} fx={fx} onDone={closeBattle} ctlRef={battleCtl} />}
+      {view === 'battle' && battlePart ? <Battle d={d} part={battlePart} initial={today && today.status !== 'done' ? today : null} bgSrc={bgSrc} fx={fx} onExit={closeBattle} /> : null}
       {sheet === 'reward' && <RewardSheet d={d} onClose={() => setSheet(null)} />}
       {sheet === 'parts' && <PartsSheet onClose={() => setSheet(null)} />}
-      {sheet === 'records' && me && <RecordsSheet hits={me.hits} onClose={() => setSheet(null)} />}
+      {sheet === 'records' && me && <RecordsSheet history={me.history} onClose={() => setSheet(null)} />}
       {sheet === 'gear' && me && <GearSheet me={me} pending={pending} onEquipBest={equipBest} onClose={() => setSheet(null)} />}
     </div>
   );
@@ -331,7 +338,7 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
 
 // ── 첫 화면 ─────────────────────────────────────────────────────────────────
 
-function BoardTop({ d, bossName, attacksLeft, sel, onReward, onParts, onRecords }: { d: GuildBossDetail; bossName: string; attacksLeft: number; sel: GuildPart | null; onReward: () => void; onParts: () => void; onRecords: (() => void) | null }) {
+function BoardTop({ d, bossName, onReward, onParts, onRecords }: { d: GuildBossDetail; bossName: string; onReward: () => void; onParts: () => void; onRecords: (() => void) | null }) {
   const active = d.status === 'active';
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -346,33 +353,100 @@ function BoardTop({ d, bossName, attacksLeft, sel, onReward, onParts, onRecords 
           <span className={`rounded-[4px] px-1 text-[9px] leading-[1.5] font-extrabold ${active ? 'bg-emerald-700/90 text-emerald-50' : 'bg-slate-700 text-slate-200'}`}>{active ? '길드 쟁탈' : '쟁탈 종료'}</span>
           <h1 className="truncate text-[17px] font-extrabold text-slate-100 [text-shadow:0_1px_3px_#000]">{bossName}</h1>
         </span>
-        <span className="text-[11px] text-slate-300 [text-shadow:0_1px_2px_#000]">{active ? remain(new Date(d.leaveAt).getTime() - now) : d.status === 'settling' ? '정산 중' : '쟁탈이 끝났어요'}</span>
+        <span className={`text-[11px] [text-shadow:0_1px_2px_#000] ${d.fogged ? 'font-bold text-slate-100' : 'text-slate-300'}`}>
+          {active ? remain(new Date(d.leaveAt).getTime() - now) : d.status === 'settling' ? '정산 중' : '쟁탈이 끝났어요'}
+        </span>
+        <span className="mt-0.5 text-[10.5px] text-slate-300 [text-shadow:0_1px_2px_#000]">
+          {active ? '보상 총량' : '최종 보상'} <b className="text-slate-50">💎{n(d.pool.diamond)}</b> <b className="text-slate-50">📦{n(d.pool.boxes)}</b>
+        </span>
       </div>
       <div className="absolute top-3 right-3 z-[8] flex flex-col items-end gap-1">
-        <button type="button" onClick={onReward} className="rounded-full border border-emerald-400/50 bg-slate-950/80 px-2 py-0.5 text-[10.5px] font-bold text-emerald-100">
+        <button type="button" onClick={onReward} className="rounded-full border border-amber-300/50 bg-slate-950/80 px-2 py-0.5 text-[10.5px] font-bold text-amber-100">
           보상 안내
         </button>
-        <button type="button" onClick={onParts} className="rounded-full border border-emerald-400/50 bg-slate-950/80 px-2 py-0.5 text-[10.5px] font-bold text-emerald-100">
+        <button type="button" onClick={onParts} className="rounded-full border border-amber-300/50 bg-slate-950/80 px-2 py-0.5 text-[10.5px] font-bold text-amber-100">
           머리 안내
         </button>
         {onRecords ? (
-          <button type="button" onClick={onRecords} className="rounded-full border border-amber-300/60 bg-slate-950/80 px-2 py-0.5 text-[10.5px] font-bold text-amber-100">
+          <button type="button" onClick={onRecords} className="rounded-full border border-amber-300/50 bg-slate-950/80 px-2 py-0.5 text-[10.5px] font-bold text-amber-100">
             내 기록
           </button>
         ) : null}
       </div>
-      {sel ? (
-        <span className="pointer-events-none absolute bottom-2.5 left-1/2 z-[7] -translate-x-1/2 rounded-full border border-amber-200/50 bg-slate-950/60 px-2 text-[12px] font-black text-amber-200 [text-shadow:0_1px_3px_#000]">
-          {GUILD_PART_LABEL[sel].name}
-        </span>
-      ) : active && d.me?.guildId ? (
-        <span className="pointer-events-none absolute right-3 bottom-2.5 z-[7] text-right text-[10.5px] text-slate-300 [text-shadow:0_1px_2px_#000]">
-          오늘 공격 <b className="text-[15px] text-slate-50">{attacksLeft}</b>번
-        </span>
-      ) : null}
     </>
   );
 }
+
+const sumBase = (r: GuildRunState) => r.base.reduce((a, h) => a + h.d, 0);
+const extraHits = (r: { extra: GuildExtraHit[] }) => r.extra.filter((h) => !isCounter(h));
+
+/** 오늘의 공격 — 시작 전·하다 나옴·끝남. */
+function TodayCard({ today }: { today: GuildRunState | null }) {
+  let a = '오늘의 공격';
+  let b: React.ReactNode = '아직 치지 않았어요';
+  let c: React.ReactNode = '공격 5타 뒤 급류 추가 공격을 이어 갈 수 있어요. 한 타마다 저장돼요.';
+  if (today) {
+    a = `오늘의 공격 · ${GUILD_PART_LABEL[today.part].name}`;
+    if (today.status === 'base') {
+      b = `공격 ${today.base.length} / ${GUILD_BASE_HITS}까지 쳤어요`;
+      c = (
+        <>
+          확정 <b className="text-emerald-200">{man(today.banked)}</b> · 이어서 치면 급류가 열려요
+        </>
+      );
+    } else if (today.status === 'push') {
+      b = `급류 ${extraHits(today).length}타까지 쳤어요`;
+      c = (
+        <>
+          쌓인 급류 <b className="text-cyan-200">{man(today.pending)}</b> · 자정에 확정돼요
+        </>
+      );
+    } else {
+      b = (
+        <>
+          오늘 공격 끝 · <span className={NUM.className}>{man(today.banked)}</span>
+        </>
+      );
+      c = endText(today.ended, extraHits(today).length);
+    }
+  }
+  return (
+    <Tablet className="flex items-center gap-3">
+      <div className="min-w-0 flex-1">
+        <div className="text-[10.5px] font-bold text-slate-400">{a}</div>
+        <div className="mt-0.5 text-[14px] font-extrabold text-slate-50">{b}</div>
+        <div className="mt-0.5 text-[11px] text-slate-400">{c}</div>
+      </div>
+      {today ? <PipStrip base={today.status === 'base' ? today.base.length : GUILD_BASE_HITS} extra={today.extra} vertical /> : null}
+    </Tablet>
+  );
+}
+
+function endText(ended: GuildRunState['ended'], extraDone: number): string {
+  if (ended === 'counter') return `급류 ${extraDone + 1}타째에 반격을 맞았어요`;
+  if (ended === 'max') return '급류 10타를 끝까지 쳤어요';
+  if (ended === 'midnight' || ended === 'settle') return extraDone ? `급류 ${extraDone}타까지 · 쌓인 피해 확정` : '공격이 확정됐어요';
+  return extraDone ? `급류 ${extraDone}타에서 멈췄어요` : '급류 없이 끝냈어요';
+}
+
+/** 공격 5타·급류 10타 진행 칸(초록·하늘·회색 빗나감·빨강 반격). */
+function PipStrip({ base, extra, vertical = false }: { base: number; extra: readonly GuildExtraHit[]; vertical?: boolean }) {
+  const pip = 'h-[6px] w-[6px] rounded-[1.5px]';
+  return (
+    <span className={`flex items-center gap-[2px] ${vertical ? 'shrink-0' : 'mt-1'}`} aria-hidden>
+      {Array.from({ length: GUILD_BASE_HITS }, (_, i) => (
+        <i key={`b${i}`} className={`${pip} ${i < base ? 'bg-emerald-500' : 'bg-slate-800'}`} />
+      ))}
+      <i className="w-[3px]" />
+      {Array.from({ length: GUILD_EXTRA_MAX }, (_, i) => {
+        const h = extra[i];
+        return <i key={`e${i}`} className={`${pip} ${!h ? 'bg-slate-800' : isCounter(h) ? 'bg-red-500' : h.r === 'miss' ? 'bg-slate-500' : 'bg-cyan-400'}`} />;
+      })}
+    </span>
+  );
+}
+
+const riskColor = (p: number) => (p >= 0.8 ? '#5eead4' : p >= 0.6 ? '#fcd34d' : '#f87171');
 
 function PartPanel({ d, sel }: { d: GuildBossDetail; sel: GuildPart | null }) {
   if (!sel) {
@@ -383,36 +457,216 @@ function PartPanel({ d, sel }: { d: GuildBossDetail; sel: GuildPart | null }) {
     );
   }
   const v = d.parts.find((p) => p.part === sel)!;
-  const top = v.standings.filter((s) => s.rank != null).slice(0, 3);
-  const max = Math.max(1, ...top.map((s) => s.damage));
+  const e = GUILD_EXTRA[sel];
   const gid = d.me?.guildId ?? null;
+  const max = Math.max(1, ...v.standings.map((s) => s.damage));
   return (
-    <Tablet>
-      <div className="flex items-center gap-1.5">
-        <b className="text-[13px] text-slate-100">{GUILD_PART_LABEL[sel].name}</b>
-        <span className="font-mono text-[11px] text-emerald-300">P{v.stage + 1}</span>
-        <span className="truncate text-[10.5px] text-slate-400">{GUILD_PART_LABEL[sel].desc}</span>
-      </div>
-      {top.length === 0 ? (
-        <div className="mt-2 text-[11px] text-slate-400">아직 아무 길드도 공격하지 않았어요.</div>
-      ) : (
-        <div className="mt-2 space-y-1 text-[11px]">
-          {top.map((s, i) => {
-            const g = d.guilds[s.guildId];
-            const c = colorOf(g, s.guildId);
-            return (
-              <div key={s.guildId} className={`flex items-center gap-2 ${s.guildId === gid ? '-mx-1 rounded-md bg-emerald-500/10 px-1' : ''}`}>
-                <RankNum i={i} />
-                <span className="w-14 shrink-0 truncate font-bold" style={{ color: c }}>
-                  {g?.name ?? ''}
-                </span>
-                <Ripple pct={(s.damage / max) * 100} color={c} />
-                <span className="w-[76px] shrink-0 whitespace-nowrap text-right font-mono text-slate-100">{man(s.damage)}</span>
-              </div>
-            );
-          })}
+    <Tablet className="!px-0 !pb-0">
+      <div className="px-3">
+        <div className="flex items-center gap-1.5">
+          <b className="wbg-engr text-[13px]">{GUILD_PART_LABEL[sel].name}</b>
+          <span className="font-mono text-[11px] text-emerald-300">P{v.stage + 1}</span>
+          <span className="ml-auto truncate text-[10.5px] text-slate-400">{GUILD_PART_LABEL[sel].desc}</span>
         </div>
-      )}
+        <div className="mt-2 flex items-end gap-2.5">
+          <div className="flex-1">
+            <div className="text-[10px] font-bold text-slate-400">급류 성공 확률 1 → 10타</div>
+            <div className="mt-1 flex h-[26px] items-end gap-[2px]">
+              {e.p.map((p, i) => (
+                <i key={i} className="flex-1 rounded-t-[2px] opacity-85" style={{ height: `${p * 100}%`, background: riskColor(p) }} />
+              ))}
+            </div>
+          </div>
+          <div className="text-right text-[10px] leading-snug text-slate-400">
+            {Math.round(e.p[0]! * 100)}%<br />→ {Math.round(e.p[GUILD_EXTRA_MAX - 1]! * 100)}%
+          </div>
+        </div>
+        {d.status !== 'left' ? (
+          <>
+            <div className="mt-2.5 text-[10px] font-bold text-slate-400">이 머리 순위별 보상 (지금 기준)</div>
+            <div className="mt-1 flex gap-1">
+              {v.prize.map((dm, i) => (
+                <div key={i} className={`flex-1 rounded-md border py-1 text-center ${i === 0 ? 'border-amber-300/40 bg-amber-950/30' : 'border-slate-800 bg-slate-950/60'}`}>
+                  <div className="text-[9.5px] font-extrabold text-slate-400">{i + 1}등</div>
+                  <div className={`${NUM.className} text-[12px] text-amber-100`}>💎{n(dm)}</div>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : null}
+      </div>
+      <ul className="mt-2.5 border-t border-slate-800/80">
+        {v.standings.length === 0 && v.hidden === 0 ? <li className="flex h-[44px] items-center justify-center text-[11.5px] text-slate-500">아직 아무 길드도 공격하지 않았어요</li> : null}
+        {v.standings.map((s) => {
+          const g = d.guilds[s.guildId];
+          const info = d.rowInfo[s.guildId];
+          return (
+            <AvatarRow
+              key={s.guildId}
+              rank={d.fogged ? null : (s.rank ?? null)}
+              placeLabel={d.fogged ? '?' : s.rank == null ? '-' : String(s.rank)}
+              me={s.guildId === gid}
+              avatar={info?.leadAvatar ?? null}
+              faceBox={info?.leadFaceBox ?? null}
+              name={<GuildName g={g} id={s.guildId} me={s.guildId === gid} />}
+              sub={s.rank == null && !d.fogged ? '5% 미만 · 순위 밖' : null}
+              right={<span className={`${NUM.className} text-[13px] text-slate-50`}>{man(s.damage)}</span>}
+              bar={(s.damage / max) * 100}
+              barColor={colorOf(g, s.guildId)}
+            />
+          );
+        })}
+        {d.fogged && v.hidden > 0 ? <FogRows count={v.hidden} /> : null}
+      </ul>
+    </Tablet>
+  );
+}
+
+function GuildName({ g, id, me }: { g: GuildRef | undefined; id: string; me: boolean }) {
+  return (
+    <span className="flex min-w-0 items-center gap-1">
+      <GuildBadge emblemUrl={g?.emblemUrl ?? null} emblemColor={g?.emblemColor ?? null} name={g?.name ?? '사라진 길드'} size={14} className="min-w-0 truncate text-[12.5px] font-extrabold drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" />
+      {me ? <span className="shrink-0 rounded bg-emerald-500/30 px-1 text-[8.5px] font-black text-emerald-200">우리</span> : null}
+      <span className="sr-only">{id}</span>
+    </span>
+  );
+}
+
+/** 물안개에 묻힌 줄 — 몇 길드가 있는지만 보인다. */
+function FogRows({ count }: { count: number }) {
+  return (
+    <li className="relative overflow-hidden" aria-label={`물안개에 가려진 길드 ${count}곳`}>
+      {Array.from({ length: Math.min(count, 5) }, (_, i) => (
+        <div key={i} className="flex h-[44px] items-center gap-2.5 border-b border-slate-800/70 px-3">
+          <span className="w-6 text-center font-mono text-[13px] font-extrabold text-slate-500">?</span>
+          <span className="h-3 w-[46%] rounded bg-slate-500/30 blur-[3px]" />
+          <span className="ml-auto h-3 w-16 rounded bg-slate-500/25 blur-[3px]" />
+        </div>
+      ))}
+      <FogLayer strength={0.7} />
+      {count > 5 ? <div className="absolute right-3 bottom-1 text-[10px] text-slate-300">외 {count - 5}곳</div> : null}
+    </li>
+  );
+}
+
+/** 등수별 배경 틴트 — 여왕·대난투 순위 줄과 같은 방식(금·은·동, 우리는 옥빛). 오른쪽 아바타를 덮지 않게 좌→우. */
+function rowTint(rank: number | null, me: boolean): string {
+  if (rank === 1) return 'from-amber-400/30 via-amber-500/10';
+  if (rank === 2) return 'from-slate-300/25 via-slate-300/8';
+  if (rank === 3) return 'from-orange-600/25 via-orange-700/8';
+  return me ? 'from-emerald-500/30 via-emerald-500/8' : 'from-slate-400/10 via-transparent';
+}
+function rowAccent(rank: number | null, me: boolean): string {
+  if (rank === 1) return 'text-amber-200';
+  if (rank === 2) return 'text-slate-100';
+  if (rank === 3) return 'text-orange-200';
+  return me ? 'text-emerald-200' : 'text-slate-300';
+}
+
+/** 순위 한 줄 — 여왕 순위 줄과 같은 구성(오른쪽 배경 얼굴 + 좌→우 틴트·암막, 등수 | 구분선 | 이름·작은 줄 | 오른쪽 값, 아래 가장자리 막대). */
+function AvatarRow({
+  rank,
+  placeLabel,
+  me,
+  avatar,
+  faceBox,
+  name,
+  sub,
+  extra,
+  right,
+  bar,
+  barColor,
+}: {
+  rank: number | null;
+  placeLabel: string;
+  me: boolean;
+  avatar: string | null;
+  faceBox: FaceBox | null;
+  name: React.ReactNode;
+  sub?: React.ReactNode;
+  extra?: React.ReactNode;
+  right: React.ReactNode;
+  bar?: number;
+  barColor?: string;
+}) {
+  const sh = 'drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]';
+  return (
+    <li className="relative flex min-h-[52px] items-center overflow-hidden border-b border-slate-800/70 px-3 py-1.5">
+      {avatar ? (
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-36">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={avatar} alt="" aria-hidden loading="lazy" decoding="async" className="absolute inset-0 h-full w-full" style={meleeFaceCropStyle(faceBox)} />
+        </div>
+      ) : null}
+      <div className={`pointer-events-none absolute inset-0 bg-gradient-to-r ${rowTint(rank, me)} to-transparent`} />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/70 to-transparent" />
+      <div className="relative z-10 flex w-full items-center gap-2.5">
+        <span className={`w-6 shrink-0 text-center ${NUM.className} text-[15px] ${sh} ${rowAccent(rank, me)}`}>{placeLabel}</span>
+        <div className="w-px shrink-0 self-stretch bg-slate-700/60" />
+        <div className="min-w-0 flex-1">
+          {name}
+          {sub ? <div className={`truncate text-[10px] leading-tight text-slate-300 ${sh}`}>{sub}</div> : null}
+          {extra}
+        </div>
+        <div className={`shrink-0 text-right ${sh}`}>{right}</div>
+      </div>
+      {bar != null ? (
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[2px] bg-black/40">
+          <span className="block h-full" style={{ width: `${Math.max(1, Math.min(100, bar))}%`, background: barColor ?? '#2dd4bf' }} />
+        </span>
+      ) : null}
+    </li>
+  );
+}
+
+function statusText(r: GuildTodayRow): string {
+  if (r.status === 'base') return `공격 ${r.baseDone} / ${GUILD_BASE_HITS} 진행 중`;
+  if (r.status === 'push') return r.extraDone ? `급류 ${r.extraDone}타째 진행 중` : '급류 고르는 중';
+  return endText(r.ended, r.extraDone);
+}
+
+function GuildTodayList({ rows }: { rows: GuildTodayRow[] }) {
+  const total = rows.reduce((a, r) => a + r.banked + r.pending, 0);
+  return (
+    <Tablet className="!px-0 !pb-0">
+      <div className="flex items-baseline px-3">
+        <span className="wbg-engr text-[12.5px] font-bold">우리 길드 오늘 공격</span>
+        <span className="ml-auto text-[10.5px] text-slate-400">
+          {rows.length}명 · 합계 {man(total)}
+        </span>
+      </div>
+      <ul className="mt-2 border-t border-slate-800/80">
+        {rows.map((r) => {
+          const live = r.status !== 'done';
+          const mine = r.me;
+          return (
+            <AvatarRow
+              key={r.userId}
+              rank={null}
+              placeLabel={GUILD_PART_LABEL[r.part].short.slice(0, 1)}
+              me={mine}
+              avatar={r.avatar}
+              faceBox={r.faceBox}
+              name={
+                <span className="flex min-w-0 items-center gap-1">
+                  <b className="min-w-0 truncate text-[12.5px] font-extrabold text-slate-50 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">{r.nickname}</b>
+                  <span className="shrink-0 text-[10px] font-bold text-slate-400">{GUILD_PART_LABEL[r.part].short}</span>
+                  {mine ? <span className="shrink-0 rounded bg-emerald-500/30 px-1 text-[8.5px] font-black text-emerald-200">나</span> : null}
+                  {live ? <span className="wbg-live h-[6px] w-[6px] shrink-0 rounded-full bg-cyan-400 shadow-[0_0_6px_#22d3ee]" aria-label="진행 중" /> : null}
+                </span>
+              }
+              sub={<span className={r.ended === 'counter' ? 'text-red-300' : live ? 'text-cyan-200' : ''}>{statusText(r)}</span>}
+              extra={<PipStrip base={r.baseDone} extra={Array.from({ length: r.extraDone + (r.ended === 'counter' ? 1 : 0) }, (_, i) => (i < r.extraDone ? ({ d: 1, c: false, r: null } as GuildHit) : ({ x: true } as const)))} />}
+              right={
+                <>
+                  <div className={`${NUM.className} text-[13px] text-slate-50`}>{man(r.banked + r.pending)}</div>
+                  {live && r.pending > 0 ? <div className="text-[9.5px] text-cyan-200">쌓는 중</div> : null}
+                </>
+              }
+            />
+          );
+        })}
+      </ul>
     </Tablet>
   );
 }
@@ -420,200 +674,512 @@ function PartPanel({ d, sel }: { d: GuildBossDetail; sel: GuildPart | null }) {
 function RankingTablet({ d }: { d: GuildBossDetail }) {
   const gid = d.me?.guildId ?? null;
   const ended = d.status !== 'active';
+  const myDamage = gid ? d.parts.reduce((a, p) => a + (p.standings.find((s) => s.guildId === gid)?.damage ?? 0), 0) : 0;
   return (
-    <Tablet>
-      <div className="flex items-center">
-        <span className="wbg-engr text-[12px] font-bold tracking-wide">쟁탈 석판</span>
-        <span className="ml-auto text-[10px] text-slate-400">{ended ? '길드 세금' : '길드 세금 예상'}</span>
+    <Tablet className="!px-0 !pb-0">
+      <div className="flex items-baseline px-3">
+        <span className="wbg-engr text-[12.5px] font-bold">{d.status === 'left' ? '최종 순위' : '쟁탈 석판'}</span>
+        <span className="ml-auto text-[10px] text-slate-400">{d.status === 'left' ? '길드 세금으로 들어갔어요' : ended ? '정산 중' : '지금 끝나면 받는 길드 세금'}</span>
       </div>
-      {d.ranking.length === 0 ? (
-        <div className="mt-1.5 text-[11.5px] text-slate-400">아직 순위가 없어요.</div>
-      ) : (
-        <div className="mt-1.5 space-y-1 text-[12px]">
-          {d.ranking.map((r, i) => {
-            const g = d.guilds[r.guildId];
-            return (
-              <div key={r.guildId} className={`flex items-center gap-2 ${r.guildId === gid ? '-mx-1 rounded-md bg-emerald-500/10 px-1' : ''}`}>
-                <RankNum i={i} />
-                <GuildBadge emblemUrl={g?.emblemUrl ?? null} emblemColor={g?.emblemColor ?? null} name={g?.name ?? '사라진 길드'} size={13} className="min-w-0 truncate font-bold text-slate-100" />
-                {r.firsts > 0 ? <span className="shrink-0 text-[10px] text-slate-400">1등 {r.firsts}곳</span> : null}
-                {r.guildId === gid ? <span className="shrink-0 text-[10px] text-emerald-300">우리</span> : null}
-                <span className="ml-auto shrink-0 font-mono text-slate-100">💎{n(r.diamond)}</span>
-                <span className="w-[52px] shrink-0 text-right font-mono text-[11px] text-slate-400">📦{n(r.boxes)}</span>
-              </div>
-            );
-          })}
+      {d.fogged ? (
+        <div className="mx-3 mt-2 rounded-lg border border-slate-400/25 bg-gradient-to-r from-slate-400/15 to-transparent px-3 py-2">
+          <b className="text-[13px] font-black text-slate-50">물안개가 꼈어요</b>
+          <div className="text-[10.5px] text-slate-300">마감 3시간 전부터 순위가 가려져요. 마감 뒤에 걷혀요.</div>
         </div>
-      )}
+      ) : null}
+      <ul className="mt-2 border-t border-slate-800/80">
+        {d.fogged ? (
+          <>
+            {gid && myDamage > 0 ? (
+              <AvatarRow
+                rank={null}
+                placeLabel="?"
+                me
+                avatar={d.rowInfo[gid]?.leadAvatar ?? null}
+                faceBox={d.rowInfo[gid]?.leadFaceBox ?? null}
+                name={<GuildName g={d.guilds[gid]} id={gid} me />}
+                sub={`길드원 ${d.rowInfo[gid]?.members ?? 0}명 참여`}
+                right={<span className={`${NUM.className} text-[13px] text-slate-50`}>{man(myDamage)}</span>}
+              />
+            ) : null}
+            {d.hiddenGuilds > (gid && myDamage > 0 ? 1 : 0) ? <FogRows count={d.hiddenGuilds - (gid && myDamage > 0 ? 1 : 0)} /> : null}
+          </>
+        ) : d.ranking.length === 0 ? (
+          <li className="flex h-[44px] items-center justify-center text-[11.5px] text-slate-500">아직 순위가 없어요</li>
+        ) : (
+          d.ranking.map((r) => {
+            const info = d.rowInfo[r.guildId];
+            return (
+              <AvatarRow
+                key={r.guildId}
+                rank={r.rank}
+                placeLabel={String(r.rank)}
+                me={r.guildId === gid}
+                avatar={info?.leadAvatar ?? null}
+                faceBox={info?.leadFaceBox ?? null}
+                name={<GuildName g={d.guilds[r.guildId]} id={r.guildId} me={r.guildId === gid} />}
+                sub={[r.firsts > 0 ? `머리 1등 ${r.firsts}곳` : null, info ? `길드원 ${info.members}명 참여` : null].filter(Boolean).join(' · ')}
+                right={
+                  <>
+                    <div className={`${NUM.className} text-[13px] text-slate-50`}>💎{n(r.diamond)}</div>
+                    <div className="text-[10px] text-slate-300">📦{n(r.boxes)}</div>
+                  </>
+                }
+              />
+            );
+          })
+        )}
+      </ul>
     </Tablet>
   );
 }
 
-// ── 전투 ────────────────────────────────────────────────────────────────────
+/** 끝난 뒤 — 우리 길드 결과. */
+function EndedCard({ d }: { d: GuildBossDetail }) {
+  const gid = d.me?.guildId ?? null;
+  const mine = gid ? d.ranking.find((r) => r.guildId === gid) : undefined;
+  if (!gid) return null;
+  const g = d.guilds[gid];
+  return (
+    <Tablet className="flex items-center gap-3 !border-emerald-400/40">
+      <GuildBadge emblemUrl={g?.emblemUrl ?? null} emblemColor={g?.emblemColor ?? null} size={34} />
+      <div className="min-w-0 flex-1">
+        <div className="text-[10.5px] font-bold text-slate-400">우리 길드 · {g?.name ?? ''}</div>
+        {mine ? (
+          <div className="text-[14px] font-extrabold text-slate-50">
+            종합 {mine.rank}위 · 💎{n(mine.diamond)} 📦{n(mine.boxes)}
+          </div>
+        ) : (
+          <div className="text-[13px] font-bold text-slate-300">이번 쟁탈에서는 순위에 들지 못했어요</div>
+        )}
+        {d.rowInfo[gid] ? <div className="text-[11px] text-slate-400">길드원 {d.rowInfo[gid]!.members}명이 함께했어요</div> : null}
+      </div>
+    </Tablet>
+  );
+}
 
-function Battle({ d, run, bgSrc, fx, onDone, ctlRef }: { d: GuildBossDetail; run: GuildRunResult; bgSrc: string; fx: HydraFx; onDone: () => void; ctlRef: React.RefObject<{ skip: () => boolean } | null> }) {
-  const [shown, setShown] = useState(0);
-  const done = shown >= run.hits.length;
-  const [card, setCard] = useState(false);
-  const dealt = run.hits.slice(0, shown).reduce((a, h) => a + h.d, 0);
-  const last: GuildHit | undefined = run.hits[shown - 1];
+function HeadFirsts({ d }: { d: GuildBossDetail }) {
+  const gid = d.me?.guildId ?? null;
+  return (
+    <Tablet className="!px-0 !pb-0">
+      <div className="flex items-baseline px-3">
+        <span className="wbg-engr text-[12.5px] font-bold">머리별 1등</span>
+        <span className="ml-auto text-[10px] text-slate-400">최종 페이즈</span>
+      </div>
+      <ul className="mt-2 border-t border-slate-800/80">
+        {d.parts.map((p) => {
+          const top = p.standings[0]?.rank === 1 ? p.standings[0] : null;
+          return (
+            <AvatarRow
+              key={p.part}
+              rank={null}
+              placeLabel={GUILD_PART_LABEL[p.part].short.slice(0, 1)}
+              me={!!top && top.guildId === gid}
+              avatar={top ? (d.rowInfo[top.guildId]?.leadAvatar ?? null) : null}
+              faceBox={top ? (d.rowInfo[top.guildId]?.leadFaceBox ?? null) : null}
+              name={top ? <GuildName g={d.guilds[top.guildId]} id={top.guildId} me={top.guildId === gid} /> : <span className="text-[12px] text-slate-500">1등 없음</span>}
+              sub={GUILD_PART_LABEL[p.part].name}
+              right={<span className={`${NUM.className} text-[13px] text-slate-50`}>P{p.stage + 1}</span>}
+            />
+          );
+        })}
+      </ul>
+    </Tablet>
+  );
+}
+
+// ── 전투(급류 공격) ─────────────────────────────────────────────────────────
+
+const B_STAGE = 400;
+const B_BOSS = 300;
+const B_SC = B_BOSS / BOSS;
+const B_LEFT = -6; // 오른쪽에 급류 기둥 자리를 낸다(390 기준)
+const B_TOP = B_STAGE - 18 - B_BOSS;
+
+type Pop = { id: number; text: string; color: string; sub?: string; size: number; stay?: boolean; x: number; y: number };
+type Particle = { x: number; y: number; vx: number; vy: number; r: number; l: number; c: string; sl?: boolean; a?: number };
+
+function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; part: GuildPart; initial: GuildRunState | null; bgSrc: string; fx: HydraFx; onExit: () => void }) {
+  const { showError } = useResourceToast();
+  const [run, setRun] = useState<GuildRunState | null>(initial);
+  const [busy, setBusy] = useState(false);
+  const [pops, setPops] = useState<Pop[]>([]);
+  const [lostAmt, setLostAmt] = useState(0);
+  const banked0 = useRef(initial?.banked ?? 0);
+  const inRef = useRef<HTMLDivElement>(null);
+  const bossRef = useRef<HTMLDivElement>(null);
+  const litRef = useRef<HTMLDivElement>(null);
+  const redRef = useRef<HTMLDivElement>(null);
+  const flashRef = useRef<HTMLDivElement>(null);
+  const cvRef = useRef<HTMLCanvasElement>(null);
+  const parts = useRef<Particle[]>([]);
+  const running = useRef(false);
+  const popId = useRef(0);
+  const reduce = useRef(false);
   useEffect(() => {
-    ctlRef.current = {
-      skip: () => {
-        if (card) return false;
-        setShown(run.hits.length);
-        setCard(true);
-        return true;
-      },
-    };
-    return () => {
-      ctlRef.current = null;
-    };
-  }, [ctlRef, card, run.hits.length]);
-  useEffect(() => {
-    if (!done) return;
-    const t = setTimeout(() => setCard(true), 700);
-    return () => clearTimeout(t);
-  }, [done]);
+    reduce.current = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }, []);
 
-  const ph = guildPartPhase(run.partBefore + dealt);
-  const gid = run.guildId;
-  const st = run.standings;
-  const myIdx = st.findIndex((s) => s.guildId === gid);
-  const near = st.filter((_, i) => Math.abs(i - myIdx) <= 1);
-  const mineFinal = myIdx >= 0 ? st[myIdx]!.damage : run.score;
-  const shownOf = (s: { guildId: string; damage: number }) => (s.guildId === gid ? mineFinal - run.score + dealt : s.damage);
-  const max = Math.max(1, ...near.map(shownOf));
-  const [cx, cy] = CENTER[run.part];
-  const big = !!last && (last.c || last.r === 'pulse');
+  const [cx0, cy0] = CENTER[part];
+  const hx = B_LEFT + cx0 * B_SC;
+  const hy = B_TOP + cy0 * B_SC;
 
-  function next() {
-    if (done) return;
-    haptic.hit();
-    setShown((v) => v + 1);
+  function kick(el: HTMLElement | null, cls: string) {
+    if (!el) return;
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
   }
+  function tick() {
+    const cv = cvRef.current;
+    const cx = cv?.getContext('2d');
+    if (!cv || !cx) {
+      running.current = false;
+      return;
+    }
+    cx.clearRect(0, 0, cv.width, cv.height);
+    parts.current = parts.current.filter((p) => p.l > 0);
+    for (const p of parts.current) {
+      if (p.sl) {
+        cx.save();
+        cx.translate(p.x, p.y);
+        cx.rotate(-0.7 + (p.a ?? 0));
+        cx.globalAlpha = p.l;
+        const g = cx.createLinearGradient(-120, 0, 120, 0);
+        g.addColorStop(0, 'rgba(255,255,255,0)');
+        g.addColorStop(0.5, 'rgba(236,254,255,1)');
+        g.addColorStop(1, 'rgba(255,255,255,0)');
+        cx.fillStyle = g;
+        cx.beginPath();
+        cx.ellipse(0, 0, 130 * (1.2 - p.l * 0.2), 7 * p.l, 0, 0, Math.PI * 2);
+        cx.fill();
+        cx.restore();
+        p.l -= 0.09;
+        continue;
+      }
+      p.vy += 0.45;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.l -= 0.022;
+      cx.globalAlpha = Math.max(0, p.l);
+      cx.fillStyle = p.c;
+      cx.beginPath();
+      cx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      cx.fill();
+    }
+    cx.globalAlpha = 1;
+    if (parts.current.length) requestAnimationFrame(tick);
+    else {
+      running.current = false;
+      cx.clearRect(0, 0, cv.width, cv.height);
+    }
+  }
+  function spray(count: number, colors: string[], speed = 1, slash = false) {
+    if (reduce.current) return;
+    // 연출용 흩날림 — 결과(피해)와 무관한 화면 효과라 Math.random을 쓴다.
+    if (slash) parts.current.push({ x: hx * 2, y: hy * 2, vx: 0, vy: 0, r: 0, l: 1, c: '', sl: true, a: Math.random() * 0.8 - 0.4 });
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = (1.5 + Math.random() * 4) * speed;
+      parts.current.push({ x: hx * 2, y: hy * 2, vx: Math.cos(a) * v * 2, vy: Math.sin(a) * v * 2 - 4, r: 2 + Math.random() * 3.5, l: 1, c: colors[i % colors.length]! });
+    }
+    if (!running.current) {
+      running.current = true;
+      requestAnimationFrame(tick);
+    }
+  }
+  function pop(text: string, color: string, o: { sub?: string; size?: number; stay?: boolean; dy?: number } = {}) {
+    const id = ++popId.current;
+    const jx = o.stay ? 0 : Math.random() * 56 - 28;
+    const jy = o.stay ? 0 : Math.random() * 20 - 10;
+    const p: Pop = { id, text, color, sub: o.sub, size: o.size ?? 30, stay: o.stay, x: Math.min(250, Math.max(90, hx + jx)), y: Math.max(70, hy + (o.dy ?? -30) + jy) };
+    setPops((cur) => (o.stay ? [p] : [...cur.filter((x) => !x.stay).slice(-3), p]));
+    if (!o.stay) setTimeout(() => setPops((cur) => cur.filter((x) => x.id !== id)), 1050);
+  }
+  function flashHead() {
+    const l = litRef.current;
+    if (!l) return;
+    l.classList.add('wbg-headhit');
+    setTimeout(() => l.classList.remove('wbg-headhit'), 90);
+  }
+
+  /** 서버가 돌려준 새 상태와 이전 상태를 비교해 연출한다(결과는 전부 서버가 정함). */
+  function animate(prev: GuildRunState | null, next: GuildRunState) {
+    const pb = prev?.base.length ?? 0;
+    if (next.base.length > pb) {
+      const h = next.base[next.base.length - 1]!;
+      haptic.hit();
+      flashHead();
+      spray(14, ['#ecfeff', '#a7f3d0', '#5eead4'], 1, true);
+      kick(inRef.current, h.c ? 'wbg-shake' : 'wbg-punch');
+      pop(man(h.d), h.c ? '#fde68a' : '#f8fafc', { sub: h.c ? '치명' : undefined, size: h.c ? 34 : 28 });
+      if (next.status === 'push' && prev?.status !== 'push') setTimeout(() => pop('급류가 열렸어요', '#a5f3fc', { sub: '한 타씩 더 칠지 골라요', size: 22, dy: -70 }), 420);
+      return;
+    }
+    const pe = prev?.extra.length ?? 0;
+    if (next.extra.length > pe) {
+      const h = next.extra[next.extra.length - 1]!;
+      if (isCounter(h)) {
+        haptic.error();
+        setLostAmt(h.l ?? 0);
+        kick(bossRef.current, 'wbg-lunge');
+        kick(inRef.current, 'wbg-shake');
+        kick(redRef.current, 'on');
+        spray(24, ['#fecaca', '#ef4444', '#7f1d1d'], 1.3);
+        pop('반격!', '#fca5a5', { sub: h.l ? `급류 ${man(h.l)} 휩쓸림` : undefined, size: 40, stay: true });
+        return;
+      }
+      const i = next.extra.length - 1;
+      if (h.r === 'miss') {
+        spray(10, ['#e2e8f0', '#cbd5e1']);
+        pop('빗나감', '#cbd5e1', { sub: GUILD_PART_LABEL[part].react, size: 24 });
+      } else {
+        const m = GUILD_EXTRA[part].mult(i);
+        const pulse = h.r === 'pulse';
+        const big = pulse || m >= 2.5;
+        if (big) haptic.crit();
+        else haptic.hit();
+        flashHead();
+        spray(big ? 30 : 18, big ? ['#fef9c3', '#fde68a', '#a5f3fc'] : ['#ecfeff', '#67e8f9', '#22d3ee'], big ? 1.4 : 1, true);
+        if (part === 'bolt' || pulse) kick(flashRef.current, 'on');
+        kick(inRef.current, big ? 'wbg-shake' : 'wbg-punch');
+        pop(man(h.d), h.c || pulse ? '#fde68a' : '#a5f3fc', { sub: [pulse ? GUILD_PART_LABEL[part].react : '', h.c ? '치명' : ''].filter(Boolean).join(' · ') || undefined, size: Math.min(42, 26 + m * 3.5) });
+      }
+      if (next.status === 'done' && next.ended === 'max') setTimeout(() => bankFx(next.banked - (prev?.banked ?? 0)), 450);
+      return;
+    }
+    if (next.status === 'done' && prev?.status === 'push') bankFx(next.banked - prev.banked);
+  }
+  function bankFx(got: number) {
+    haptic.success();
+    spray(26, ['#fef3c7', '#fde68a', '#d6b66a'], 0.9);
+    pop(got > 0 ? `+${man(got)}` : '오늘은 여기까지', got > 0 ? '#fde68a' : '#e2e8f0', { sub: got > 0 ? '급류를 거뒀어요' : undefined, size: got > 0 ? 36 : 24, stay: true });
+  }
+
+  async function act(action: 'hit' | 'more' | 'stop') {
+    if (busy) return;
+    setBusy(true);
+    const prev = run;
+    const r = await guildStepAction(d.id, { action, part, step: prev?.step ?? 0 }).catch(() => ({ status: 'error' as const, code: 'UNKNOWN' as const, message: '연결이 끊겼어요. 다시 눌러 주세요.' }));
+    setBusy(false);
+    if (r.status !== 'success') {
+      showError(r.message);
+      return;
+    }
+    setRun(r.run);
+    if (!r.stale) animate(prev, r.run);
+  }
+
+  const s = run;
+  const baseN = s?.base.length ?? 0;
+  const inPush = !!s && (s.status === 'push' || (s.status === 'done' && baseN >= GUILD_BASE_HITS));
+  const k = s?.extra.length ?? 0;
+  const e = GUILD_EXTRA[part];
+  const pv = d.parts.find((x) => x.part === part)!;
+  const ph = guildPartPhase(pv.total + Math.max(0, (s?.banked ?? 0) - banked0.current));
+  const hpPct = Math.max(1, 100 - (ph.into / ph.need) * 100);
+  const done = s?.status === 'done';
+  const sh = 'drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]';
 
   return (
     <div className="pb-2">
-      <HydraStage
-        d={d}
-        bgSrc={bgSrc}
-        fx={fx}
-        sel={run.part}
-        flags={false}
-        top={
-          <div className="absolute top-3 right-3 left-3 z-[7] flex items-center gap-1.5">
-            <span className="rounded-[4px] bg-emerald-700/90 px-1 text-[9px] font-extrabold text-emerald-50">
-              {GUILD_PART_LABEL[run.part].name} P{ph.stage + 1}
-            </span>
-            <span className="ml-auto text-[11px] text-slate-300 [text-shadow:0_1px_2px_#000]">
-              {shown} / {run.hits.length}
-            </span>
+      <div className="relative overflow-hidden bg-slate-950" style={{ height: B_STAGE }}>
+        <div ref={inRef} className="absolute inset-0">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={bgSrc} alt="" className="absolute -inset-2.5 h-[calc(100%+20px)] w-[calc(100%+20px)] object-cover" style={{ ...PIX, filter: 'brightness(.62) saturate(.7) contrast(1.05)' }} />
+          <div className="wbg-rays pointer-events-none absolute inset-0" />
+          <div ref={bossRef} className="absolute" style={{ left: B_LEFT, top: B_TOP, width: B_BOSS, height: B_BOSS }}>
+            <div className="wbg-idle wbg-fade wbg-dim absolute inset-0" style={{ backgroundImage: `url(${fx.idle})` }} />
+            <div ref={litRef} className="wbg-idle wbg-mask absolute inset-0" style={{ backgroundImage: `url(${fx.idle})`, WebkitMaskImage: `url(${fx.masks[part]})`, maskImage: `url(${fx.masks[part]})` }} />
+            <div className="wbg-idle wbg-outline absolute inset-0" style={{ backgroundImage: `url(${fx.outlines[part]})` }} />
           </div>
-        }
-      >
-        {last ? (
-          <>
-            {last.r !== 'miss' ? <div key={`fx${shown}`} className={`wbg-fx wbg-fx-${run.part} ${big ? 'wbg-fx-big' : ''} pointer-events-none absolute z-[4]`} style={{ left: cx, top: cy }} /> : null}
-            <div key={`d${shown}`} className="wbg-pop pointer-events-none absolute z-[6] -translate-x-1/2 text-center" style={{ left: Math.min(200, Math.max(56, cx)), top: Math.max(4, cy - 54) }}>
-              <div className={`text-[26px] font-black whitespace-nowrap [text-shadow:0_2px_4px_#000] ${last.r === 'miss' ? 'text-slate-300' : last.c ? 'text-amber-200' : big ? 'text-emerald-200' : 'text-slate-50'}`}>
-                {last.r === 'miss' ? '빗나감' : `-${man(last.d)}`}
+          <div className="wbg-ripples pointer-events-none absolute bottom-[28px] left-[30px] h-[30px] w-[260px]">
+            <i />
+            <i />
+            <i />
+          </div>
+          <div className="wbg-mist" />
+          <div className="wbg-mist m2" />
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_45%,transparent_55%,rgba(1,6,8,.75)_100%),linear-gradient(to_bottom,rgba(2,6,23,.75)_0,transparent_18%,transparent_62%,rgba(3,8,10,.96)_100%)]" />
+          <canvas ref={cvRef} width={780} height={B_STAGE * 2} className="pointer-events-none absolute inset-0 z-[6] h-full w-full" />
+          <div className="pointer-events-none absolute inset-0 z-[7]">
+            {pops.map((p) => (
+              <div key={p.id} className={`wbg-hpop ${p.stay ? 'stay' : ''}`} style={{ left: p.x, top: p.y }}>
+                <div className={`v ${NUM.className}`} style={{ fontSize: p.size, color: p.color }}>
+                  {p.text}
+                </div>
+                {p.sub ? <div className="s">{p.sub}</div> : null}
               </div>
-              {big ? <div className="text-[10.5px] font-bold text-amber-300 [text-shadow:0_1px_2px_#000]">{[last.r === 'pulse' ? GUILD_PART_LABEL[run.part].react : null, last.c ? '치명' : null].filter(Boolean).join(' · ')}</div> : null}
+            ))}
+          </div>
+        </div>
+        {/* 위 판 — 머리·체력 / 공격·급류 횟수 */}
+        <div className="absolute top-3 right-3 left-3 z-[9] flex items-start gap-2.5">
+          <div className="wbg-plate min-w-[170px] px-2.5 pt-1.5 pb-2">
+            <div className="flex items-baseline gap-1.5 text-[12.5px] font-extrabold">
+              <span className="wbg-engr">{GUILD_PART_LABEL[part].name}</span>
+              <span className="rounded-[3px] border border-teal-800 bg-teal-950 px-[3px] font-mono text-[10px] text-teal-300">P{ph.stage + 1}</span>
+              <span className="ml-auto text-[10.5px] text-slate-400">{Math.round(hpPct)}%</span>
+            </div>
+            <div className="wbg-hpbar mt-1.5">
+              <i style={{ width: `${hpPct}%` }} />
+            </div>
+          </div>
+          <div className="wbg-plate ml-auto px-2.5 py-1.5 text-right">
+            <div className="text-[10px] font-bold text-slate-400">{done ? (s?.ended === 'counter' ? '반격에 휩쓸림' : '오늘 공격 끝') : inPush ? '급류' : '공격'}</div>
+            <div className={`${NUM.className} text-[16px] leading-tight text-slate-50`}>{inPush ? `${extraHits(s!).length + (s?.ended === 'counter' ? 1 : 0)} / ${GUILD_EXTRA_MAX}` : `${baseN} / ${GUILD_BASE_HITS}`}</div>
+            {!inPush ? (
+              <div className="mt-1 flex justify-end gap-1">
+                {Array.from({ length: GUILD_BASE_HITS }, (_, i) => (
+                  <i key={i} className={`wbg-gem ${i < baseN ? 'on' : ''}`} />
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </div>
+        {/* 급류 기둥 */}
+        <div className={`wbg-pillar absolute top-[84px] right-2.5 bottom-[74px] z-[9] flex w-[52px] flex-col ${s?.ended === 'counter' ? 'wash' : done ? 'kept' : ''}`}>
+          <div className="wbg-plate wbg-engr rounded-b-[2px] py-[3px] text-center text-[11px] font-extrabold">급류</div>
+          <div className="wbg-pillar-body mx-1 flex flex-1 flex-col-reverse gap-[3px] p-[3px]">
+            {Array.from({ length: GUILD_EXTRA_MAX }, (_, i) => {
+              const h = s?.extra[i];
+              const cls = !h ? (i === k && s?.status === 'push' ? 'next' : '') : isCounter(h) ? 'x' : h.r === 'miss' ? 'mi' : 'on';
+              return (
+                <div key={i} className={`wbg-cell ${NUM.className} ${cls}`}>
+                  {!h ? '' : isCounter(h) ? '반격' : h.r === 'miss' ? '-' : Math.floor(h.d / 1e4)}
+                </div>
+              );
+            })}
+          </div>
+          <div className="wbg-plate rounded-t-[2px] py-1 text-center">
+            <span className={`${NUM.className} block text-[13px] leading-tight text-cyan-200`}>{man(s?.ended === 'counter' ? lostAmt : (s?.pending ?? 0))}</span>
+            <span className="text-[9px] text-slate-400">{s?.ended === 'counter' ? '휩쓸림' : done ? '확정됨' : '반격 시 잃음'}</span>
+          </div>
+        </div>
+        {/* 아래 판 — 확정 피해 */}
+        <div className="absolute right-[74px] bottom-3 left-3 z-[9]">
+          <div className="wbg-plate px-2.5 py-1.5">
+            <div className="text-[10px] font-bold text-slate-400">확정 피해</div>
+            <div className={`${NUM.className} wbg-engr text-[19px] leading-tight`}>{man(s?.banked ?? 0)}</div>
+          </div>
+        </div>
+        <div ref={redRef} className="wbg-redv pointer-events-none absolute inset-0 z-[8]" />
+        <div ref={flashRef} className="wbg-wflash pointer-events-none absolute inset-0 z-[8]" />
+      </div>
+
+      {/* 아래 조작부 */}
+      <div className="space-y-3 border-t border-amber-700/30 bg-gradient-to-b from-[#0a1311] to-[#060c0b] px-3.5 pt-3.5 pb-[calc(env(safe-area-inset-bottom)+80px+var(--chat-dock-h,0px))]">
+        {!s || s.status === 'base' ? (
+          <>
+            <div>
+              <div className="text-[11.5px] font-bold text-slate-400">{baseN ? `공격 ${baseN} / ${GUILD_BASE_HITS}` : '오늘의 공격'}</div>
+              <div className="text-[16px] font-black text-slate-50">{baseN ? `${GUILD_BASE_HITS}타를 치면 급류가 열려요` : `공격 ${GUILD_BASE_HITS}타 뒤 급류 추가 공격`}</div>
+              <div className="text-[11.5px] font-bold text-amber-300">{GUILD_PART_LABEL[part].name}을 노려요</div>
+            </div>
+            <button type="button" onClick={() => act('hit')} disabled={busy} className="wbg-bj h-16 w-full text-[20px]">
+              공격
+              <span className="block text-[10.5px] font-extrabold opacity-85 [text-shadow:none]">{baseN + 1}번째 타격</span>
+            </button>
+          </>
+        ) : s.status === 'push' ? (
+          <>
+            <div className="flex items-center gap-3">
+              <div className="wbg-dial" style={{ ['--p' as string]: Math.round(e.p[k]! * 100), ['--c' as string]: riskColor(e.p[k]!) } as React.CSSProperties}>
+                <div>
+                  <b className={`${NUM.className} block text-[20px] leading-none`} style={{ color: riskColor(e.p[k]!) }}>
+                    {Math.round(e.p[k]! * 100)}%
+                  </b>
+                  <small className="text-[9px] font-bold text-slate-400">다음 성공</small>
+                </div>
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[11.5px] font-bold text-slate-400">{k + 1}번째 급류 · 한 방 약</div>
+                <div className={`${NUM.className} text-[17px] text-slate-50`}>{man(s.power * e.mult(k) * (1 - e.miss))}</div>
+                <div className="text-[11px] font-bold text-amber-300">{headTip(part, k)}</div>
+              </div>
+            </div>
+            <div className="flex gap-2.5">
+              <button type="button" onClick={() => act('stop')} disabled={busy} className="wbg-bs h-14 flex-1 text-[16px]">
+                {k ? '멈추고 확정' : '급류 없이 끝내기'}
+                {s.pending > 0 ? <span className="block text-[10.5px] font-extrabold opacity-85 [text-shadow:none]">+{man(s.pending)}</span> : null}
+              </button>
+              <button type="button" onClick={() => act('more')} disabled={busy} className="wbg-bj h-14 flex-[1.35] text-[17px]">
+                한 번 더
+                <span className="block text-[10.5px] font-extrabold opacity-85 [text-shadow:none]">
+                  {k + 1}번째 · 성공 {Math.round(e.p[k]! * 100)}%
+                </span>
+              </button>
             </div>
           </>
+        ) : (
+          <>
+            <MyBattle run={s} lost={lostAmt} />
+            <button type="button" onClick={onExit} className="wbg-bj h-12 w-full text-[16px]">
+              확인
+            </button>
+          </>
+        )}
+        {s && !done ? (
+          <div className="flex items-center gap-2 text-[10.5px] text-slate-500">
+            <span>나가도 여기까지 저장돼요 · 자정에 쌓인 피해까지 확정</span>
+            <button type="button" onClick={onExit} className="ml-auto shrink-0 rounded-md border border-slate-700 px-2 py-0.5 text-slate-400">
+              나가기
+            </button>
+          </div>
+        ) : !s ? (
+          <button type="button" onClick={onExit} className={`w-full text-center text-[11px] text-slate-500 ${sh}`}>
+            돌아가기
+          </button>
         ) : null}
-      </HydraStage>
-      <div className="space-y-2.5 px-3 py-3">
-        <div className="flex justify-between">
-          {run.hits.map((h, i) => (
-            <div
-              key={i}
-              className={`wbg-drop grid h-[26px] w-[23px] place-items-center text-[8.5px] font-black tabular-nums ${
-                i >= shown ? 'bg-slate-900 text-slate-600' : h.r === 'miss' ? 'bg-slate-700 text-slate-300' : h.c ? 'bg-amber-600 text-amber-50 shadow-[0_0_8px_rgba(251,191,36,.6)]' : 'bg-cyan-700 text-cyan-50 shadow-[0_0_8px_rgba(34,211,238,.5)]'
-              }`}
-            >
-              {i >= shown ? i + 1 : h.r === 'miss' ? '-' : Math.floor(h.d / 1e4)}
-            </div>
-          ))}
-        </div>
-        {near.length > 0 ? (
-          <Tablet>
-            <div className="flex text-[11px] text-slate-400">
-              <span>{GUILD_PART_LABEL[run.part].name} 다툼</span>
-              <span className="ml-auto">이번 공격 +{man(dealt)}</span>
-            </div>
-            <div className="mt-1.5 space-y-1 text-[11.5px]">
-              {[...near]
-                .sort((a, b) => shownOf(b) - shownOf(a))
-                .map((s) => {
-                  const g = d.guilds[s.guildId];
-                  const c = colorOf(g, s.guildId);
-                  return (
-                    <div key={s.guildId} className="flex items-center gap-2">
-                      <b className="w-16 shrink-0 truncate" style={{ color: c }}>
-                        {g?.name ?? ''}
-                      </b>
-                      <Ripple pct={(shownOf(s) / max) * 100} color={c} />
-                      <span className="w-[76px] shrink-0 whitespace-nowrap text-right font-mono text-slate-100">{man(shownOf(s))}</span>
-                    </div>
-                  );
-                })}
-            </div>
-          </Tablet>
-        ) : null}
-        <button type="button" onClick={next} disabled={done} className={`h-11 w-full ${JADE_BTN}`}>
-          {done ? '공격 끝' : `공격 · ${run.hits.length - shown}번 남음`}
-        </button>
       </div>
-      {card ? <ResultCard d={d} run={run} onDone={onDone} /> : null}
     </div>
   );
 }
 
-function ResultCard({ d, run, onDone }: { d: GuildBossDetail; run: GuildRunResult; onDone: () => void }) {
-  const g = d.guilds[run.guildId];
-  const pb = guildPartPhase(run.partBefore);
-  const pa = guildPartPhase(run.partAfter);
-  const myIdx = run.standings.findIndex((s) => s.guildId === run.guildId);
-  const below = myIdx >= 0 ? run.standings[myIdx + 1] : undefined;
-  const above = myIdx > 0 ? run.standings[myIdx - 1] : undefined;
-  const mine = myIdx >= 0 ? run.standings[myIdx]! : null;
-  const up = (run.rankAfter ?? 99) < (run.rankBefore ?? 99);
-  const sub = !mine ? '' : up && below ? `${d.guilds[below.guildId]?.name ?? '다른 길드'}를 ${man(mine.damage - below.damage)} 차이로 앞질렀어요` : above ? `바로 위 길드까지 ${man(above.damage - mine.damage)}` : below ? `2등과 ${man(mine.damage - below.damage)} 차이` : '';
+function headTip(part: GuildPart, i: number): string {
+  if (part === 'crown') return i % 3 === 2 ? '맥동 차례 · 이번 타 ×3.43' : `${i + 3 - (i % 3)}번째 타에서 맥동 ×3.43`;
+  if (part === 'ice') return '25% 빗나감 · 맞으면 ×2.33';
+  if (part === 'bolt') return '한 방 ×2.85 · 확률이 빨리 떨어져요';
+  if (part === 'stone') return '완만한 확률 · 오래 버티기 좋아요';
+  return `갈수록 세짐 · 이번 타 ×${GUILD_EXTRA.wave.mult(i).toFixed(2)}`;
+}
+
+/** 나의 전투 — 공격 5타와 급류가 각각 얼마였는지. */
+function MyBattle({ run, lost }: { run: GuildRunState; lost: number }) {
+  const ex = extraHits(run);
+  const cut = run.ended === 'counter';
+  const bs = sumBase(run);
+  const vals = (arr: readonly GuildHit[], tone: string) =>
+    arr.map((h, i) => (
+      <span key={i}>
+        {i ? <i className="mx-1 text-slate-600 not-italic">·</i> : null}
+        <span className={h.r === 'miss' ? 'text-slate-500' : h.c ? 'text-amber-300' : tone}>{h.r === 'miss' ? '빗나감' : Math.floor(h.d / 1e4)}</span>
+      </span>
+    ));
   return (
-    <ModalShell onClose={onDone} label="공격 결과">
-      <ModalLayout title={`${GUILD_PART_LABEL[run.part].name} · 10타 합`} footer={<ModalButton tone="primary" onClick={onDone}>확인</ModalButton>}>
-        <div className="space-y-2.5 text-center">
-          <div className="text-[28px] font-black text-slate-50">{man(run.score)}</div>
-          <div className="wbg-tablet rounded-xl px-3 py-2.5">
-            <div className="text-[10.5px] text-slate-400">
-              {g?.name ?? '우리 길드'} · {GUILD_PART_LABEL[run.part].name} 순위
-            </div>
-            <div className="mt-1 flex items-center justify-center gap-3">
-              {run.rankBefore !== run.rankAfter ? (
-                <>
-                  <span className="text-[20px] font-black text-slate-500">{rankText(run.rankBefore)}</span>
-                  <span className="text-[18px] text-emerald-300">→</span>
-                </>
-              ) : null}
-              <span className={`text-[26px] font-black ${run.rankAfter === 1 ? 'wbg-engr' : run.rankAfter ? 'text-amber-200' : 'text-slate-400'}`}>{rankText(run.rankAfter)}</span>
-            </div>
-            {sub ? <div className="text-[11px] text-slate-300">{sub}</div> : null}
-          </div>
-          <div className="grid grid-cols-2 gap-1.5 text-left text-[10.5px]">
-            <div className="rounded-lg bg-black/30 px-2 py-1.5">
-              <div className="text-slate-400">머리 페이즈</div>
-              <b className="text-slate-100">{pb.stage === pa.stage ? `P${pa.stage + 1}` : `P${pb.stage + 1} → P${pa.stage + 1}`}</b>
-            </div>
-            <div className="rounded-lg bg-black/30 px-2 py-1.5">
-              <div className="text-slate-400">길드 세금 예상</div>
-              <b className="text-slate-100">{run.diamondBefore === run.diamondAfter ? `💎${n(run.diamondAfter)}` : `💎${n(run.diamondBefore)} → ${n(run.diamondAfter)}`}</b>
-            </div>
-          </div>
+    <div className="wbg-plate px-3.5 py-3">
+      <div className="flex items-baseline gap-2">
+        <span className="wbg-engr text-[13px] font-extrabold">나의 전투 · {GUILD_PART_LABEL[run.part].name}</span>
+        <span className={`${NUM.className} ml-auto text-[22px] text-teal-200`}>{man(run.banked)}</span>
+      </div>
+      <div className="mt-2.5 border-t border-amber-800/40 pt-2 text-[12px]">
+        <div className="flex font-extrabold text-slate-200">
+          <span>공격 {GUILD_BASE_HITS}타</span>
+          <span className="ml-auto text-teal-200">{man(bs)} 확정</span>
         </div>
-      </ModalLayout>
-    </ModalShell>
+        <div className={`${NUM.className} mt-0.5 text-[13px] text-slate-300`}>{vals(run.base, 'text-slate-300')}</div>
+      </div>
+      <div className="mt-2.5 border-t border-amber-800/40 pt-2 text-[12px]">
+        <div className="flex font-extrabold text-slate-200">
+          <span>
+            급류 {ex.length}타{cut ? ` · ${ex.length + 1}번째에 반격` : ''}
+          </span>
+          <span className={`ml-auto ${cut ? 'text-red-300 line-through' : 'text-teal-200'}`}>{cut ? `${man(lost)} 휩쓸림` : `+${man(run.banked - bs)} 확정`}</span>
+        </div>
+        {ex.length ? <div className={`${NUM.className} mt-0.5 text-[13px] ${cut ? 'opacity-55' : ''}`}>{vals(ex as GuildHit[], 'text-cyan-200')}</div> : <div className="mt-0.5 text-[11.5px] text-slate-500">급류 없이 끝냈어요</div>}
+      </div>
+      <div className="mt-2 text-[10px] text-slate-500">피해 숫자는 만 단위예요</div>
+    </div>
   );
 }
 
@@ -625,7 +1191,7 @@ function GearSheet({ me, pending, onEquipBest, onClose }: { me: Me; pending: boo
     <ModalShell onClose={onClose} label="내 장비">
       <ModalLayout
         title="내 장비"
-        subtitle={`한 번 공격 약 ${man(Math.round(power * 10 * 1.05))}`}
+        subtitle={`공격 한 타 약 ${man(Math.round(power * 1.05))}`}
         footer={
           <>
             <ModalButton onClick={onClose}>닫기</ModalButton>
@@ -651,7 +1217,7 @@ function GearSheet({ me, pending, onEquipBest, onClose }: { me: Me; pending: boo
             );
           })}
         </div>
-        <p className="mt-2 text-[10.5px] leading-snug text-slate-400">대표 아바타를 만들 때 입은 장비와 같은 장비를 끼면 그 부위 전투력이 50% 올라요.</p>
+        <p className="mt-2 text-[10.5px] leading-snug text-slate-400">대표 아바타를 만들 때 입은 장비와 같은 장비를 끼면 그 부위 전투력이 50% 올라요. 전투력은 그날 첫 타 때 정해져요.</p>
       </ModalLayout>
     </ModalShell>
   );
@@ -675,6 +1241,7 @@ function RewardSheet({ d, onClose }: { d: GuildBossDetail; onClose: () => void }
             ))}
           </div>
           <p>순위에 들려면 그 머리 피해의 5% 이상을 넣어야 해요. 보상은 보스가 사라질 때 길드 세금으로 들어가요.</p>
+          <p>마감 3시간 전부터는 물안개가 껴서 순위가 가려지고, 마감 뒤에 걷혀요.</p>
         </div>
       </ModalLayout>
     </ModalShell>
@@ -684,12 +1251,22 @@ function RewardSheet({ d, onClose }: { d: GuildBossDetail; onClose: () => void }
 function PartsSheet({ onClose }: { onClose: () => void }) {
   return (
     <ModalShell onClose={onClose} label="머리 안내">
-      <ModalLayout title="머리 안내" subtitle="어느 머리를 쳐도 평균 피해는 같아요" footer={<ModalButton onClick={onClose}>닫기</ModalButton>} bodyPad="sm">
+      <ModalLayout title="머리 안내" subtitle="공격 5타 뒤 급류 추가 공격 — 머리마다 급류 성격이 달라요" footer={<ModalButton onClick={onClose}>닫기</ModalButton>} bodyPad="sm">
+        <div className="space-y-2 px-1 pb-1 text-[11px] leading-relaxed text-slate-300">
+          <p>
+            공격 {GUILD_BASE_HITS}타는 한 타씩 쳐서 바로 확정돼요. 그다음 급류를 최대 {GUILD_EXTRA_MAX}타까지 한 타씩 이어 갈 수 있어요. 급류로 쌓인 피해는 멈춰야 확정되고, 반격을 맞으면 쌓인 급류만 모두
+            잃어요.
+          </p>
+          <p>한 타마다 저장돼서 나갔다가 이어 칠 수 있어요. 자정이 지나면 그때까지 쌓인 급류까지 확정되고, 다음 날은 처음부터 쳐요.</p>
+        </div>
         <div className="divide-y divide-slate-800">
           {GUILD_PARTS.map((p) => (
-            <div key={p} className="flex items-center gap-2 px-1 py-2">
-              <b className="w-[64px] shrink-0 text-[12.5px] text-slate-100">{GUILD_PART_LABEL[p].name}</b>
-              <span className="text-[11px] text-slate-300">{GUILD_PART_LABEL[p].desc}</span>
+            <div key={p} className="px-1 py-2">
+              <div className="flex items-center gap-2">
+                <b className="w-[64px] shrink-0 text-[12.5px] text-slate-100">{GUILD_PART_LABEL[p].name}</b>
+                <span className="text-[11px] text-slate-300">{GUILD_PART_LABEL[p].desc}</span>
+              </div>
+              <div className="mt-1 text-[10px] text-slate-500">급류 성공 {GUILD_EXTRA[p].p.map((x) => Math.round(x * 100)).join(' · ')}%</div>
             </div>
           ))}
         </div>
@@ -698,16 +1275,16 @@ function PartsSheet({ onClose }: { onClose: () => void }) {
   );
 }
 
-function RecordsSheet({ hits, onClose }: { hits: Me['hits']; onClose: () => void }) {
-  const fmt = useMemo(() => new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }), []);
+function RecordsSheet({ history, onClose }: { history: Me['history']; onClose: () => void }) {
   return (
     <ModalShell onClose={onClose} label="내 공격 기록">
       <ModalLayout title="내 공격 기록" footer={<ModalButton onClick={onClose}>닫기</ModalButton>} bodyPad="sm">
         <div className="divide-y divide-slate-800">
-          {hits.map((h) => (
+          {history.map((h) => (
             <div key={h.id} className="flex items-center gap-2 px-1 py-2 text-[12px]">
-              <span className="w-[88px] shrink-0 text-[10.5px] text-slate-400">{fmt.format(new Date(h.at))}</span>
+              <span className="w-[44px] shrink-0 text-[10.5px] text-slate-400">{h.kstDate.slice(5).replace('-', '.')}</span>
               <b className="text-slate-100">{GUILD_PART_LABEL[h.part].name}</b>
+              <span className="truncate text-[10.5px] text-slate-500">{h.ended === 'counter' ? '반격' : h.ended === 'max' ? '급류 끝까지' : h.ended ? '' : '진행 중'}</span>
               <span className="ml-auto font-mono text-slate-100">{man(h.score)}</span>
             </div>
           ))}

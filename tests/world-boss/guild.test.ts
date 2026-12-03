@@ -6,12 +6,16 @@ import {
   guildPartPhase,
   guildPartValue,
   guildPool,
-  guildRunScore,
+  GUILD_EXTRA,
+  GUILD_EXTRA_MAX,
+  guildHitsScore,
+  isCounter,
   guildScores,
   guildServerPhase,
   guildShares,
   rankPart,
-  rollGuildRun,
+  rollGuildBaseHit,
+  rollGuildExtraHit,
 } from '@/lib/game/world-boss/guild';
 
 function seeded(seed: number) {
@@ -22,43 +26,67 @@ function seeded(seed: number) {
   };
 }
 
-describe('길드 쟁탈 보스 — 10타', () => {
-  it('다섯 부위 모두 1판 기대값이 같다(전투력 × 10 × 1.05, ±2%)', () => {
+/** k번째에서 멈추는 정해진 방식의 기대값(전투력 1 기준) — 반격이면 급류분을 모두 잃는다. */
+function fixedStopEv(part: (typeof GUILD_PARTS)[number], k: number) {
+  const e = GUILD_EXTRA[part];
+  let alive = 1;
+  let sum = 0;
+  for (let i = 0; i < k; i++) {
+    alive *= e.p[i]!;
+    sum += (1 - e.miss) * e.mult(i) * 1.05;
+  }
+  return alive * sum;
+}
+
+describe('길드 쟁탈 보스 — 공격 5타 + 급류', () => {
+  it('공격 한 타 평균 = 전투력 × 1.05(±2%)', () => {
+    const rand = seeded(7);
+    let sum = 0;
+    const N = 40_000;
+    for (let i = 0; i < N; i++) sum += rollGuildBaseHit(1000, rand).d;
+    expect(sum / N / 1050).toBeGreaterThan(0.98);
+    expect(sum / N / 1050).toBeLessThan(1.02);
+  });
+  it('머리마다 "n타에서 멈추기" 최고 기대값이 공격 5타(5.25)에 가깝고 넘지 않는다', () => {
     for (const part of GUILD_PARTS) {
-      const rand = seeded(7);
-      let sum = 0;
-      const N = 20_000;
-      for (let i = 0; i < N; i++) sum += guildRunScore(rollGuildRun(1000, part, rand));
-      expect(sum / N / (1000 * 10 * 1.05)).toBeGreaterThan(0.98);
-      expect(sum / N / (1000 * 10 * 1.05)).toBeLessThan(1.02);
+      const best = Math.max(...Array.from({ length: GUILD_EXTRA_MAX }, (_, k) => fixedStopEv(part, k + 1)));
+      expect(best, part).toBeGreaterThan(4.3);
+      expect(best, part).toBeLessThan(5.3);
     }
   });
-  it('왕관은 3·6·9번째가 맥동, 서리는 빗나감에 치명이 없다', () => {
-    const hits = rollGuildRun(1000, 'crown', seeded(1));
-    expect(hits).toHaveLength(10);
-    expect(hits.map((h, i) => (h.r === 'pulse' ? i : -1)).filter((i) => i >= 0)).toEqual([2, 5, 8]);
-    const ice = Array.from({ length: 200 }, (_, k) => rollGuildRun(1000, 'ice', seeded(k))).flat();
-    const miss = ice.filter((h) => h.r === 'miss');
-    expect(miss.length).toBeGreaterThan(0);
-    expect(miss.every((h) => h.d === 0 && !h.c)).toBe(true);
+  it('끝까지 밀어붙이면 크게 손해(최고의 15% 미만)', () => {
+    for (const part of GUILD_PARTS) {
+      const best = Math.max(...Array.from({ length: GUILD_EXTRA_MAX }, (_, k) => fixedStopEv(part, k + 1)));
+      expect(fixedStopEv(part, GUILD_EXTRA_MAX) / best, part).toBeLessThan(0.15);
+    }
   });
-  it('바위는 폭이 좁고 번개는 넓다', () => {
-    const range = (part: 'stone' | 'bolt') => {
-      const ds = Array.from({ length: 300 }, (_, k) => rollGuildRun(1000, part, seeded(k)))
-        .flat()
-        .filter((h) => !h.c)
-        .map((h) => h.d);
-      return [Math.min(...ds), Math.max(...ds)];
-    };
-    const [smin, smax] = range('stone');
-    expect(smin).toBeGreaterThanOrEqual(900);
-    expect(smax).toBeLessThanOrEqual(1100);
-    const [bmin, bmax] = range('bolt');
-    expect(bmin).toBeLessThan(600);
-    expect(bmax).toBeGreaterThan(1400);
+  it('실제 굴림이 식과 맞는다(3타에서 멈추기, ±3%)', () => {
+    for (const part of GUILD_PARTS) {
+      const rand = seeded(11);
+      let sum = 0;
+      const N = 60_000;
+      for (let n = 0; n < N; n++) {
+        const hits = [];
+        for (let i = 0; i < 3; i++) {
+          const h = rollGuildExtraHit(1000, part, i, rand);
+          hits.push(h);
+          if (isCounter(h)) break;
+        }
+        sum += hits.some(isCounter) ? 0 : guildHitsScore(hits);
+      }
+      expect(sum / N / (1000 * fixedStopEv(part, 3)), part).toBeGreaterThan(0.97);
+      expect(sum / N / (1000 * fixedStopEv(part, 3)), part).toBeLessThan(1.03);
+    }
+  });
+  it('왕관은 3·6·9번째가 맥동, 서리 빗나감은 피해 0·치명 없음', () => {
+    const always = () => 0; // 성공 판정 통과·빗나감 판정 통과(서리)·폭 최소·치명
+    for (const i of [2, 5, 8]) expect(rollGuildExtraHit(1000, 'crown', i, () => 0.3)).toMatchObject({ r: 'pulse' });
+    expect(rollGuildExtraHit(1000, 'crown', 3, () => 0.3)).toMatchObject({ r: null });
+    expect(rollGuildExtraHit(1000, 'ice', 0, always)).toEqual({ d: 0, c: false, r: 'miss' });
+    expect(rollGuildExtraHit(1000, 'stone', 9, () => 0.999)).toEqual({ x: true });
   });
   it('전투력 0이면 피해 0', () => {
-    expect(guildRunScore(rollGuildRun(0, 'bolt', seeded(3)))).toBe(0);
+    expect(rollGuildBaseHit(0, seeded(3)).d).toBe(0);
   });
 });
 

@@ -3,15 +3,39 @@ import 'server-only';
 /**
  * 길드 쟁탈 월드보스(0257) 화면용 읽기 — 보스 상세 한 번에(부위 순위표·길드 순위·내 상태).
  * 출현 중이면 지금 순위표로 '예상' 몫을, 끝났으면 정산 결과(world_boss_guild_results)를 보여 준다.
+ * 마감 3시간 전부터는 물안개 — 순위(우리 길드 것 포함)와 다른 길드 피해를 서버에서 빼고 내려보낸다(화면에서만 가리면 들여다볼 수 있다).
  */
+export const GUILD_FOG_MS = 3 * 60 * 60 * 1000;
+/** 길드원 오늘 공격 한 줄(상세 화면). */
+export type GuildTodayRow = {
+  userId: string;
+  /** 내 줄. */
+  me: boolean;
+  nickname: string;
+  part: GuildPart;
+  status: GuildRunState['status'];
+  ended: GuildRunEnd | null;
+  baseDone: number;
+  /** 급류에서 성공한 타 수(빗나감 포함, 반격 제외). */
+  extraDone: number;
+  banked: number;
+  pending: number;
+  /** 반격으로 잃은 급류 피해. */
+  lost: number;
+  avatar: string | null;
+  faceBox: FaceBox | null;
+};
+/** 길드 줄 꾸밈 — 참여 인원·가장 많이 넣은 길드원(줄 배경 아바타). */
+export type GuildRowInfo = { members: number; leadAvatar: string | null; leadFaceBox: FaceBox | null };
 import { sql } from 'drizzle-orm';
 
+import { type FaceBox, parseFaceBox } from '@/components/faceCrop';
 import { db } from '@/lib/db/client';
 import { kstDateString } from '@/lib/kst';
 
 import { worldBossIsGuild } from './bosses';
-import { type GuildHit, type GuildPart, GUILD_PARTS, guildPartPhase, guildPool, guildScores, guildServerPhase, guildShares, rankPart } from './guild';
-import { attacksLeftToday, loadGuildBoard } from './guild-server';
+import { type GuildPart, type GuildRunEnd, GUILD_PARTS, GUILD_RANK_WEIGHTS, isCounter, guildPartPhase, guildPartValue, guildPool, guildScores, guildServerPhase, guildShares, rankPart } from './guild';
+import { attacksLeftToday, finalizeStaleIfAny, type GuildRunState, loadGuildBoard, todayRunOf } from './guild-server';
 import { loadoutsOf, type Loadout } from './loadout';
 
 export type GuildRef = { id: string; name: string; emblemUrl: string | null; emblemColor: string | null };
@@ -23,6 +47,10 @@ export type GuildPartView = {
   need: number;
   /** 피해 내림차순 상위(순위 밖 포함, 최대 6) — rank null = 5% 미만. */
   standings: { guildId: string; damage: number; rank: number | null }[];
+  /** 이 머리에서 지금 n등이면 받게 될 💎(지금 순위표·총량 기준, 1~5등). 보여 주기만 하는 값. */
+  prize: number[];
+  /** 물안개로 가려진 길드 수. */
+  hidden: number;
 };
 export type GuildBossDetail = {
   id: string;
@@ -35,6 +63,12 @@ export type GuildBossDetail = {
   serverPhase: number;
   pool: { diamond: number; boxes: number };
   parts: GuildPartView[];
+  /** 길드 줄 꾸밈(순위·머리 순위에 나오는 길드). */
+  rowInfo: Record<string, GuildRowInfo>;
+  /** 물안개 때 가려진 종합 순위 길드 수. */
+  hiddenGuilds: number;
+  /** 마감 3시간 전부터 true — standings는 우리 길드 줄만(순위 null), ranking은 빈 배열. */
+  fogged: boolean;
   /** 종합 순위 — 출현 중이면 예상, 끝났으면 정산 결과. */
   ranking: { guildId: string; rank: number; share: number; diamond: number; boxes: number; firsts: number }[];
   guilds: Record<string, GuildRef>;
@@ -42,8 +76,12 @@ export type GuildBossDetail = {
     guildId: string | null;
     attacksLeftToday: number;
     loadout: Loadout | null;
-    hits: { id: string; part: GuildPart; score: number; at: string; hits: GuildHit[] }[];
+    /** 오늘 공격(시작 전이면 null) — 이어서 치기·나의 전투. */
+    today: GuildRunState | null;
+    history: { id: string; part: GuildPart; score: number; kstDate: string; ended: GuildRunEnd | null }[];
   };
+  /** 우리 길드 오늘 공격(내 줄 포함, 시작한 사람만). */
+  guildToday: GuildTodayRow[];
 };
 
 export async function getGuildBossDetail(bossId: string, serverId: number, userId: string | null): Promise<GuildBossDetail | null> {
@@ -55,6 +93,10 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
   // 예정 보스는 없는 보스와 같게(운영 소환 비노출).
   if (!b || b.status === 'scheduled' || !worldBossIsGuild(b.boss_code)) return null;
   const status: GuildBossDetail['status'] = b.status === 'left' ? 'left' : b.past ? 'settling' : 'active';
+  // 어제 끝나지 않은 공격은 자정에 확정 — 읽기 화면이 먼저 열리면 여기서 확정한다(없으면 색인 한 번).
+  if (status === 'active') await finalizeStaleIfAny(bossId, serverId);
+  const fogged = status === 'active' && new Date(b.leave_at).getTime() - Date.now() <= GUILD_FOG_MS;
+  const day = kstDateString();
 
   const [board, resultRows, myRows] = await Promise.all([
     loadGuildBoard(db, bossId),
@@ -64,9 +106,9 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
     userId
       ? (db.execute(sql`
           select (select gm.guild_id::text from guild_members gm where gm.user_id = ${userId}::uuid and gm.server_id = ${serverId}) as gid,
-                 coalesce((select json_agg(json_build_object('id', h.id::text, 'part', h.part, 'score', h.score, 'at', h.created_at, 'hits', h.hits) order by h.created_at desc)
+                 coalesce((select json_agg(json_build_object('id', h.id::text, 'part', h.part, 'score', h.score, 'day', h.kst_date, 'ended', h.ended) order by h.kst_date desc)
                              from world_boss_guild_hits h where h.boss_id = ${bossId}::bigint and h.user_id = ${userId}::uuid), '[]'::json) as hits,
-                 exists (select 1 from characters c where c.user_id = ${userId}::uuid and c.server_id = ${serverId}) as has_char`) as unknown as Promise<{ gid: string | null; hits: { id: string; part: GuildPart; score: number; at: string; hits: GuildHit[] }[]; has_char: boolean }[]>)
+                 exists (select 1 from characters c where c.user_id = ${userId}::uuid and c.server_id = ${serverId}) as has_char`) as unknown as Promise<{ gid: string | null; hits: { id: string; part: GuildPart; score: number; day: string; ended: GuildRunEnd | null }[]; has_char: boolean }[]>)
       : Promise.resolve([]),
   ]);
 
@@ -75,29 +117,91 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
   const parts: GuildPartView[] = GUILD_PARTS.map((part) => {
     const total = board[part].reduce((s, r) => s + r.damage, 0);
     const ph = guildPartPhase(total);
-    return { part, total, stage: ph.stage, into: ph.into, need: ph.need, standings: rankPart(board[part]).slice(0, 6) };
+    return { part, total, stage: ph.stage, into: ph.into, need: ph.need, standings: rankPart(board[part]).slice(0, 6), prize: [] as number[], hidden: 0 };
   });
+  // 순위별 보상 미리 보기 — 이 머리 n등 점수(가중 × 부위 크기)가 지금 점수 합에서 차지할 몫. 총량이 아직 0이면 1페이즈 총량으로 보여 준다.
+  {
+    const scoreSum = [...guildScores(board).values()].reduce((a, b) => a + b, 0);
+    const pool = guildPool(Math.max(1, serverPhase));
+    for (const v of parts) {
+      const value = Math.max(1, guildPartValue(v.total));
+      v.prize = GUILD_RANK_WEIGHTS.map((w) => {
+        const sc = w * value;
+        return Math.floor((pool.diamond * sc) / Math.max(sc, scoreSum));
+      });
+    }
+  }
+  if (fogged) {
+    for (const p of parts) {
+      p.hidden = p.standings.filter((s) => s.guildId !== myRows[0]?.gid).length;
+      p.standings = p.standings.filter((s) => s.guildId === myRows[0]?.gid).map((s) => ({ ...s, rank: null }));
+    }
+  }
+  const liveShares = status === 'left' ? [] : guildShares(guildScores(board), guildPool(serverPhase));
+  const hiddenGuilds = fogged ? liveShares.length : 0;
   const firstsOf = (gid: string) => parts.filter((p) => p.standings[0]?.rank === 1 && p.standings[0].guildId === gid).length;
   const ranking =
     status === 'left'
       ? resultRows.map((r) => ({ guildId: r.gid, rank: Number(r.rank), share: Number(r.share), diamond: Number(r.diamond), boxes: Number(r.boxes), firsts: firstsOf(r.gid) }))
-      : guildShares(guildScores(board), guildPool(serverPhase)).map((s, i) => ({ guildId: s.guildId, rank: i + 1, share: s.share, diamond: s.diamond, boxes: s.boxes, firsts: firstsOf(s.guildId) }));
+      : fogged
+        ? []
+        : liveShares.map((s, i) => ({ guildId: s.guildId, rank: i + 1, share: s.share, diamond: s.diamond, boxes: s.boxes, firsts: firstsOf(s.guildId) }));
 
   const my = myRows[0];
   const ids = new Set<string>([...ranking.map((r) => r.guildId), ...parts.flatMap((p) => p.standings.map((s) => s.guildId)), ...(my?.gid ? [my.gid] : [])]);
   const guilds: Record<string, GuildRef> = {};
+  const rowInfo: Record<string, GuildRowInfo> = {};
   if (ids.size > 0) {
+    // 길드마다 참여 인원과 가장 많이 넣은 길드원의 대표 아바타(순위 줄 배경, 여왕 순위 줄과 같은 방식).
+    const info = (await db.execute(sql`
+      with t as (
+        select h.guild_id, h.user_id, sum(h.score + h.pending) as dmg
+          from world_boss_guild_hits h where h.boss_id = ${bossId}::bigint and h.guild_id = any(${`{${[...ids].join(',')}}`}::bigint[])
+         group by h.guild_id, h.user_id)
+      select t.guild_id::text as gid, count(*)::int as members,
+             (select up.rotations->>'south' from t t2 join characters c on c.user_id = t2.user_id and c.server_id = ${serverId} join user_profiles up on up.id = c.active_profile_id
+               where t2.guild_id = t.guild_id order by t2.dmg desc limit 1) as avatar,
+             (select up.options->'faceBox' from t t2 join characters c on c.user_id = t2.user_id and c.server_id = ${serverId} join user_profiles up on up.id = c.active_profile_id
+               where t2.guild_id = t.guild_id order by t2.dmg desc limit 1) as fb
+        from t group by t.guild_id`)) as unknown as { gid: string; members: number; avatar: string | null; fb: unknown }[];
+    for (const r of info) rowInfo[r.gid] = { members: Number(r.members), leadAvatar: r.avatar, leadFaceBox: parseFaceBox(r.fb) };
     const rows = (await db.execute(sql`select id::text as id, name, emblem_url, emblem_color from guilds where id = any(${`{${[...ids].join(',')}}`}::bigint[])`)) as unknown as { id: string; name: string; emblem_url: string | null; emblem_color: string | null }[];
     for (const g of rows) guilds[g.id] = { id: g.id, name: g.name, emblemUrl: g.emblem_url, emblemColor: g.emblem_color };
   }
 
   let me: GuildBossDetail['me'] = null;
+  let guildToday: GuildTodayRow[] = [];
   if (userId && my?.has_char) {
-    const [left, loadouts] = await Promise.all([
-      status === 'active' ? attacksLeftToday(db, userId, bossId, kstDateString()) : Promise.resolve(0),
+    const [left, loadouts, today, mates] = await Promise.all([
+      status === 'active' ? attacksLeftToday(db, userId, bossId, day) : Promise.resolve(0),
       loadoutsOf(serverId, [userId], new Set()),
+      todayRunOf(userId, bossId, day),
+      my.gid
+        ? (db.execute(sql`
+            select h.user_id::text as uid, c.nickname, h.part, h.status, h.ended, h.hits, h.extra, h.score::text as score, h.pending::text as pending,
+                   up.rotations->>'south' as avatar, up.options->'faceBox' as fb
+              from world_boss_guild_hits h join characters c on c.user_id = h.user_id and c.server_id = h.server_id
+              left join user_profiles up on up.id = c.active_profile_id
+             where h.boss_id = ${bossId}::bigint and h.guild_id = ${my.gid}::bigint and h.kst_date = ${day}::date
+             order by h.updated_at desc limit 60`) as unknown as Promise<{ uid: string; nickname: string | null; part: GuildPart; status: GuildRunState['status']; ended: GuildRunEnd | null; hits: unknown[]; extra: ({ x: true; l?: number } | { d: number; c: boolean; r: string | null })[]; score: string; pending: string; avatar: string | null; fb: unknown }[]>)
+        : Promise.resolve([]),
     ]);
-    me = { guildId: my.gid, attacksLeftToday: left, loadout: loadouts.get(userId) ?? null, hits: (my.hits ?? []).map((h) => ({ ...h, score: Number(h.score), at: new Date(h.at).toISOString() })) };
+    me = {
+      guildId: my.gid,
+      attacksLeftToday: left,
+      loadout: loadouts.get(userId) ?? null,
+      today,
+      history: (my.hits ?? []).map((h) => ({ id: h.id, part: h.part, score: Number(h.score), kstDate: String(h.day).slice(0, 10), ended: h.ended })),
+    };
+    guildToday = mates.map((m) => {
+      const ex = m.extra ?? [];
+      const ctr = ex.find((h) => isCounter(h as never)) as { l?: number } | undefined;
+      return {
+        userId: m.uid, me: m.uid === userId, nickname: m.nickname ?? '', part: m.part, status: m.status, ended: m.ended, baseDone: (m.hits ?? []).length,
+        extraDone: ex.filter((h) => !isCounter(h as never)).length, banked: Number(m.score), pending: Number(m.pending), lost: Number(ctr?.l ?? 0),
+        avatar: m.avatar, faceBox: parseFaceBox(m.fb),
+      };
+    });
   }
 
   return {
@@ -111,8 +215,12 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
     serverPhase,
     pool: guildPool(serverPhase),
     parts,
+    fogged,
+    hiddenGuilds,
+    rowInfo,
     ranking,
     guilds,
     me,
+    guildToday,
   };
 }
