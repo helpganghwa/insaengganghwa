@@ -38,7 +38,7 @@ import { kstDateString } from '@/lib/kst';
 import { worldBossIsGuild } from './bosses';
 import { type GuildPart, type GuildRunEnd, GUILD_PARTS, GUILD_RANK_WEIGHTS, isCounter, guildPartPhase, guildPartValue, guildPool, guildScores, guildServerPhase, guildShares, rankPart } from './guild';
 import { attacksLeftToday, finalizeStaleIfAny, type GuildRunState, loadGuildBoard, todayRunOf } from './guild-server';
-import { loadoutsOf, type Loadout } from './loadout';
+import { bestLoadoutOf, loadoutsOf, type Loadout } from './loadout';
 
 export type GuildRef = { id: string; name: string; emblemUrl: string | null; emblemColor: string | null };
 export type GuildPartView = {
@@ -78,6 +78,8 @@ export type GuildBossDetail = {
     guildId: string | null;
     attacksLeftToday: number;
     loadout: Loadout | null;
+    /** 추천 장착 시 전투력(지금이 가장 세면 null) — 공격 준비 화면. */
+    bestPower: number | null;
     /** 오늘 공격(시작 전이면 null) — 이어서 치기·나의 전투. */
     today: GuildRunState | null;
     history: { id: string; part: GuildPart; score: number; kstDate: string; ended: GuildRunEnd | null }[];
@@ -174,7 +176,7 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
   let me: GuildBossDetail['me'] = null;
   let guildRuns: GuildRunRow[] = [];
   if (userId && my?.has_char) {
-    const [left, loadouts, today, mates] = await Promise.all([
+    const [left, loadouts, today, mates, best] = await Promise.all([
       status === 'active' ? attacksLeftToday(db, userId, bossId, day) : Promise.resolve(0),
       loadoutsOf(serverId, [userId], new Set()),
       todayRunOf(userId, bossId, day),
@@ -187,10 +189,13 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
              where h.boss_id = ${bossId}::bigint and h.guild_id = ${my.gid}::bigint
              order by h.kst_date desc, (h.score + h.pending) desc limit 200`) as unknown as Promise<{ id: string; day: string; uid: string; nickname: string | null; part: GuildPart; status: GuildRunState['status']; ended: GuildRunEnd | null; hits: unknown[]; extra: ({ x: true; l?: number } | { d: number; c: boolean; r: string | null })[]; score: string; pending: string; avatar: string | null; fb: unknown }[]>)
         : Promise.resolve([]),
+      // 오늘 공격을 아직 시작하지 않았을 때만 의미 있다(전투력은 첫 타 때 정해진다).
+      status === 'active' ? bestLoadoutOf(serverId, userId, new Set()) : Promise.resolve(null),
     ]);
     me = {
       guildId: my.gid,
       attacksLeftToday: left,
+      bestPower: best && best.power > (loadouts.get(userId)?.power ?? 0) ? best.power : null,
       loadout: loadouts.get(userId) ?? null,
       today,
       history: (my.hits ?? []).map((h) => ({ id: h.id, part: h.part, score: Number(h.score), kstDate: String(h.day).slice(0, 10), ended: h.ended })),
