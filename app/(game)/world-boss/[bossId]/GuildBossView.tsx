@@ -3,7 +3,7 @@
 /**
  * 길드 쟁탈 월드보스(오두룡 카르나스, 0257·0258) 화면.
  * - 첫 화면(시안 v3 + 12-03 시안 PYfgr3Md): 보스 몸 위에서 머리 다섯을 직접 눌러 고른다. 오늘의 공격 · 고른 머리(급류 확률 곡선·순위별 보상·순위)
- *   · 우리 길드 오늘 공격 · 쟁탈 석판. 순위 줄은 여왕 순위 줄처럼 오른쪽 배경에 아바타(길드 줄은 가장 많이 넣은 길드원).
+ *   · 우리 길드 오늘 공격 · 길드 순위. 순위 줄은 여왕 순위 줄처럼 오른쪽 배경에 아바타(길드 줄은 가장 많이 넣은 길드원).
  *   마감 3시간 전부터 물안개 — 서버가 다른 길드 순위를 빼고 내려보내고, 화면은 그 자리를 흐르는 안개로 덮는다.
  * - 전투(12-03 시안 25mEBjKA): 공격 5타를 버튼으로 한 타씩 → 급류 '한 번 더'·'멈추기'. 한 타마다 서버에 저장(나가도 이어 친다).
  * 운영자 소환 사실은 쓰지 않는다.
@@ -677,7 +677,7 @@ function RankingTablet({ d }: { d: GuildBossDetail }) {
   return (
     <Tablet className="!px-0 !pb-0">
       <div className="flex items-baseline px-3">
-        <span className="wbg-engr text-[12.5px] font-bold">{d.status === 'left' ? '최종 순위' : '쟁탈 석판'}</span>
+        <span className="wbg-engr text-[12.5px] font-bold">{d.status === 'left' ? '최종 순위' : '길드 순위'}</span>
         {d.status === 'settling' ? <span className="ml-auto text-[10px] text-slate-400">정산 중</span> : null}
       </div>
       {d.fogged ? (
