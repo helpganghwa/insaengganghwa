@@ -457,7 +457,6 @@ function PartPanel({ d, sel }: { d: GuildBossDetail; sel: GuildPart | null }) {
     );
   }
   const v = d.parts.find((p) => p.part === sel)!;
-  const e = GUILD_EXTRA[sel];
   const gid = d.me?.guildId ?? null;
   const max = Math.max(1, ...v.standings.map((s) => s.damage));
   return (
@@ -468,17 +467,21 @@ function PartPanel({ d, sel }: { d: GuildBossDetail; sel: GuildPart | null }) {
           <span className="font-mono text-[11px] text-emerald-300">P{v.stage + 1}</span>
           <span className="ml-auto truncate text-[10.5px] text-slate-400">{GUILD_PART_LABEL[sel].desc}</span>
         </div>
-        <div className="mt-2 flex items-end gap-2.5">
-          <div className="flex-1">
-            <div className="text-[10px] font-bold text-slate-400">급류 성공 확률 1 → 10타</div>
-            <div className="mt-1 flex h-[26px] items-end gap-[2px]">
-              {e.p.map((p, i) => (
-                <i key={i} className="flex-1 rounded-t-[2px] opacity-85" style={{ height: `${p * 100}%`, background: riskColor(p) }} />
-              ))}
-            </div>
+        {/* 머리 정보는 페이즈와 보상 위주(12-03 사용자) — 급류 확률은 머리 안내·전투 화면에. */}
+        <div className="mt-2">
+          <div className="flex items-baseline text-[10.5px]">
+            <span className="font-bold text-slate-300">
+              페이즈 <b className={`${NUM.className} text-[13px] text-teal-200`}>P{v.stage + 1}</b>
+            </span>
+            <span className="ml-auto text-slate-400">
+              누적 <b className="text-slate-200">{man(v.total)}</b>
+            </span>
           </div>
-          <div className="text-right text-[10px] leading-snug text-slate-400">
-            {Math.round(e.p[0]! * 100)}%<br />→ {Math.round(e.p[GUILD_EXTRA_MAX - 1]! * 100)}%
+          <div className="wbg-hpbar mt-1">
+            <i style={{ width: `${Math.max(1, Math.min(100, (v.into / v.need) * 100))}%` }} />
+          </div>
+          <div className="mt-1 text-[10px] text-slate-400">
+            {d.status === 'left' ? `최종 P${v.stage + 1}` : `다음 페이즈까지 ${man(v.need - v.into)} · 페이즈가 오를수록 이 머리 보상이 커져요`}
           </div>
         </div>
         {d.status !== 'left' ? (
