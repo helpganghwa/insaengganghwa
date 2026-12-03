@@ -185,6 +185,7 @@ export default async function HomePage() {
   /** 그날 헤드라인(마커 제거 평문) — 있으면 티저 문구로 사용, 없으면 '새로운 역사가 쓰였다'. */
   let chronicleHeadline: string | null = null;
   let worldBossStage: number | null = null;
+  let worldBossKindCode: string | null = null;
   let worldBossZone: string | null = null; // 보스가 머무는 구역 이름 — 카드 설명 '○○에 월드보스 출현'
   const worldBossBanners: WorldBossHomeBannerData[] = []; // 홈 무대 배너(docs/WORLD-BOSS.md §9) — 보스가 머무는 동안
   const conquestTargetMs = (() => {
@@ -335,7 +336,7 @@ export default async function HomePage() {
               order by o1, o2, o3, at desc
               limit 5) x) as wb_banners,
             -- 홈 메뉴 세계지도 카드의 작은 보스 — 배너 닫기 쿠키와 무관하게 출현 중 보스(10-11 3차: 배너를 닫으면 카드 보스도 사라지던 것)
-            (select json_build_object('zone', z.name, 'stage', b.stage) from world_bosses b join zones z on z.id = b.zone_id
+            (select json_build_object('zone', z.name, 'stage', b.stage, 'bossCode', b.boss_code) from world_bosses b join zones z on z.id = b.zone_id
               where b.server_id = ${serverId} and b.status = 'active' and b.leave_at > now() order by b.spawn_at desc limit 1) as wb_card,
             -- 무한의 탑(docs/TOWER.md) — 카드 설명(최고 돌파 층)·배지(오늘 남은 도전 = 하루 도전 − 오늘 진 횟수).
             (select best_floor from tower_progress where user_id = ${userId}::uuid and server_id = ${serverId}) as tower_best,
@@ -376,7 +377,7 @@ export default async function HomePage() {
         free_claims: [string, string][];
         chron_day: string | null;
         chron_headline: string | null;
-        wb_card: { zone: string; stage: number } | null;
+        wb_card: { zone: string; stage: number; bossCode: string } | null;
         wb_banners: { id: string; region: string; bossCode: string; zone: string; status: 'active' | 'left'; owner: string | null; ownerEmblem: string | null; ownerColor: string | null; stage: number; leaveAt: string; lootDiamond: string | number; lootBoxes: number; recruiting: number }[] | null;
         tower_best: number | null;
         tower_losses: number | null;
@@ -421,6 +422,7 @@ export default async function HomePage() {
         // 세계지도 카드의 보스 표시도 배너와 같은 보스 행에서(같은 보스를 세 번 읽던 것을 하나로, 10-11 감사). 배너 닫힘 쿠키와 무관.
         worldBossStage = row.wb_card ? Number(row.wb_card.stage) : null; // 메뉴 카드의 작은 보스는 머무는 동안만, 배너 닫기와 무관(10-11 3차)
         worldBossZone = row.wb_card?.zone ?? null;
+        worldBossKindCode = row.wb_card?.bossCode ?? null; // 카드의 작은 보스 그림도 그 종류로(12-04: 카르나스가 불사조로 보이던 것)
         // 닫아 둔 보스는 SQL에서 이미 걸렀다(쿠키 목록, 보스가 둘이면 안 닫은 쪽이 온다) — 클라이언트에서 숨기면 새로고침 때 보였다 사라진다(10-11 사용자).
         for (const wb of row.wb_banners ?? []) {
           const leaveMs = new Date(wb.leaveAt).getTime();
@@ -614,6 +616,7 @@ export default async function HomePage() {
               {/* 월드보스가 머무는 동안 — 오른쪽 위에 작은 보스(제목·연대기 줄은 아래 그라데이션이라 겹치지 않는다). */}
               {isWorldmapCard && worldBossStage != null ? (
                 <WorldBossSprite
+                  kind={worldBossKindCode}
                   alt="월드보스"
                   className="absolute right-1 top-0.5 z-[1] h-8 w-8"
                   style={{ filter: 'drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000) drop-shadow(0 0 4px rgba(249,115,22,0.9))' }}
