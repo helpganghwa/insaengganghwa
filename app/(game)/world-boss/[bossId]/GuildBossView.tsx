@@ -935,13 +935,15 @@ function GearSheet({ me, slot, onSlot, onEquip, pending, onClose }: { me: Me; sl
               {p.src ? <img src={p.src} alt="" className="h-9 w-9 flex-none rounded-md bg-slate-900" style={PIX} /> : <span className="h-9 w-9" />}
               <span className="min-w-0 flex-1 leading-tight">
                 <b className="block truncate text-[12px] text-slate-100">{p.name}</b>
-                <span className="flex items-center gap-1 text-[10px] text-slate-400">
+                <span className="text-[10px] text-slate-400">
                   +{p.level}
                   {p.transcend ? ` · 초월 ${p.transcend}` : ''}
-                  {av ? <span className="rounded bg-amber-400 px-1 text-[9px] leading-[1.5] font-black text-amber-950">아바타 +50%</span> : null}
                 </span>
               </span>
-              <b className={`flex-none text-[13px] tabular-nums ${av ? 'text-amber-300' : 'text-slate-100'}`}>{n(v)}</b>
+              <span className="flex-none text-right leading-tight">
+                <b className={`block text-[13px] tabular-nums ${av ? 'text-amber-300' : 'text-slate-100'}`}>{n(v)}</b>
+                {av ? <span className="text-[9.5px] font-bold text-amber-300/90">아바타 +50%</span> : null}
+              </span>
               {p.on ? (
                 <span className="w-[52px] flex-none text-center text-[10.5px] font-black text-amber-200">장착 중</span>
               ) : (
