@@ -18,6 +18,7 @@ import { getWorldBossBattle, getWorldBossDepartedMore, getWorldBossInvitable, ge
 import { bestLoadoutOf, knownWeakOf, soloLoadoutForAvatar } from '@/lib/game/world-boss/loadout';
 import { runSolo } from '@/lib/game/world-boss/solo-server';
 import { guildStep } from '@/lib/game/world-boss/guild-server';
+import { worldBossIsGuild } from '@/lib/game/world-boss/bosses';
 import { getSoloReplay } from '@/lib/game/world-boss/solo-queries';
 import { WORLD_BOSS_PARTY_MAX, parseWorldBossTraits, worldBossWeakBonus } from '@/lib/game/guild/balance';
 import { EquipError, equipItems } from '@/lib/game/equipment/equip';
@@ -445,5 +446,57 @@ export async function guildStepAction(bossId: string, input: { action: string; p
     return { status: 'success' as const, ...r };
   } catch (e) {
     return fail(e, 'guildStep');
+  }
+}
+
+/** 길드 보스 공격 준비 — 장착을 바꿔도 되는 보스인가(내 서버·출현 중·길드 보스). */
+async function guildPrepBoss(bossId: string, sid: number): Promise<WorldBossErrorCode | null> {
+  const [b] = (await db.execute(sql`select server_id, status, boss_code::text as code, (leave_at > now()) as alive from world_bosses where id = ${bossId}::bigint`)) as unknown as { server_id: number; status: string; code: string; alive: boolean }[];
+  if (!b || b.server_id !== sid || b.status === 'scheduled') return 'BOSS_NOT_FOUND';
+  if (!worldBossIsGuild(b.code)) return 'NOT_GUILD_BOSS';
+  if (b.status !== 'active' || !b.alive) return 'BOSS_NOT_ACTIVE';
+  return null;
+}
+
+/** 길드 보스 공격 준비에서 장비 한 칸 바꾸기(여왕 준비 화면과 같은 방식). 장착은 게임 전체에 적용된다. */
+export async function guildEquipAction(bossId: string, ueid: string) {
+  const g = await gate();
+  if ('status' in g) return g;
+  if (!isId(bossId) || !isId(ueid)) return err('BOSS_NOT_FOUND');
+  try {
+    const bad = await guildPrepBoss(bossId, g.sid);
+    if (bad) return err(bad);
+    await equipItems(g.u, [BigInt(ueid)], g.sid);
+    after(() => grantEquipmentTitles(g.u, g.sid));
+    rev(bossId);
+    return { status: 'success' as const };
+  } catch (e) {
+    if (e instanceof EquipError) return err(e.code === 'SLOT_TAKEN' ? 'SLOT_TAKEN' : 'UNKNOWN');
+    return fail(e, 'guildEquip');
+  }
+}
+
+/** 길드 보스 아바타 고르기 — 그 아바타를 대표로 하고, 그 아바타 기준 가장 센 장비로 함께 맞춘다(한 트랜잭션, 여왕과 같은 흐름). */
+export async function guildPickAvatarAction(bossId: string, profileId: string) {
+  const g = await gate();
+  if ('status' in g) return g;
+  if (!isId(bossId) || !isUuid(profileId)) return err('BOSS_NOT_FOUND');
+  try {
+    const bad = await guildPrepBoss(bossId, g.sid);
+    if (bad) return err(bad);
+    const plan = await soloLoadoutForAvatar(g.sid, g.u, profileId, null);
+    if (!plan) { rev(bossId); return err('AVATAR_GONE'); }
+    await equipItems(g.u, plan.ueids.map((id) => BigInt(id)), g.sid, plan.activate
+      ? async (tx) => { if (!(await activateProfile(g.u, g.sid, profileId, tx))) throw new AvatarGoneError(); }
+      : undefined);
+    after(() => grantEquipmentTitles(g.u, g.sid));
+    revalidatePath('/me');
+    revalidatePath('/me/profiles');
+    rev(bossId);
+    return { status: 'success' as const };
+  } catch (e) {
+    if (e instanceof AvatarGoneError) { rev(bossId); return err('AVATAR_GONE'); }
+    if (e instanceof EquipError) return err(e.code === 'SLOT_TAKEN' ? 'SLOT_TAKEN' : 'UNKNOWN');
+    return fail(e, 'guildPickAvatar');
   }
 }

@@ -21,10 +21,12 @@ import { useResourceToast } from '@/components/ResourceToast';
 import * as haptic from '@/lib/game/haptic';
 import { GUILD_BASE_HITS, GUILD_EXTRA, GUILD_EXTRA_MAX, GUILD_PARTS, GUILD_PART_LABEL, GUILD_POOL_PER_PHASE, GUILD_RANK_WEIGHTS, type GuildExtraHit, type GuildHit, type GuildPart, guildPartPhase, isCounter } from '@/lib/game/world-boss/guild';
 import type { GuildRunState } from '@/lib/game/world-boss/guild-server';
-import type { GuildBossDetail, GuildRef, GuildRunRow } from '@/lib/game/world-boss/guild-queries';
+import type { GuildAvatarOpt, GuildBossDetail, GuildOwnedPiece, GuildRef, GuildRunRow } from '@/lib/game/world-boss/guild-queries';
+import { WEAK_SLOTS, type WeakSlot, piecePower } from '@/lib/game/world-boss/weak';
+import { assetUrl } from '@/lib/asset-versions';
 import { modalHistory } from '@/lib/ui/modal-history';
 
-import { equipBestAction, guildStepAction } from '../actions';
+import { equipBestAction, guildEquipAction, guildPickAvatarAction, guildStepAction } from '../actions';
 
 // 피해 숫자·눈금 글꼴(숫자만 쓰므로 latin만 받는다).
 const NUM = Black_Han_Sans({ weight: '400', subsets: ['latin'], display: 'swap' });
@@ -238,13 +240,16 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
   const router = useRouter();
   const { showError } = useResourceToast();
   const [view, setView] = useState<'board' | 'prep' | 'battle'>('board');
+  // 장착·아바타 낙관적 갱신 — 액션 응답이 새 상세를 실어 오면(base가 바뀌면) 버린다.
+  const [meOpt, setMeOpt] = useState<{ base: Me; v: Me } | null>(null);
   const d = detail;
-  const me = d.me;
+  const me = meOpt && detail.me && meOpt.base === detail.me ? meOpt.v : detail.me;
   const today = me?.today ?? null;
   const active = d.status === 'active';
   // 처음엔 아무 머리도 고르지 않는다(실수로 공격하지 않게) — 오늘 공격을 하다 나왔으면 그 머리.
   const [sel, setSel] = useState<GuildPart | null>(today && today.status !== 'done' ? today.part : null);
-  const [sheet, setSheet] = useState<'reward' | 'parts' | 'records' | null>(null);
+  const [sheet, setSheet] = useState<'reward' | 'parts' | 'records' | 'gear' | 'avatar' | null>(null);
+  const [gearSlot, setGearSlot] = useState<WeakSlot>('weapon');
   const [pending, start] = useTransition();
 
   // 휴대폰 뒤로가기 — 준비·전투에서 첫 화면으로(한 타마다 저장돼 있어 그대로 나와도 된다).
@@ -277,11 +282,38 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
     haptic.tap();
     setSel((cur) => (cur === p ? null : p));
   }
-  function equipBest() {
+  /** 낙관적 실행(여왕과 같다) — 먼저 바꿔 보이고, 실패하면 직전 상태로 되돌린다. */
+  function optimistic(next: Me, call: () => Promise<{ status: string; message?: string }>) {
+    const base = detail.me;
+    if (!base) return;
+    const before = meOpt;
+    setMeOpt({ base, v: next });
     start(async () => {
-      const r = await equipBestAction(d.id).catch(() => ({ status: 'error' as const, message: '연결이 끊겨 바꾸지 못했어요. 다시 시도해 주세요.' }));
-      if (r.status !== 'success') showError(r.message ?? '지금은 처리할 수 없어요.');
+      const r = await call().catch(() => ({ status: 'error', message: '연결이 끊겨 바꾸지 못했어요. 다시 시도해 주세요.' }));
+      if (r.status !== 'success') {
+        setMeOpt(before);
+        showError(r.message ?? '지금은 처리할 수 없어요.');
+      }
     });
+  }
+  function equipBest() {
+    if (!me) return;
+    const b = bestOverall(me);
+    optimistic(meWith(me, b.picks, b.id), () => equipBestAction(d.id));
+  }
+  function equipOne(ueid: string) {
+    if (!me || pending) return;
+    const it = me.owned.find((x) => x.ueid === ueid);
+    if (!it || it.on) return;
+    const picks = { ...equippedPicks(me), [it.slot]: it };
+    optimistic(meWith(me, picks, null), () => guildEquipAction(d.id, ueid));
+  }
+  function pickAvatar(id: string) {
+    if (!me || pending) return;
+    const av = me.avatars.find((a) => a.id === id);
+    if (!av || av.active) return;
+    setSheet(null);
+    optimistic(meWith(me, bestFor(me.owned, av.keys).picks, id), () => guildPickAvatarAction(d.id, id));
   }
   function closeBattle() {
     setView('board');
@@ -330,12 +362,29 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
         </>
       )}
       {view === 'prep' && sel && me ? (
-        <Prep d={d} me={me} part={sel} bgSrc={bgSrc} pending={pending} onBack={() => setView('board')} onEquipBest={equipBest} onParts={() => setSheet('parts')} onGo={() => setView('battle')} />
+        <Prep
+          d={d}
+          me={me}
+          part={sel}
+          bgSrc={bgSrc}
+          pending={pending}
+          onBack={() => setView('board')}
+          onEquipBest={equipBest}
+          onSlot={(s) => {
+            setGearSlot(s);
+            setSheet('gear');
+          }}
+          onAvatar={() => setSheet('avatar')}
+          onParts={() => setSheet('parts')}
+          onGo={() => setView('battle')}
+        />
       ) : null}
       {view === 'battle' && battlePart ? <Battle d={d} part={battlePart} initial={today && today.status !== 'done' ? today : null} bgSrc={bgSrc} fx={fx} onExit={closeBattle} /> : null}
       {sheet === 'reward' && <RewardSheet d={d} onClose={() => setSheet(null)} />}
       {sheet === 'parts' && <PartsSheet onClose={() => setSheet(null)} />}
       {sheet === 'records' && me && <RecordsSheet history={me.history} onClose={() => setSheet(null)} />}
+      {sheet === 'gear' && me && <GearSheet me={me} slot={gearSlot} onSlot={setGearSlot} onEquip={equipOne} pending={pending} onClose={() => setSheet(null)} />}
+      {sheet === 'avatar' && me && <AvatarSheet me={me} onPick={pickAvatar} onClose={() => setSheet(null)} />}
     </div>
   );
 }
@@ -805,11 +854,156 @@ function EndedCard({ d }: { d: GuildBossDetail }) {
 
 // ── 공격 준비(여왕과 같은 흐름: 공격 → 장비 세팅 → 출발) ─────────────────────
 
+type Picks = Partial<Record<WeakSlot, GuildOwnedPiece>>;
+type AvKeys = GuildAvatarOpt['keys'];
+/** 길드 보스 부위 전투력 — 서버 guildPowerOf와 같은 식(아바타 장비 +50%, 약점 없음). */
+const scoreOf = (p: GuildOwnedPiece, keys: AvKeys) => piecePower(p.cp, !!keys && keys[p.slot] === p.code, !!keys, false);
+function equippedPicks(me: Me): Picks {
+  const out: Picks = {};
+  for (const p of me.owned) if (p.on) out[p.slot] = p;
+  return out;
+}
+/** 이 아바타(keys) 기준 부위마다 가장 센 장비 — 같은 값이면 지금 장착을 둔다(서버 pickBestLoadoutBy와 같은 규칙). */
+function bestFor(owned: GuildOwnedPiece[], keys: AvKeys): { picks: Picks; total: number } {
+  const picks: Picks = {};
+  let total = 0;
+  for (const slot of WEAK_SLOTS) {
+    let best: { p: GuildOwnedPiece; v: number } | null = null;
+    for (const p of owned) {
+      if (p.slot !== slot) continue;
+      const v = scoreOf(p, keys);
+      if (!best || v > best.v || (v === best.v && p.on && !best.p.on)) best = { p, v };
+    }
+    if (best) {
+      picks[slot] = best.p;
+      total += best.v;
+    }
+  }
+  return { picks, total: Math.round(total) };
+}
+/** 추천 장착 — 보유 아바타 전부(+ 지금 대표가 기본이면 '그대로') 중 가장 센 조합(bestLoadoutOf와 같은 후보). */
+function bestOverall(me: Me): { id: string | null; picks: Picks; total: number } {
+  const customs = me.avatars.filter((a) => a.keys);
+  const cands: { id: string | null; keys: AvKeys }[] = customs.some((a) => a.active) ? customs : [{ id: null, keys: null }, ...customs];
+  let top: { id: string | null; picks: Picks; total: number } | null = null;
+  for (const c of cands) {
+    const b = bestFor(me.owned, c.keys);
+    if (!top || b.total > top.total) top = { id: c.id, ...b };
+  }
+  return top!;
+}
+/** 장착·아바타가 바뀐 뒤의 내 정보(낙관적) — 장착 표시·전투력·추천 장착 미리 보기까지 다시 맞춘다. */
+function meWith(me: Me, picks: Picks, avatarId: string | null): Me {
+  const avatars = avatarId ? me.avatars.map((a) => ({ ...a, active: a.id === avatarId })) : me.avatars;
+  const keys = avatars.find((a) => a.active)?.keys ?? null;
+  const on = new Set(Object.values(picks).map((p) => p!.ueid));
+  const owned = me.owned.map((p) => ({ ...p, on: on.has(p.ueid) }));
+  const pieces = WEAK_SLOTS.flatMap((slot) => {
+    const p = picks[slot];
+    return p ? [{ ueid: p.ueid, slot, code: p.code, name: p.name, cp: p.cp, level: p.level, transcend: p.transcend, src: p.src, av: !!keys && keys[slot] === p.code, weak: false }] : [];
+  });
+  const power = Math.round(WEAK_SLOTS.reduce((s, slot) => s + (picks[slot] ? scoreOf(picks[slot]!, keys) : 0), 0));
+  const avatarGear = keys ? WEAK_SLOTS.flatMap((slot) => (keys[slot] ? [{ slot, code: keys[slot]!, src: null, on: picks[slot]?.code === keys[slot] }] : [])) : [];
+  const loadout = { pieces, hasAvatar: !!keys, avatarGear, power, weakCount: 0, avatarCount: pieces.filter((p) => p.av).length };
+  const next: Me = { ...me, avatars, owned, loadout };
+  const best = bestOverall(next);
+  return { ...next, bestPower: best.total > power ? best.total : null };
+}
+
+/** 장비 고르기(여왕 요구 장비 목록과 같은 모양) — 부위 탭 · 장착 중 맨 위 · 나머지는 이 아바타 기준 센 순. */
+function GearSheet({ me, slot, onSlot, onEquip, pending, onClose }: { me: Me; slot: WeakSlot; onSlot: (s: WeakSlot) => void; onEquip: (ueid: string) => void; pending: boolean; onClose: () => void }) {
+  const keys = me.avatars.find((a) => a.active)?.keys ?? null;
+  const rows = me.owned
+    .filter((x) => x.slot === slot)
+    .map((p) => ({ p, v: Math.round(scoreOf(p, keys)), av: !!keys && keys[slot] === p.code }))
+    .sort((a, b) => Number(b.p.on) - Number(a.p.on) || b.v - a.v);
+  return (
+    <ModalShell onClose={onClose} label="장비">
+      <ModalLayout title="장비" footer={<ModalButton onClick={onClose}>닫기</ModalButton>} bodyPad="sm" maxBodyClass="max-h-[62vh]">
+        <div className="grid grid-cols-3 gap-1 p-1">
+          {WEAK_SLOTS.map((s) => (
+            <button key={s} type="button" onClick={() => onSlot(s)} className={`rounded-lg border py-1.5 text-[11.5px] font-extrabold tabular-nums ${slot === s ? 'border-amber-300/70 bg-amber-950/40 text-amber-100' : 'border-slate-800 bg-slate-950 text-slate-400'}`}>
+              {SLOT_KO[s]} {me.owned.filter((x) => x.slot === s).length}
+            </button>
+          ))}
+        </div>
+        <div className="mt-1 flex flex-col gap-1.5 p-1">
+          {rows.length === 0 ? <p className="py-3 text-center text-[11.5px] text-slate-500">이 부위 장비가 아직 없어요.</p> : null}
+          {rows.map(({ p, v, av }) => (
+            <div key={p.ueid} className={`flex items-center gap-2 rounded-xl border px-2 py-1.5 ${p.on ? 'border-amber-300 bg-amber-950/30' : 'border-slate-800 bg-slate-950'}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {p.src ? <img src={p.src} alt="" className="h-9 w-9 flex-none rounded-md bg-slate-900" style={PIX} /> : <span className="h-9 w-9" />}
+              <span className="min-w-0 flex-1 leading-tight">
+                <b className="block truncate text-[12px] text-slate-100">{p.name}</b>
+                <span className="flex items-center gap-1 text-[10px] text-slate-400">
+                  +{p.level}
+                  {p.transcend ? ` · 초월 ${p.transcend}` : ''}
+                  {av ? <span className="rounded bg-amber-400 px-1 text-[9px] leading-[1.5] font-black text-amber-950">아바타 +50%</span> : null}
+                </span>
+              </span>
+              <b className={`flex-none text-[13px] tabular-nums ${av ? 'text-amber-300' : 'text-slate-100'}`}>{n(v)}</b>
+              {p.on ? (
+                <span className="w-[52px] flex-none text-center text-[10.5px] font-black text-amber-200">장착 중</span>
+              ) : (
+                <button type="button" onClick={() => onEquip(p.ueid)} disabled={pending} className="w-[52px] flex-none rounded-lg bg-amber-500 py-1.5 text-[11px] font-black text-amber-950 disabled:opacity-50">
+                  장착
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      </ModalLayout>
+    </ModalShell>
+  );
+}
+
+/** 아바타 고르기(여왕과 같은 모양) — 고르면 그 아바타 기준 가장 센 장비로 맞췄을 때 전투력 순. */
+function AvatarSheet({ me, onPick, onClose }: { me: Me; onPick: (id: string) => void; onClose: () => void }) {
+  const rows = me.avatars.map((a) => ({ a, b: bestFor(me.owned, a.keys) })).sort((x, y) => Number(y.a.active) - Number(x.a.active) || y.b.total - x.b.total);
+  return (
+    <ModalShell onClose={onClose} label="아바타">
+      <ModalLayout title="아바타" subtitle="고르면 그 아바타에 맞는 장비로 함께 바꿔요" bodyPad="sm" maxBodyClass="max-h-[56vh]" footer={<ModalButton tone="neutral" onClick={onClose}>닫기</ModalButton>}>
+        <div className="flex flex-col gap-1.5">
+          {rows.map(({ a, b }) => (
+            <button key={a.id} type="button" onClick={() => onPick(a.id)} className={`flex h-[56px] w-full items-center gap-2.5 rounded-xl border px-2.5 text-left ${a.active ? 'border-amber-300 bg-amber-500/10' : 'border-slate-800'}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {a.south ? <img src={a.south} alt="" className="h-10 w-auto" style={PIX} /> : <span className="h-10 w-8" />}
+              <span className="min-w-0 flex-1 leading-tight">
+                <b className="block text-[12px]">{a.isDefault ? '기본 아바타' : '나만의 아바타'}</b>
+                {a.keys ? (
+                  <span className="mt-1 flex gap-1">
+                    {WEAK_SLOTS.map((sl) => {
+                      const k = a.keys?.[sl];
+                      const on = !!k && b.picks[sl]?.code === k;
+                      return (
+                        <span key={sl} className={`relative flex h-6 w-6 flex-none items-center justify-center rounded-[5px] border ${on ? 'border-amber-400 bg-amber-950/60 shadow-[0_0_8px_rgba(251,191,36,.35)]' : 'border-slate-700 bg-slate-900 opacity-40 grayscale'}`}>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          {k ? <img src={assetUrl(`/sprites/${sl}/${k}.png`)} alt="" className="h-[19px] w-[19px]" style={PIX} /> : null}
+                        </span>
+                      );
+                    })}
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-slate-500">만들 때 입은 장비 없음</span>
+                )}
+              </span>
+              <span className="flex-none text-[10.5px] text-slate-300 tabular-nums">
+                전투력 <b className="text-amber-200">{n(b.total)}</b>
+              </span>
+            </button>
+          ))}
+        </div>
+      </ModalLayout>
+    </ModalShell>
+  );
+}
+
 const SLOT_KO: Record<string, string> = { weapon: '무기', armor: '방어구', accessory: '장신구' };
 
-function Prep({ d, me, part, bgSrc, pending, onBack, onEquipBest, onParts, onGo }: {
-  d: GuildBossDetail; me: Me; part: GuildPart; bgSrc: string; pending: boolean; onBack: () => void; onEquipBest: () => void; onParts: () => void; onGo: () => void;
+function Prep({ d, me, part, bgSrc, pending, onBack, onEquipBest, onSlot, onAvatar, onParts, onGo }: {
+  d: GuildBossDetail; me: Me; part: GuildPart; bgSrc: string; pending: boolean; onBack: () => void; onEquipBest: () => void; onSlot: (s: WeakSlot) => void; onAvatar: () => void; onParts: () => void; onGo: () => void;
 }) {
+  const cur = me.avatars.find((a) => a.active) ?? null;
   const lo = me.loadout;
   const power = lo?.power ?? 0;
   const v = d.parts.find((x) => x.part === part)!;
@@ -844,11 +1038,17 @@ function Prep({ d, me, part, bgSrc, pending, onBack, onEquipBest, onParts, onGo 
         </div>
       </div>
       <div className="mx-3 mt-2">
-        <div className="mb-1 text-[11px] font-bold text-slate-500">내 장비</div>
-        {(['weapon', 'armor', 'accessory'] as const).map((slot) => {
+        <div className="mb-1 text-[11px] font-bold text-slate-500">내 장비 · 눌러서 바꾸기</div>
+        {WEAK_SLOTS.map((slot) => {
           const pc = lo?.pieces.find((x) => x.slot === slot);
+          const score = pc ? Math.round(piecePower(pc.cp, pc.av, !!lo?.hasAvatar, false)) : 0;
           return (
-            <div key={slot} className={`-mx-3 flex items-center gap-2.5 border-b border-l-2 border-white/[.07] py-1.5 pr-3 pl-2.5 ${pc?.av ? 'border-l-amber-400 bg-amber-500/10' : pc ? 'border-l-emerald-500/70' : 'border-l-slate-700'}`}>
+            <button
+              key={slot}
+              type="button"
+              onClick={() => onSlot(slot)}
+              className={`-mx-3 flex w-[calc(100%+1.5rem)] items-center gap-2.5 border-b border-l-2 border-white/[.07] py-1.5 pr-3 pl-2.5 text-left active:bg-white/5 ${pc?.av ? 'border-l-amber-400 bg-amber-500/10' : pc ? 'border-l-emerald-500/70' : 'border-l-slate-700'}`}
+            >
               <span className={`flex h-9 w-9 flex-none items-center justify-center rounded-md border ${pc?.av ? 'border-amber-400 bg-amber-950/60 shadow-[0_0_8px_rgba(251,191,36,.35)]' : 'border-emerald-700/70 bg-slate-900'}`}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {pc?.src ? <img src={pc.src} alt="" className="h-7 w-7" style={PIX} /> : null}
@@ -863,10 +1063,21 @@ function Prep({ d, me, part, bgSrc, pending, onBack, onEquipBest, onParts, onGo 
                   {SLOT_KO[slot]}
                 </span>
               </span>
-              <b className={`flex-none tabular-nums ${pc?.av ? 'text-[13px] text-amber-300' : 'text-[12.5px] text-slate-100'}`}>{pc ? n(pc.cp) : '-'}</b>
-            </div>
+              <b className={`flex-none tabular-nums ${pc?.av ? 'text-[13px] text-amber-300' : 'text-[12.5px] text-slate-100'}`}>{pc ? n(score) : '-'}</b>
+              <span className="flex-none text-[14px] text-slate-600">›</span>
+            </button>
           );
         })}
+        {/* 아바타 — 여왕 준비 화면처럼 이 자리에서 고른다(고르면 그 아바타 기준 가장 센 장비로 함께 맞춘다). */}
+        {me.avatars.length > 0 ? (
+          <button type="button" onClick={onAvatar} className="flex w-full items-center gap-2 border-b border-white/[.07] py-1.5 text-left text-[12px] active:bg-white/5">
+            <span className="flex-none text-slate-400">아바타</span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {cur?.south ? <img src={cur.south} alt="" className="h-8 w-auto" style={PIX} /> : null}
+            <span className="text-[10.5px] text-slate-500">{cur?.keys ? '나만의 아바타' : '기본 아바타'}</span>
+            <span className="ml-auto font-bold text-amber-200">변경 ›</span>
+          </button>
+        ) : null}
         <div className="flex items-center justify-between gap-2 py-2 text-[12px] tabular-nums">
           {me.bestPower != null ? (
             <button type="button" onClick={onEquipBest} disabled={pending} className="flex min-w-0 items-center gap-1.5 rounded-lg border border-amber-300/60 bg-amber-950/30 px-2 py-1 text-[11px] font-bold text-amber-100 disabled:opacity-50">

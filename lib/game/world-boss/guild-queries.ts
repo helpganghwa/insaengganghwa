@@ -38,7 +38,11 @@ import { kstDateString } from '@/lib/kst';
 import { worldBossIsGuild } from './bosses';
 import { type GuildPart, type GuildRunEnd, GUILD_PARTS, GUILD_RANK_WEIGHTS, isCounter, guildPartPhase, guildPartValue, guildPool, guildScores, guildServerPhase, guildShares, rankPart } from './guild';
 import { attacksLeftToday, finalizeStaleIfAny, type GuildRunState, loadGuildBoard, todayRunOf } from './guild-server';
+import { avatarKeysOf } from './best-loadout';
 import { bestLoadoutOf, loadoutsOf, type Loadout } from './loadout';
+import type { WeakSlot } from './weak';
+import { pieceCombatPower } from '@/lib/game/balance';
+import { spritePath } from '@/lib/game/equipment/sprite-manifest';
 
 export type GuildRef = { id: string; name: string; emblemUrl: string | null; emblemColor: string | null };
 export type GuildPartView = {
@@ -80,6 +84,10 @@ export type GuildBossDetail = {
     loadout: Loadout | null;
     /** 추천 장착 시 전투력(지금이 가장 세면 null) — 공격 준비 화면. */
     bestPower: number | null;
+    /** 가진 장비 전부(공격 준비의 칸별 교체). cp는 반올림한 장비 전투력. */
+    owned: GuildOwnedPiece[];
+    /** 보유 아바타(공격 준비의 아바타 고르기). keys = 만들 때 입은 장비(기본 아바타는 null). */
+    avatars: GuildAvatarOpt[];
     /** 오늘 공격(시작 전이면 null) — 이어서 치기·나의 전투. */
     today: GuildRunState | null;
     history: { id: string; part: GuildPart; score: number; kstDate: string; ended: GuildRunEnd | null }[];
@@ -87,6 +95,9 @@ export type GuildBossDetail = {
   /** 우리 길드 공격 — 이 보스의 모든 날짜(내 줄 포함, 최근 200개). 화면이 머리별로 묶는다. */
   guildRuns: GuildRunRow[];
 };
+
+export type GuildOwnedPiece = { ueid: string; slot: WeakSlot; code: string; name: string; level: number; transcend: number; cp: number; src: string | null; on: boolean };
+export type GuildAvatarOpt = { id: string; south: string | null; isDefault: boolean; active: boolean; keys: Partial<Record<WeakSlot, string>> | null };
 
 export async function getGuildBossDetail(bossId: string, serverId: number, userId: string | null): Promise<GuildBossDetail | null> {
   if (!/^\d{1,18}$/.test(bossId)) return null;
@@ -176,7 +187,7 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
   let me: GuildBossDetail['me'] = null;
   let guildRuns: GuildRunRow[] = [];
   if (userId && my?.has_char) {
-    const [left, loadouts, today, mates, best] = await Promise.all([
+    const [left, loadouts, today, mates, best, gearRows] = await Promise.all([
       status === 'active' ? attacksLeftToday(db, userId, bossId, day) : Promise.resolve(0),
       loadoutsOf(serverId, [userId], new Set()),
       todayRunOf(userId, bossId, day),
@@ -191,12 +202,31 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
         : Promise.resolve([]),
       // 오늘 공격을 아직 시작하지 않았을 때만 의미 있다(전투력은 첫 타 때 정해진다).
       status === 'active' ? bestLoadoutOf(serverId, userId, new Set()) : Promise.resolve(null),
+      status === 'active'
+        ? (db.execute(sql`
+            select coalesce((select json_agg(o) from (
+                     select ue.id::text as ueid, ci.code, ci.name, ci.slot::text as slot, ue.enhance_level as el, ue.transcend_level as tl, (ue.equipped_slot is not null) as on_
+                       from user_equipment ue join catalog_items ci on ci.id = ue.catalog_item_id
+                      where ue.user_id = c.user_id and ue.server_id = c.server_id) o), '[]'::json) as owned,
+                   coalesce((select json_agg(a) from (
+                     select up.id::text as id, up.rotations->>'south' as south, up.equipment_snapshot as snap, coalesce((up.options->>'isDefault')::boolean, false) as is_default, (up.id = c.active_profile_id) as active
+                       from user_profiles up where up.user_id = c.user_id and up.server_id = c.server_id order by up.created_at) a), '[]'::json) as avatars
+              from characters c where c.user_id = ${userId}::uuid and c.server_id = ${serverId}`) as unknown as Promise<
+            { owned: { ueid: string; code: string; name: string; slot: string; el: number; tl: number; on_: boolean }[]; avatars: { id: string; south: string | null; snap: unknown; is_default: boolean; active: boolean }[] }[]
+          >)
+        : Promise.resolve([]),
     ]);
+    const gear = gearRows[0];
     me = {
       guildId: my.gid,
       attacksLeftToday: left,
       bestPower: best && best.power > (loadouts.get(userId)?.power ?? 0) ? best.power : null,
       loadout: loadouts.get(userId) ?? null,
+      owned: (gear?.owned ?? [])
+        .filter((r) => r.slot === 'weapon' || r.slot === 'armor' || r.slot === 'accessory')
+        .map((r) => ({ ueid: r.ueid, slot: r.slot as WeakSlot, code: r.code, name: r.name, level: Number(r.el), transcend: Number(r.tl), cp: Math.round(pieceCombatPower(Number(r.el), Number(r.tl))), src: spritePath(r.code), on: !!r.on_ }))
+        .sort((a, b) => Number(b.on) - Number(a.on) || b.cp - a.cp),
+      avatars: (gear?.avatars ?? []).map((a) => ({ id: a.id, south: a.south, isDefault: !!a.is_default, active: !!a.active, keys: a.is_default ? null : avatarKeysOf(a.snap) })),
       today,
       history: (my.hits ?? []).map((h) => ({ id: h.id, part: h.part, score: Number(h.score), kstDate: String(h.day).slice(0, 10), ended: h.ended })),
     };
