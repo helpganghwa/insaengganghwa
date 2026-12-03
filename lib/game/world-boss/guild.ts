@@ -25,6 +25,8 @@ export const GUILD_CRIT_CHANCE = 0.1;
 export const GUILD_CRIT_MULT = 1.5;
 /** 하루(KST) 공격 1번 — 추가 구매 없음. */
 export const GUILD_RUNS_PER_DAY = 1;
+/** 물안개 — 마감 이 시간 전부터 다른 길드와 우리 길드 순위를 가린다(화면·위키가 같은 값). */
+export const GUILD_FOG_MS = 3 * 60 * 60 * 1000;
 
 /** r = 반응 이름표: 'miss'(서리 빗나감) · 'pulse'(왕관 맥동) · null. */
 export type GuildHit = { d: number; c: boolean; r: 'miss' | 'pulse' | null };

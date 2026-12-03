@@ -5,7 +5,7 @@ import 'server-only';
  * 출현 중이면 지금 순위표로 '예상' 몫을, 끝났으면 정산 결과(world_boss_guild_results)를 보여 준다.
  * 마감 3시간 전부터는 물안개 — 순위(우리 길드 것 포함)와 다른 길드 피해를 서버에서 빼고 내려보낸다(화면에서만 가리면 들여다볼 수 있다).
  */
-export const GUILD_FOG_MS = 3 * 60 * 60 * 1000;
+export { GUILD_FOG_MS } from './guild';
 /** 우리 길드 공격 한 줄(상세 화면, 이 보스의 모든 날짜). */
 export type GuildRunRow = {
   id: string;
@@ -36,6 +36,7 @@ import { db } from '@/lib/db/client';
 import { kstDateString } from '@/lib/kst';
 
 import { worldBossIsGuild } from './bosses';
+import { GUILD_FOG_MS } from './guild';
 import { type GuildPart, type GuildRunEnd, GUILD_PARTS, GUILD_RANK_WEIGHTS, isCounter, guildPartPhase, guildPartValue, guildPool, guildScores, guildServerPhase, guildShares, rankPart } from './guild';
 import { attacksLeftToday, finalizeStaleIfAny, type GuildRunState, loadGuildBoard, todayRunOf } from './guild-server';
 import { avatarKeysOf } from './best-loadout';
