@@ -673,13 +673,12 @@ function GuildTodayList({ rows }: { rows: GuildTodayRow[] }) {
 
 function RankingTablet({ d }: { d: GuildBossDetail }) {
   const gid = d.me?.guildId ?? null;
-  const ended = d.status !== 'active';
   const myDamage = gid ? d.parts.reduce((a, p) => a + (p.standings.find((s) => s.guildId === gid)?.damage ?? 0), 0) : 0;
   return (
     <Tablet className="!px-0 !pb-0">
       <div className="flex items-baseline px-3">
         <span className="wbg-engr text-[12.5px] font-bold">{d.status === 'left' ? '최종 순위' : '쟁탈 석판'}</span>
-        <span className="ml-auto text-[10px] text-slate-400">{d.status === 'left' ? '길드 세금으로 들어갔어요' : ended ? '정산 중' : '지금 끝나면 받는 길드 세금'}</span>
+        {d.status === 'settling' ? <span className="ml-auto text-[10px] text-slate-400">정산 중</span> : null}
       </div>
       {d.fogged ? (
         <div className="mx-3 mt-2 rounded-lg border border-slate-400/25 bg-gradient-to-r from-slate-400/15 to-transparent px-3 py-2">
