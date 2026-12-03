@@ -5894,7 +5894,7 @@ export const TITLE_SECRETS: TitleSecret[] = [
  {
   code: "wb_first",
   cat: "월드보스",
-  cond: "월드보스 원정 1회 출발 또는 그림자 거미 여왕 1회 도전",
+  cond: "월드보스 원정 1회 출발, 그림자 거미 여왕 1회 도전 또는 오두룡 카르나스 1회 공격",
   diff: "쉬움"
  },
  {
@@ -5991,6 +5991,90 @@ export const TITLE_SECRETS: TitleSecret[] = [
   code: "wbq_crit4",
   cat: "월드보스",
   cond: "그림자 거미 여왕 한 번 도전에서 치명타 4번 이상",
+  diff: "어려움"
+ },
+ {
+  code: "wb_kind_hydra_karnas",
+  cat: "월드보스",
+  cond: "오두룡 카르나스 1회 공격",
+  diff: "쉬움"
+ },
+ {
+  code: "wbh_20",
+  cat: "월드보스",
+  cond: "오두룡 카르나스 누적 공격 20회",
+  diff: "중간"
+ },
+ {
+  code: "wbh_extra50",
+  cat: "월드보스",
+  cond: "급류 추가 공격 성공 누적 50회",
+  diff: "중간"
+ },
+ {
+  code: "wbh_stop7",
+  cat: "월드보스",
+  cond: "한 번 공격에서 급류 7번 이상 성공한 뒤 스스로 멈추고 확정",
+  diff: "중간"
+ },
+ {
+  code: "wbh_max",
+  cat: "월드보스",
+  cond: "한 번 공격에서 급류 10번을 끝까지 성공",
+  diff: "어려움"
+ },
+ {
+  code: "wbh_lostbig",
+  cat: "월드보스",
+  cond: "반격 한 번에 쌓인 급류 피해를 공격 한 타의 10배 이상 잃음",
+  diff: "중간"
+ },
+ {
+  code: "wbh_counter10",
+  cat: "월드보스",
+  cond: "반격 누적 10회",
+  diff: "중간"
+ },
+ {
+  code: "wbh_five",
+  cat: "월드보스",
+  cond: "오두룡 카르나스의 다섯 머리를 모두 한 번 이상 공격(누적)",
+  diff: "중간"
+ },
+ {
+  code: "wbh_head_crown",
+  cat: "월드보스",
+  cond: "정산 때 왕관 머리 1등 길드에서 왕관 머리를 공격",
+  diff: "어려움"
+ },
+ {
+  code: "wbh_head_ice",
+  cat: "월드보스",
+  cond: "정산 때 서리 머리 1등 길드에서 서리 머리를 공격",
+  diff: "어려움"
+ },
+ {
+  code: "wbh_head_bolt",
+  cat: "월드보스",
+  cond: "정산 때 번개 머리 1등 길드에서 번개 머리를 공격",
+  diff: "어려움"
+ },
+ {
+  code: "wbh_head_stone",
+  cat: "월드보스",
+  cond: "정산 때 바위 머리 1등 길드에서 바위 머리를 공격",
+  diff: "어려움"
+ },
+ {
+  code: "wbh_head_wave",
+  cat: "월드보스",
+  cond: "정산 때 물결 머리 1등 길드에서 물결 머리를 공격",
+  diff: "어려움"
+ },
+ {
+  code: "wbh_allheads",
+  cat: "월드보스",
+  cond: "정산 때 한 길드가 다섯 머리 모두 1등, 그 길드에서 공격",
   diff: "어려움"
  },
  {

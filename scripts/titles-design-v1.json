@@ -738,6 +738,57 @@
       "fx": "qstorm",
       "pt": "qglide"
     },
+    "wb_kind_hydra_karnas": {
+      "fx": "kmist"
+    },
+    "wbh_20": {
+      "fx": "kpool",
+      "fxOnly": [
+        "용소",
+        "지기"
+      ],
+      "fxOnlyFx": [
+        "kpool",
+        "kpoolgold"
+      ]
+    },
+    "wbh_extra50": {
+      "fx": "krapid"
+    },
+    "wbh_stop7": {
+      "fx": "kbrake"
+    },
+    "wbh_max": {
+      "fx": "kstreak"
+    },
+    "wbh_lostbig": {
+      "fx": "kbubble",
+      "pt": "kbubble"
+    },
+    "wbh_counter10": {
+      "fx": "ksplash"
+    },
+    "wbh_five": {
+      "fx": "kfive"
+    },
+    "wbh_head_crown": {
+      "fx": "kcrown"
+    },
+    "wbh_head_ice": {
+      "fx": "kfrost"
+    },
+    "wbh_head_bolt": {
+      "fx": "kbolt"
+    },
+    "wbh_head_stone": {
+      "fx": "kstone"
+    },
+    "wbh_head_wave": {
+      "fx": "kwave"
+    },
+    "wbh_allheads": {
+      "fx": "ksov"
+    },
     "solo_hw_apron": {
       "fx": "cinderflow"
     },

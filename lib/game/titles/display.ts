@@ -298,6 +298,9 @@ const FX_OG: Record<string, string> = {
   pyreglow: '#ff9d4d', pyrevert: '#ff9d4d', ashdrift: '#b9b0a8', allianceflow: '#ff9d4d', ashgoldvault: '#e5c07b',
   // 그림자 거미 여왕(2026-11-14) — 보라·은빛 강등색
   qshade: '#b9a7e6', qcrown: '#b061ff', qweb: '#e6eaf2', qabyss: '#9278d8', qmiss: '#cfd6e2', qstorm: '#a9c4e2',
+  // 오두룡 카르나스(2026-12-04)
+  kmist: '#bfeee7', krapid: '#5fd3c6', kbrake: '#7fd8cc', kstreak: '#c8fff6', kbubble: '#b8f1ec', ksplash: '#9fd2ff', kfive: '#a9d8ff',
+  kpool: '#4fd1c0', kpoolgold: '#ffd75a', kcrown: '#e9c45a', kfrost: '#d8efff', kbolt: '#cdb4ff', kstone: '#c7b9a2', kwave: '#5fd3c6', ksov: '#f5d76e',
   // 길드 칭호(2026-09-01)
   legendstatic: '#e05252', verdantstatic: '#7fce8a', treasury: '#f5d76e', solarcrown: '#f5d76e',
   noblesseflow: '#6ea8e0', blaze: '#ff6a1a', blazegreen: '#3fc25a', blazegold: '#f5c33a',

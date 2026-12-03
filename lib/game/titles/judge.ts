@@ -9,6 +9,7 @@ import { sql } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { CHALLENGES } from '@/lib/game/challenges/defs';
 import { guildCapacity } from '@/lib/game/guild/balance';
+import { GUILD_RANK_MIN_SHARE } from '@/lib/game/world-boss/guild';
 
 import { TITLE_BY_CODE } from './defs';
 import {
@@ -185,7 +186,7 @@ async function loadJudgeBase(
 export const METRIC_QUERY_NAMES = [
   'enh', 'streaks', 'levels', 'supply', 'transcend', 'daily', 'social', 'money', 'lg', 'gh', 'f3', 'melee', 'raid',
   'avatar', 'misc', 'ranks', 'wallet', 'guildx', 'chatx', 'social2', 'streak2', 'enh3', 'flawless', 'supply3', 'melee3',
-  'cross3', 'conquest', 'exped', 'tower', 'firsts', 'wbx', 'chron', 'wbq',
+  'cross3', 'conquest', 'exped', 'tower', 'firsts', 'wbx', 'chron', 'wbq', 'wbh',
 ] as const;
 type MetricQueryName = (typeof METRIC_QUERY_NAMES)[number];
 
@@ -296,6 +297,13 @@ export const SKIPPABLE_QUERIES: Readonly<Partial<Record<MetricQueryName, { feeds
   wbq: {
     feeds: ['wb_first', 'wb_kind_shadow_queen', 'wbq_rank1', 'wbq_top10', 'wbq_8m', 'wbq_dodge3', 'wbq_crit4', 'wbq_30'],
     cols: ['wbq_runs', 'wbq_rank1', 'wbq_top10', 'wbq_best', 'wbq_dodge_max', 'wbq_crit_max'],
+  },
+  // 오두룡 카르나스(길드 쟁탈 월드보스, 2026-12-04 14종) — 첫 토벌도 이 쿼리의 공격 수를 함께 읽는다.
+  wbh: {
+    feeds: ['wb_first', 'wb_kind_hydra_karnas', 'wbh_20', 'wbh_extra50', 'wbh_stop7', 'wbh_max', 'wbh_lostbig', 'wbh_counter10', 'wbh_five',
+      'wbh_head_crown', 'wbh_head_ice', 'wbh_head_bolt', 'wbh_head_stone', 'wbh_head_wave', 'wbh_allheads'],
+    cols: ['wbh_runs', 'wbh_extra_ok', 'wbh_stop7', 'wbh_max', 'wbh_lostbig', 'wbh_counters', 'wbh_parts',
+      'wbh_head_crown', 'wbh_head_ice', 'wbh_head_bolt', 'wbh_head_stone', 'wbh_head_wave', 'wbh_allheads'],
   },
 };
 
@@ -953,12 +961,59 @@ async function collectMetrics(
       console.warn('[titles] 그림자 거미 여왕 조회 실패 — 개인 월드보스 칭호 0으로 판정', (e as Error).message);
       return [];
     }),
+    // 오두룡 카르나스(길드 쟁탈 월드보스 0257·0258, 2026-12-04 14종) — 공격 행(하루 1행: 공격 5타 hits + 급류 extra)과 정산된 부위 순위에서 센다.
+    // 지금 캐릭터 생성 이후 공격만.
+    //  - wbh_runs 공격 수(진행 중 포함 — 첫 타에 행이 생긴다) · wbh_parts 공격한 머리 종류 수
+    //  - wbh_extra_ok 급류 성공 누적(extra 중 반격 표식 {x:true} 아닌 것 — 서리 빗나감도 성공 판정이라 센다)
+    //  - wbh_stop7 급류 7번 이상 성공 뒤 스스로 멈춘 공격(ended='stop') · wbh_max 10번 끝까지(ended='max')
+    //  - wbh_counters 반격을 맞은 공격 · wbh_lostbig 반격 한 번에 잃은 급류(l)가 그 공격 전투력(한 타 기준)의 10배 이상
+    //  - wbh_head_<머리> 정산된 보스(status 'left')에서 그 머리 1등 길드(rankPart와 같은 순서·5% 하한)로 그 머리를 공격한 수
+    //  - wbh_allheads 한 길드가 다섯 머리 모두 1등인 정산 보스에서 그 길드로 공격한 보스 수
+    //  표가 없으면(0257·0258 적용 전) 0으로 본다 — 다른 월드보스 쿼리와 따로 두어 서로를 멈추지 않는다.
+    () => db.execute(sql`
+      with mine as (
+        select h.boss_id, h.guild_id, h.part, h.power, h.ended, h.extra,
+               (select count(*) from jsonb_array_elements(h.extra) e where coalesce(e->>'x', '') <> 'true')::int as ok,
+               coalesce((select max((e->>'l')::float8) from jsonb_array_elements(h.extra) e where e->>'x' = 'true'), -1) as lost
+          from world_boss_guild_hits h
+         where h.user_id=${u} and h.server_id=${s} and h.created_at >= ${cAt}
+      ),
+      ranked as (
+        select p.boss_id, p.part, p.guild_id, p.damage,
+               sum(p.damage) over (partition by p.boss_id, p.part) as tot,
+               row_number() over (partition by p.boss_id, p.part order by p.damage desc, p.updated_at asc, p.guild_id::text asc) as rn
+          from world_boss_guild_parts p
+          join world_bosses b on b.id = p.boss_id and b.status = 'left'
+         where p.server_id=${s} and p.damage > 0 and p.boss_id in (select boss_id from mine)
+      ),
+      firsts as (select boss_id, part, guild_id from ranked where rn = 1 and damage >= tot * ${sql.raw(String(GUILD_RANK_MIN_SHARE))}),
+      hit_first as (
+        select distinct m.boss_id, m.part from mine m join firsts f on f.boss_id = m.boss_id and f.part = m.part and f.guild_id = m.guild_id
+      ),
+      sweep as (select boss_id, guild_id from firsts group by boss_id, guild_id having count(*) = 5)
+      select (select count(*) from mine)::int as wbh_runs,
+             coalesce((select sum(ok) from mine), 0)::int as wbh_extra_ok,
+             (select count(*) from mine where ended = 'stop' and ok >= 7)::int as wbh_stop7,
+             (select count(*) from mine where ended = 'max')::int as wbh_max,
+             (select count(*) from mine where lost >= 0)::int as wbh_counters,
+             (select count(*) from mine where lost >= 0 and lost >= power * 10)::int as wbh_lostbig,
+             (select count(distinct part) from mine)::int as wbh_parts,
+             (select count(*) from hit_first where part = 'crown')::int as wbh_head_crown,
+             (select count(*) from hit_first where part = 'ice')::int as wbh_head_ice,
+             (select count(*) from hit_first where part = 'bolt')::int as wbh_head_bolt,
+             (select count(*) from hit_first where part = 'stone')::int as wbh_head_stone,
+             (select count(*) from hit_first where part = 'wave')::int as wbh_head_wave,
+             (select count(distinct w.boss_id) from sweep w where exists (select 1 from mine m where m.boss_id = w.boss_id and m.guild_id = w.guild_id))::int as wbh_allheads
+    `).catch((e: unknown) => {
+      console.warn('[titles] 오두룡 카르나스 조회 실패 — 길드 쟁탈 월드보스 칭호 0으로 판정', (e as Error).message);
+      return [];
+    }),
   ];
   if (thunks.length !== METRIC_QUERY_NAMES.length) {
     throw new Error(`[titles] 지표 쿼리 ${thunks.length}개 ≠ 이름 ${METRIC_QUERY_NAMES.length}개 — METRIC_QUERY_NAMES를 쿼리 배열과 맞출 것`);
   }
   // 보유 칭호로 건너뛰는 쿼리는 같은 컬럼의 0 행으로 채운다(SKIPPABLE_QUERIES 주석).
-  const [enh, streaks, levels, supply, transcend, daily, social, money, lg, gh, f3, melee, raid, avatar, misc, ranks, wallet, guildx, chatx, social2, streak2, enh3, flawless, supply3, melee3, cross3, conquest, exped, tower, firsts, wbx, chron, wbq] = await runLimited(
+  const [enh, streaks, levels, supply, transcend, daily, social, money, lg, gh, f3, melee, raid, avatar, misc, ranks, wallet, guildx, chatx, social2, streak2, enh3, flawless, supply3, melee3, cross3, conquest, exped, tower, firsts, wbx, chron, wbq, wbh] = await runLimited(
     thunks.map((t, i) => {
       const name = METRIC_QUERY_NAMES[i]!;
       return skip.has(name) ? async () => neutralRows(name) : t;
@@ -975,7 +1030,7 @@ async function collectMetrics(
     so = g(social), mo = g(money), me = g(melee), ra = g(raid), av = g(avatar), mi = g(misc),
     wa = g(wallet), gx = g(guildx), cx = g(chatx), s2 = g(social2), k2 = g(streak2),
     e3 = g(enh3), fl = g(flawless), s3 = g(supply3), m3 = g(melee3), c3 = g(cross3), cq = g(conquest), ex = g(exped), tw = g(tower),
-    lgr = g(lg), ghs = g(gh), ft = g(f3), wb = g(wbx), ch = g(chron), wq = g(wbq);
+    lgr = g(lg), ghs = g(gh), ft = g(f3), wb = g(wbx), ch = g(chron), wq = g(wbq), wh = g(wbh);
   // 랭킹 — 행 없는 지표는 순위 밖(9999)
   const pos: Record<string, number> = { max: 9999, sum: 9999, combat: 9999, raid: 9999, melee: 9999, tower: 9999, titles: 9999 };
   let combatValue = 0;
@@ -1020,6 +1075,11 @@ async function collectMetrics(
     // 그림자 거미 여왕(2026-11-14)
     wbq_runs: n(wq.wbq_runs), wbq_rank1: n(wq.wbq_rank1), wbq_top10: n(wq.wbq_top10), wbq_best: n(wq.wbq_best),
     wbq_dodge_max: n(wq.wbq_dodge_max), wbq_crit_max: n(wq.wbq_crit_max),
+    // 오두룡 카르나스(2026-12-04)
+    wbh_runs: n(wh.wbh_runs), wbh_extra_ok: n(wh.wbh_extra_ok), wbh_stop7: n(wh.wbh_stop7), wbh_max: n(wh.wbh_max),
+    wbh_lostbig: n(wh.wbh_lostbig), wbh_counters: n(wh.wbh_counters), wbh_parts: n(wh.wbh_parts),
+    wbh_head_crown: n(wh.wbh_head_crown), wbh_head_ice: n(wh.wbh_head_ice), wbh_head_bolt: n(wh.wbh_head_bolt),
+    wbh_head_stone: n(wh.wbh_head_stone), wbh_head_wave: n(wh.wbh_head_wave), wbh_allheads: n(wh.wbh_allheads),
     // 최초 이정표(2026-09-26) — fr_enh500 · fr_sum20k · fr_t30 · fr_combat10m
     ...firstRanksFrom(firsts as unknown as { milestone: string; rank: unknown }[]),
     // ── 판정 5차(2026-08-21) — 0166 이력 컬럼으로 열린 지표(PENDING 12종 해소) ──
@@ -1092,7 +1152,7 @@ export const RULES: Record<string, (m: Metrics) => boolean> = {
   tower_f60: (m) => m.tw_best >= 60,
   tower_f100: (m) => m.tw_best >= 100,
   // 월드보스(2026-10-11) — 10종 영구. 길드 칭호 잿빛 금고(guild_wb_loot_5)는 guild-facts의 조건부.
-  wb_first: (m) => m.wb_departs >= 1 || m.wbq_runs >= 1, // 2026-11-14: 그림자 거미 여왕 도전도 첫 토벌로 센다
+  wb_first: (m) => m.wb_departs >= 1 || m.wbq_runs >= 1 || m.wbh_runs >= 1, // 2026-11-14 여왕 도전 · 2026-12-04 카르나스 공격도 첫 토벌로 센다
   wb_50: (m) => m.wb_departs >= 50,
   wb_lead_10: (m) => m.wb_leads >= 10,
   wb_reveal: (m) => m.wb_reveals >= 1,
@@ -1110,6 +1170,21 @@ export const RULES: Record<string, (m: Metrics) => boolean> = {
   wbq_8m: (m) => m.wbq_best >= 8_000_000,
   wbq_dodge3: (m) => m.wbq_dodge_max >= 3,
   wbq_crit4: (m) => m.wbq_crit_max >= 4,
+  // 오두룡 카르나스(길드 쟁탈 월드보스, 2026-12-04 시안 SX5QpTSxttDEghF6DcfTLr 확정 14종)
+  wb_kind_hydra_karnas: (m) => m.wbh_runs >= 1,
+  wbh_20: (m) => m.wbh_runs >= 20,
+  wbh_extra50: (m) => m.wbh_extra_ok >= 50,
+  wbh_stop7: (m) => m.wbh_stop7 >= 1,
+  wbh_max: (m) => m.wbh_max >= 1,
+  wbh_lostbig: (m) => m.wbh_lostbig >= 1,
+  wbh_counter10: (m) => m.wbh_counters >= 10,
+  wbh_five: (m) => m.wbh_parts >= 5,
+  wbh_head_crown: (m) => m.wbh_head_crown >= 1,
+  wbh_head_ice: (m) => m.wbh_head_ice >= 1,
+  wbh_head_bolt: (m) => m.wbh_head_bolt >= 1,
+  wbh_head_stone: (m) => m.wbh_head_stone >= 1,
+  wbh_head_wave: (m) => m.wbh_head_wave >= 1,
+  wbh_allheads: (m) => m.wbh_allheads >= 1,
   // 최초 이정표(2026-09-26) — 서버에서 처음 넘은 세 사람(금·은·동). 순위는 milestone_firsts(정본), 영구.
   first_enh500_1: (m) => m.fr_enh500 === 1,
   first_enh500_2: (m) => m.fr_enh500 === 2,

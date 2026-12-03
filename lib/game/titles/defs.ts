@@ -6529,6 +6529,163 @@ export const TITLE_DEFS: TitleDef[] = [
   }
  },
  {
+  code: "wb_kind_hydra_karnas",
+  kind: "permanent",
+  label: "물안개 너머",
+  hidden: false,
+  cat: "월드보스",
+  style: {
+   fx: "kmist"
+  }
+ },
+ {
+  code: "wbh_20",
+  kind: "permanent",
+  label: "용소지기",
+  hidden: false,
+  cat: "월드보스",
+  style: {
+   fx: "kpool",
+   fxOnly: [
+    "용소",
+    "지기"
+   ],
+   fxOnlyFx: [
+    "kpool",
+    "kpoolgold"
+   ],
+   plainColor: "#b8bcc6"
+  }
+ },
+ {
+  code: "wbh_extra50",
+  kind: "permanent",
+  label: "거센 물살",
+  hidden: false,
+  cat: "월드보스",
+  style: {
+   fx: "krapid"
+  }
+ },
+ {
+  code: "wbh_stop7",
+  kind: "permanent",
+  label: "멈출 때를 안다",
+  hidden: false,
+  cat: "월드보스",
+  style: {
+   fx: "kbrake"
+  }
+ },
+ {
+  code: "wbh_max",
+  kind: "permanent",
+  label: "격류일섬",
+  hidden: false,
+  cat: "월드보스",
+  style: {
+   fx: "kstreak",
+   glow: true
+  }
+ },
+ {
+  code: "wbh_lostbig",
+  kind: "permanent",
+  label: "물거품",
+  hidden: false,
+  cat: "월드보스",
+  style: {
+   fx: "kbubble",
+   pt: "kbubble"
+  }
+ },
+ {
+  code: "wbh_counter10",
+  kind: "permanent",
+  label: "물벼락",
+  hidden: false,
+  cat: "월드보스",
+  style: {
+   fx: "ksplash"
+  }
+ },
+ {
+  code: "wbh_five",
+  kind: "permanent",
+  label: "다섯 물길",
+  hidden: false,
+  cat: "월드보스",
+  style: {
+   fx: "kfive"
+  }
+ },
+ {
+  code: "wbh_head_crown",
+  kind: "permanent",
+  label: "부러진 왕관",
+  hidden: false,
+  cat: "월드보스",
+  style: {
+   fx: "kcrown",
+   glow: true
+  }
+ },
+ {
+  code: "wbh_head_ice",
+  kind: "permanent",
+  label: "녹아내린 서리",
+  hidden: false,
+  cat: "월드보스",
+  style: {
+   fx: "kfrost",
+   glow: true
+  }
+ },
+ {
+  code: "wbh_head_bolt",
+  kind: "permanent",
+  label: "잠든 번개",
+  hidden: false,
+  cat: "월드보스",
+  style: {
+   fx: "kbolt",
+   glow: true
+  }
+ },
+ {
+  code: "wbh_head_stone",
+  kind: "permanent",
+  label: "갈라진 바위",
+  hidden: false,
+  cat: "월드보스",
+  style: {
+   fx: "kstone",
+   glow: true
+  }
+ },
+ {
+  code: "wbh_head_wave",
+  kind: "permanent",
+  label: "멎은 물결",
+  hidden: false,
+  cat: "월드보스",
+  style: {
+   fx: "kwave",
+   glow: true
+  }
+ },
+ {
+  code: "wbh_allheads",
+  kind: "permanent",
+  label: "오두룡의 군주",
+  hidden: false,
+  cat: "월드보스",
+  style: {
+   fx: "ksov",
+   glow: true
+  }
+ },
+ {
   code: "set_hw_smith",
   kind: "permanent",
   label: "모루의 계승자",

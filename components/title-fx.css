@@ -507,3 +507,47 @@
 .ttag .pt-qglide>i{top:var(--y);width:.9em;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.9) 60%,#fff);box-shadow:0 0 4px rgba(255,248,220,.8);opacity:0;animation:p-qgl var(--t) cubic-bezier(.45,0,.55,1) infinite;animation-delay:var(--d)!important}
 @keyframes p-qgl{0%{opacity:0;left:-4%}14%{opacity:.9}78%{opacity:.9}100%{opacity:0;left:88%}}
 @media (prefers-reduced-motion: reduce){.ttag .fx-qmiss::after{display:none}}
+
+/* ── 오두룡 카르나스(2026-12-04 시안 JAiWVoRUF8zDe3R429ABw9 확정) — 물·안개, 머리별 색(왕관 금·서리 얼음빛·번개 보라·바위 돌빛·물결 청록) ── */
+/* 물안개 너머 — 안개빛 청록이 천천히 흐르고 가끔 은은하게 번짐 */
+.fx-kmist{background:linear-gradient(90deg,#9fe3da,#eefcfa,#7cc9c0,#eefcfa,#9fe3da);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:flow 7s linear infinite,kmistbr 5s ease-in-out infinite}
+@keyframes kmistbr{0%,100%{filter:drop-shadow(0 0 0 rgba(160,230,220,0))}50%{filter:drop-shadow(0 0 3px rgba(190,240,232,.65))}}
+/* 거센 물살 — 빠르게 흐르는 물살 빛 */
+.fx-krapid{background:linear-gradient(90deg,#2fb7ad,#c8fff6,#1e8f88,#c8fff6,#2fb7ad);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:flow 2.6s linear infinite}
+/* 멈출 때를 안다 — 청록이다가 가끔 정지 신호처럼 붉어짐 */
+.fx-kbrake{color:#7fd8cc;animation:kbrake 4.5s ease-in-out infinite}
+@keyframes kbrake{0%,70%,100%{color:#7fd8cc;text-shadow:none}76%,84%{color:#ff7a6b;text-shadow:0 0 5px rgba(255,90,70,.8)}}
+/* 격류일섬 — 한 번에 뻗는 물살 잔상 */
+.fx-kstreak{color:#c8fff6;animation:kstreak 3.2s ease-out infinite}
+@keyframes kstreak{0%,60%{text-shadow:none}62%{text-shadow:-.15em 0 0 rgba(95,211,198,.7),-.3em 0 0 rgba(95,211,198,.45),-.45em 0 0 rgba(95,211,198,.25),-.6em 0 0 rgba(95,211,198,.1)}80%,100%{text-shadow:0 0 0 rgba(95,211,198,0)}}
+/* 물거품 — 글자 아래에서 물방울이 올라와 사라짐(pt-kbubble, 기본 4점) */
+.fx-kbubble{color:#b8f1ec;text-shadow:0 0 2px rgba(150,230,222,.4)}
+.ttag .pt-kbubble>i{bottom:-.1em;width:.32em;height:.32em;border-radius:50%;border:1px solid rgba(210,250,246,.85);background:rgba(200,250,245,.12);filter:none;animation:p-kbub 2.6s ease-in infinite}
+@keyframes p-kbub{0%{opacity:0;transform:translateY(0) scale(.6)}15%{opacity:.9}80%{opacity:.7}100%{opacity:0;transform:translateY(-1.3em) scale(1.1)}}
+/* 물벼락 — 물빛이 비스듬히 빠르게 쏟아짐 */
+.fx-ksplash{background:linear-gradient(135deg,#2f5f9a 0%,#9fd2ff 20%,#ffffff 25%,#9fd2ff 30%,#2f5f9a 50%,#9fd2ff 70%,#ffffff 75%,#9fd2ff 80%,#2f5f9a 100%);background-size:200% 200%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:kdiag 1.8s linear infinite}
+@keyframes kdiag{from{background-position:100% 100%}to{background-position:0 0}}
+/* 다섯 물길 — 다섯 머리 색을 위에서 아래로 층층이(정적) */
+.fx-kfive{background:linear-gradient(180deg,#f5d76e 0 20%,#a9d8ff 20% 40%,#c9a8ff 40% 60%,#c7b9a2 60% 80%,#5fd3c6 80% 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* 용소지기 — '용소' 깊은 청록 흐름 + '지기' 금빛 불꽃(대륙의 주인과 같은 불꽃 움직임, fxOnlyFx) */
+.fx-kpool{background:linear-gradient(90deg,#1f8f86,#9ff0e6,#145f5a,#9ff0e6,#1f8f86);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:flow 5s linear infinite}
+.fx-kpoolgold{background-image:linear-gradient(0deg,#3a2a05 0%,#8a6410 22%,#e0a822 46%,#ffd75a 66%,#fff0b0 82%,#fffbea 100%);background-size:100% 220%;background-position:0 100%;-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:700;animation:blazey 1.15s ease-in-out infinite alternate,flick2 1.7s ease-in-out infinite}
+/* 머리별 1등 — 부러진 왕관: 금빛 + 빛 스침 */
+.ttag .fx-kcrown{position:relative;display:inline-block;color:#e9c45a;text-shadow:0 0 3px rgba(233,196,90,.35)}
+.ttag .fx-kcrown::after{content:attr(data-t);position:absolute;inset:0;color:transparent;background:linear-gradient(100deg,transparent 42%,#fffbe6 50%,transparent 58%) 0 0/250% 100% no-repeat;-webkit-background-clip:text;background-clip:text;animation:kshine 4.5s ease-in-out infinite}
+@keyframes kshine{0%,70%{background-position:120% 0}100%{background-position:-120% 0}}
+/* 녹아내린 서리 — 흰 서리가 위에서 아래로 녹아 흐름 */
+.fx-kfrost{background:linear-gradient(180deg,#ffffff 0%,#d8efff 30%,#7fb6e6 55%,#ffffff 80%,#d8efff 100%);background-size:100% 300%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:kmeltdown 4.5s linear infinite;filter:drop-shadow(0 0 2px rgba(170,215,255,.5))}
+@keyframes kmeltdown{from{background-position:0 0}to{background-position:0 300%}}
+/* 잠든 번개 — 보라 글자가 가끔 두 번 번쩍 */
+.fx-kbolt{color:#cdb4ff;animation:kbolt 3.6s steps(1) infinite}
+@keyframes kbolt{0%,86%,100%{color:#cdb4ff;text-shadow:none}88%{color:#fff8b0;text-shadow:0 0 6px rgba(255,240,140,.95)}90%{color:#cdb4ff;text-shadow:none}92%{color:#fff8b0;text-shadow:0 0 6px rgba(255,240,140,.95)}94%{color:#cdb4ff}}
+/* 갈라진 바위 — 돌빛 + 글자 가운데 진한 금(빛 테두리), 가끔 흔들림 */
+.ttag .fx-kstone{position:relative;display:inline-block;background:linear-gradient(180deg,#efe6d6,#a8977d);-webkit-background-clip:text;background-clip:text;color:transparent;animation:kquake 4s ease-in-out infinite}
+.ttag .fx-kstone::after{content:'';position:absolute;left:-4%;right:-4%;top:50%;height:2px;margin-top:-1px;background:linear-gradient(90deg,transparent,#2a221a 12%,#2a221a 88%,transparent);box-shadow:0 1px 0 rgba(255,240,210,.55);clip-path:polygon(0 30%,18% 80%,34% 10%,52% 90%,70% 20%,86% 80%,100% 40%,100% 100%,0 100%);transform:rotate(-8deg)}
+@keyframes kquake{0%,80%,100%{transform:translateX(0)}83%{transform:translateX(-.03em)}86%{transform:translateX(.03em)}89%{transform:translateX(0)}}
+/* 멎은 물결 — 청록이 위아래로 흐름 */
+.fx-kwave{background:linear-gradient(0deg,#2c9c92,#dcfffb,#5fd3c6,#dcfffb,#2c9c92);background-size:100% 300%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:flowy 4.5s linear infinite}
+/* 오두룡의 군주 — 다섯 머리 색 흐름(파티클 없음) */
+.fx-ksov{background:linear-gradient(90deg,#f5d76e,#a9d8ff,#c9a8ff,#e8dccb,#5fd3c6,#f5d76e);background-size:400% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:flow4 7s linear infinite}
+@media (prefers-reduced-motion: reduce){.ttag .fx-kcrown::after{display:none}}
