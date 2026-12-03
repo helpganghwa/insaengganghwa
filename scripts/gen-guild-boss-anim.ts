@@ -29,7 +29,7 @@ for (let i = 0; ; i++) {
 const t = await r.text();
 if (!r.ok) throw new Error(`${r.status} ${t.slice(0, 300)}`);
 const j = JSON.parse(t); const job = j.background_job_id ?? j.id;
-let last: any = null;
+let last: Record<string, unknown> | null = null;
 for (let i = 0; i < 120; i++) {
   await sleep(6000);
   const q = await fetch(`${API}/background-jobs/${job}`, { headers: { Authorization: `Bearer ${KEY}` } });
@@ -40,16 +40,17 @@ for (let i = 0; i < 120; i++) {
 }
 if (!last) throw new Error('poll timeout');
 writeFileSync(join(dir, 'response-keys.json'), JSON.stringify(Object.keys(last)));
-const imgs: any[] = last.images ?? last.frames ?? [];
+const imgs = (last.images ?? last.frames ?? []) as Array<string | { base64: string; width?: number; height?: number }>;
 let n = 0;
 for (const im of imgs) {
   n++;
-  const b64 = typeof im === 'string' ? im : im.base64;
+  const meta = typeof im === 'string' ? { base64: im } : im;
+  const b64 = meta.base64;
   const buf = Buffer.from(b64, 'base64');
   const isPng = buf.subarray(0, 4).toString('hex') === '89504e47';
   const out = join(dir, `${n}.png`);
   if (isPng) writeFileSync(out, buf);
-  else await sharp(buf, { raw: { width: im.width ?? 256, height: im.height ?? 256, channels: 4 } }).png().toFile(out);
+  else await sharp(buf, { raw: { width: meta.width ?? 256, height: meta.height ?? 256, channels: 4 } }).png().toFile(out);
 }
 const frames = await Promise.all(Array.from({ length: n }, (_, i) => sharp(join(dir, `${i + 1}.png`)).resize(256, 256, { kernel: 'nearest' }).png().toBuffer()));
 await sharp({ create: { width: 256 * n, height: 256, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
