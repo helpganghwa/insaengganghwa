@@ -96,7 +96,7 @@ describe.skipIf(!T)('길드 쟁탈 월드보스 — 공격·정산(DB 통합)', 
     const d = await getGuildBossDetail(bossId, S, T);
     expect(d?.me).toMatchObject({ guildId: myGuild, attacksLeftToday: 0 });
     expect(d?.me?.today).toMatchObject({ status: 'done', ended: 'stop' });
-    expect(d?.guildToday.find((g) => g.userId === T)).toMatchObject({ part: 'crown', baseDone: 5, extraDone: 1, banked: base + pend });
+    expect(d?.guildRuns.find((g) => g.userId === T)).toMatchObject({ part: 'crown', baseDone: 5, extraDone: 1, banked: base + pend });
     expect(d?.parts.find((p) => p.part === 'crown')?.standings[0]).toMatchObject({ guildId: myGuild, rank: 1 });
   }, 30_000);
 

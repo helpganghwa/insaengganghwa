@@ -6,8 +6,10 @@ import 'server-only';
  * 마감 3시간 전부터는 물안개 — 순위(우리 길드 것 포함)와 다른 길드 피해를 서버에서 빼고 내려보낸다(화면에서만 가리면 들여다볼 수 있다).
  */
 export const GUILD_FOG_MS = 3 * 60 * 60 * 1000;
-/** 길드원 오늘 공격 한 줄(상세 화면). */
-export type GuildTodayRow = {
+/** 우리 길드 공격 한 줄(상세 화면, 이 보스의 모든 날짜). */
+export type GuildRunRow = {
+  id: string;
+  kstDate: string;
   userId: string;
   /** 내 줄. */
   me: boolean;
@@ -80,8 +82,8 @@ export type GuildBossDetail = {
     today: GuildRunState | null;
     history: { id: string; part: GuildPart; score: number; kstDate: string; ended: GuildRunEnd | null }[];
   };
-  /** 우리 길드 오늘 공격(내 줄 포함, 시작한 사람만). */
-  guildToday: GuildTodayRow[];
+  /** 우리 길드 공격 — 이 보스의 모든 날짜(내 줄 포함, 최근 200개). 화면이 머리별로 묶는다. */
+  guildRuns: GuildRunRow[];
 };
 
 export async function getGuildBossDetail(bossId: string, serverId: number, userId: string | null): Promise<GuildBossDetail | null> {
@@ -170,7 +172,7 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
   }
 
   let me: GuildBossDetail['me'] = null;
-  let guildToday: GuildTodayRow[] = [];
+  let guildRuns: GuildRunRow[] = [];
   if (userId && my?.has_char) {
     const [left, loadouts, today, mates] = await Promise.all([
       status === 'active' ? attacksLeftToday(db, userId, bossId, day) : Promise.resolve(0),
@@ -178,12 +180,12 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
       todayRunOf(userId, bossId, day),
       my.gid
         ? (db.execute(sql`
-            select h.user_id::text as uid, c.nickname, h.part, h.status, h.ended, h.hits, h.extra, h.score::text as score, h.pending::text as pending,
+            select h.id::text as id, h.kst_date::text as day, h.user_id::text as uid, c.nickname, h.part, h.status, h.ended, h.hits, h.extra, h.score::text as score, h.pending::text as pending,
                    up.rotations->>'south' as avatar, up.options->'faceBox' as fb
               from world_boss_guild_hits h join characters c on c.user_id = h.user_id and c.server_id = h.server_id
               left join user_profiles up on up.id = c.active_profile_id
-             where h.boss_id = ${bossId}::bigint and h.guild_id = ${my.gid}::bigint and h.kst_date = ${day}::date
-             order by h.updated_at desc limit 60`) as unknown as Promise<{ uid: string; nickname: string | null; part: GuildPart; status: GuildRunState['status']; ended: GuildRunEnd | null; hits: unknown[]; extra: ({ x: true; l?: number } | { d: number; c: boolean; r: string | null })[]; score: string; pending: string; avatar: string | null; fb: unknown }[]>)
+             where h.boss_id = ${bossId}::bigint and h.guild_id = ${my.gid}::bigint
+             order by h.kst_date desc, (h.score + h.pending) desc limit 200`) as unknown as Promise<{ id: string; day: string; uid: string; nickname: string | null; part: GuildPart; status: GuildRunState['status']; ended: GuildRunEnd | null; hits: unknown[]; extra: ({ x: true; l?: number } | { d: number; c: boolean; r: string | null })[]; score: string; pending: string; avatar: string | null; fb: unknown }[]>)
         : Promise.resolve([]),
     ]);
     me = {
@@ -193,11 +195,11 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
       today,
       history: (my.hits ?? []).map((h) => ({ id: h.id, part: h.part, score: Number(h.score), kstDate: String(h.day).slice(0, 10), ended: h.ended })),
     };
-    guildToday = mates.map((m) => {
+    guildRuns = mates.map((m) => {
       const ex = m.extra ?? [];
       const ctr = ex.find((h) => isCounter(h as never)) as { l?: number } | undefined;
       return {
-        userId: m.uid, me: m.uid === userId, nickname: m.nickname ?? '', part: m.part, status: m.status, ended: m.ended, baseDone: (m.hits ?? []).length,
+        id: m.id, kstDate: String(m.day).slice(0, 10), userId: m.uid, me: m.uid === userId, nickname: m.nickname ?? '', part: m.part, status: m.status, ended: m.ended, baseDone: (m.hits ?? []).length,
         extraDone: ex.filter((h) => !isCounter(h as never)).length, banked: Number(m.score), pending: Number(m.pending), lost: Number(ctr?.l ?? 0),
         avatar: m.avatar, faceBox: parseFaceBox(m.fb),
       };
@@ -221,6 +223,6 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
     ranking,
     guilds,
     me,
-    guildToday,
+    guildRuns,
   };
 }
