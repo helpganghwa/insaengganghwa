@@ -9,7 +9,7 @@
  * 운영자 소환 사실은 쓰지 않는다.
  */
 import { useRouter } from 'next/navigation';
-import { useEffect, useId, useRef, useState, useTransition } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, useTransition } from 'react';
 
 import { BackFab } from '@/components/BackNav';
 import { type FaceBox, meleeFaceCropStyle } from '@/components/faceCrop';
@@ -244,7 +244,8 @@ type Me = NonNullable<GuildBossDetail['me']>;
 export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBossDetail; bgSrc: string; fx: HydraFx; bossName: string }) {
   const router = useRouter();
   const { showError } = useResourceToast();
-  const [view, setView] = useState<'board' | 'prep' | 'battle'>('board');
+  const [view, setView] = useState<'board' | 'prep' | 'battle' | 'replay'>('board');
+  const [replayRun, setReplayRun] = useState<GuildRunState | null>(null);
   // 장착·아바타 낙관적 갱신 — 액션 응답이 새 상세를 실어 오면(base가 바뀌면) 버린다.
   const [meOpt, setMeOpt] = useState<{ base: Me; v: Me } | null>(null);
   const d = detail;
@@ -355,7 +356,13 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
             {sel ? (
               <>
                 <PartPanel d={d} sel={sel} onAll={() => setSel(null)} />
-                <GuildRunsList rows={d.guildRuns.filter((r) => r.part === sel)} />
+                <GuildRunsList
+                  rows={d.guildRuns.filter((r) => r.part === sel)}
+                  onReplay={(run) => {
+                    setReplayRun(run);
+                    setView('replay');
+                  }}
+                />
               </>
             ) : (
               <>
@@ -385,6 +392,7 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
         />
       ) : null}
       {view === 'battle' && battlePart ? <Battle d={d} part={battlePart} initial={today && today.status !== 'done' ? today : null} bgSrc={bgSrc} fx={fx} onExit={closeBattle} /> : null}
+      {view === 'replay' && replayRun ? <Battle key={replayRun.id} d={d} part={replayRun.part} initial={null} replay={replayRun} bgSrc={bgSrc} fx={fx} onExit={() => setView('board')} /> : null}
       {sheet === 'reward' && <RewardSheet d={d} onClose={() => setSheet(null)} />}
       {sheet === 'parts' && <PartsSheet onClose={() => setSheet(null)} />}
       {sheet === 'records' && me && <RecordsSheet history={me.history} onClose={() => setSheet(null)} />}
@@ -665,6 +673,12 @@ function AvatarRow({
   );
 }
 
+/** 다시보기 머리말 — 목록과 같은 '첫 번째 공격' 표기. */
+function runLabel(d: GuildBossDetail, id: string): string {
+  const n = d.guildRuns.find((r) => r.id === id)?.runNo ?? 1;
+  return `${n === 1 ? '첫 번째' : n === 2 ? '두 번째' : `${n}번째`} 공격`;
+}
+
 function statusText(r: GuildRunRow): string {
   if (r.status === 'base') return `공격 ${r.baseDone}/${GUILD_BASE_HITS} 진행 중`;
   if (r.status === 'push') return `급류 ${r.extraDone}타 진행 중`;
@@ -673,21 +687,48 @@ function statusText(r: GuildRunRow): string {
 
 
 /** 우리 길드 공격 — 고른 머리 하나, 이 보스의 모든 날짜(12-03 사용자). */
-function GuildRunsList({ rows }: { rows: GuildRunRow[] }) {
+function GuildRunsList({ rows, onReplay }: { rows: GuildRunRow[]; onReplay: (run: GuildRunState) => void }) {
   const total = rows.reduce((a, r) => a + r.banked + r.pending, 0);
+  // 정렬(12-04 사용자) — 최근순(기본)·피해순. 피해순에서 진행 중인 공격은 피해가 아직 정해지지 않아 맨 위에 따로 둔다.
+  const [order, setOrder] = useState<'time' | 'dmg'>('time');
+  const list = [...rows].sort((a, b) =>
+    order === 'time' ? b.at - a.at : Number(b.status !== 'done') - Number(a.status !== 'done') || b.banked + b.pending - (a.banked + a.pending) || b.at - a.at,
+  );
   return (
     <Tablet className="!px-0 !pb-0">
-      <div className="flex items-baseline justify-between gap-2 px-3 py-2 leading-none">
-        <b className="text-[14px] font-extrabold text-slate-100">우리 길드 공격</b>
-        {rows.length ? (
-          <span className="text-[10.5px] text-slate-400">
-            {rows.length}회 · 합계 {man(total)}
-          </span>
+      <div className="flex items-center justify-between gap-2 px-3 py-2">
+        <div className="min-w-0 leading-none">
+          <b className="text-[14px] font-extrabold text-slate-100">우리 길드 공격</b>
+          {rows.length ? (
+            <div className="mt-1 text-[10.5px] text-slate-400">
+              {rows.length}회 · 합계 {man(total)}
+            </div>
+          ) : null}
+        </div>
+        {rows.length > 1 ? (
+          <div role="group" aria-label="정렬" className="flex shrink-0 rounded-lg border border-slate-700/70 bg-slate-950/60 p-0.5">
+            {(
+              [
+                ['time', '최근순'],
+                ['dmg', '피해순'],
+              ] as const
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={order === k}
+                onClick={() => setOrder(k)}
+                className={`rounded-md px-2.5 py-1 text-[11px] font-extrabold ${order === k ? 'bg-emerald-800 text-emerald-50 ring-1 ring-emerald-400/45 ring-inset' : 'text-slate-400'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         ) : null}
       </div>
       <ul className="border-t border-slate-800/80">
         {rows.length === 0 ? <li className="flex h-[44px] items-center justify-center text-[11.5px] text-slate-500">아직 이 머리를 친 길드원이 없어요</li> : null}
-        {rows.map((r) => {
+        {list.map((r) => {
           const live = r.status !== 'done';
           return (
             <AvatarRow
@@ -707,7 +748,23 @@ function GuildRunsList({ rows }: { rows: GuildRunRow[] }) {
               }
               sub={<span className={r.ended === 'counter' ? 'text-red-300' : live ? 'text-cyan-200' : ''}>{statusText(r)}</span>}
               extra={<PipStrip base={r.baseDone} extra={Array.from({ length: r.extraDone + (r.ended === 'counter' ? 1 : 0) }, (_, i) => (i < r.extraDone ? ({ d: 1, c: false, r: null } as GuildHit) : ({ x: true } as const)))} />}
-              right={<div className={`${NUM.className} text-[13px] text-slate-50`}>{man(r.banked + r.pending)}</div>}
+              right={
+                <div className="flex flex-col items-end">
+                  <div className={`${NUM.className} text-[13px] text-slate-50`}>{man(r.banked + r.pending)}</div>
+                  {r.replay ? (
+                    <button
+                      type="button"
+                      onClick={() => onReplay(r.replay!)}
+                      className="pointer-events-auto mt-1 inline-flex items-center gap-[3px] rounded-md border border-emerald-400/50 bg-emerald-950/75 px-[7px] py-[2px] text-[10px] font-extrabold text-emerald-200 active:scale-[.97]"
+                    >
+                      <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden>
+                        <path d="M1 .5 7 4 1 7.5Z" fill="currentColor" />
+                      </svg>
+                      다시보기
+                    </button>
+                  ) : null}
+                </div>
+              }
             />
           );
         })}
@@ -1152,14 +1209,38 @@ const HEAD_FX: Record<GuildPart, { colors: string[]; big: string[]; g: number; s
   wave: { colors: ['#ccfbf1', '#5eead4', '#14b8a6'], big: ['#f0fdfa', '#99f6e4', '#2dd4bf'], g: 0.5, speed: 1.1 },
 };
 
-function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; part: GuildPart; initial: GuildRunState | null; bgSrc: string; fx: HydraFx; onExit: () => void }) {
+/** 다시보기 장면 — 끝난 공격 기록을 한 타씩 쌓은 상태 목록(마지막 = 기록 그대로). */
+function replayFrames(f: GuildRunState): GuildRunState[] {
+  const blank: GuildRunState = { ...f, base: [], extra: [], pending: 0, banked: 0, status: 'base', ended: null };
+  const out: GuildRunState[] = [];
+  let banked = 0;
+  f.base.forEach((h, i) => {
+    banked += h.d;
+    out.push({ ...blank, base: f.base.slice(0, i + 1), banked, status: i + 1 >= GUILD_BASE_HITS ? 'push' : 'base' });
+  });
+  let pending = 0;
+  f.extra.forEach((h, j) => {
+    if (j === f.extra.length - 1) return; // 마지막 한 타는 기록 그대로(반격·10타·멈춤 확정까지 한 번에)
+    pending += isCounter(h) ? 0 : h.d;
+    out.push({ ...blank, base: f.base, banked, extra: f.extra.slice(0, j + 1), pending, status: 'push' });
+  });
+  out.push(f);
+  return out;
+}
+/** 다시보기 간격 — 실제로 칠 때와 같은 속도(12-04 사용자). 공격 5타는 빠르게, 급류는 한 타씩 판단하던 만큼. */
+const REPLAY_BASE_MS = 900;
+const REPLAY_EXTRA_MS = 1300;
+
+function Battle({ d, part, initial, replay, bgSrc, fx, onExit }: { d: GuildBossDetail; part: GuildPart; initial: GuildRunState | null; replay?: GuildRunState; bgSrc: string; fx: HydraFx; onExit: () => void }) {
   const { showError } = useResourceToast();
   const [run, setRun] = useState<GuildRunState | null>(initial);
   const [busy, setBusy] = useState(false);
   const [pops, setPops] = useState<Pop[]>([]);
   const [lostAmt, setLostAmt] = useState(0);
+  // 다시보기는 이 공격이 들어가기 전 누적에서 시작해 공격만큼 차오른다.
+  const total0 = d.parts.find((x) => x.part === part)!.total - (replay ? replay.banked : 0);
   const [barSt, setBarSt] = useState(() => {
-    const p0 = guildPartPhase(d.parts.find((x) => x.part === part)!.total);
+    const p0 = guildPartPhase(total0);
     return { stage: p0.stage, pct: (p0.into / p0.need) * 100, anim: false };
   });
   const barRef = useRef(barSt);
@@ -1167,6 +1248,10 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
   const barTok = useRef(0);
   const [phaseUp, setPhaseUp] = useState(0);
   const banked0 = useRef(initial?.banked ?? 0);
+  const frames = useMemo(() => (replay ? replayFrames(replay) : []), [replay]);
+  const [shown, setShown] = useState(0);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const rootRef = useRef<HTMLDivElement>(null);
   const inRef = useRef<HTMLDivElement>(null);
   const bossRef = useRef<HTMLDivElement>(null);
   const litRef = useRef<HTMLDivElement>(null);
@@ -1368,6 +1453,41 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
     pop(got > 0 ? `+${man(got)}` : '오늘은 여기까지', got > 0 ? '#fde68a' : '#e2e8f0', { sub: got > 0 ? '급류를 거뒀어요' : undefined, size: got > 0 ? 36 : 24, stay: true });
   }
 
+  // 다시보기 재생 — 저장된 결과를 실제 공격과 같은 연출로 차례로 보여 준다(서버 호출 없음, 기록 불변).
+  useEffect(() => {
+    if (!replay) return;
+    // 목록 아래에서 눌러도 무대부터 보이게 — 앱 셸의 스크롤 영역까지 맨 위로.
+    window.scrollTo(0, 0);
+    for (let el = rootRef.current?.parentElement; el; el = el.parentElement) if (el.scrollTop > 0) el.scrollTop = 0;
+    let prev: GuildRunState | null = null;
+    let at = 700;
+    frames.forEach((f, i) => {
+      const p = prev;
+      timers.current.push(
+        setTimeout(() => {
+          setRun(f);
+          setShown(i + 1);
+          animate(p, f);
+        }, at),
+      );
+      at += f.status === 'base' || (f.status === 'push' && f.extra.length === 0) ? REPLAY_BASE_MS : REPLAY_EXTRA_MS;
+      prev = f;
+    });
+    const list = timers.current;
+    return () => list.forEach(clearTimeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [replay, frames]);
+  function skipReplay() {
+    if (!replay) return;
+    timers.current.forEach(clearTimeout);
+    timers.current = [];
+    const last = replay.extra[replay.extra.length - 1];
+    if (last && isCounter(last)) setLostAmt(last.l ?? 0);
+    setPops([]);
+    setRun(replay);
+    setShown(frames.length);
+  }
+
   async function act(action: 'hit' | 'more' | 'stop') {
     if (busy) return;
     setBusy(true);
@@ -1402,8 +1522,7 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
   const inPush = !!s && (s.status === 'push' || (s.status === 'done' && baseN >= GUILD_BASE_HITS));
   const k = s?.extra.length ?? 0;
   const e = GUILD_EXTRA[part];
-  const pv = d.parts.find((x) => x.part === part)!;
-  const ph = guildPartPhase(pv.total + Math.max(0, (s?.banked ?? 0) - banked0.current));
+  const ph = guildPartPhase(total0 + Math.max(0, (s?.banked ?? 0) - banked0.current));
   const phPct = (ph.into / ph.need) * 100;
   // 페이즈 돌파(레이드·다른 월드보스와 같은 연출, 12-04 사용자) — 막대가 100%까지 찬 뒤 다음 색으로 0부터, PHASE n 알약이 튄다.
   useEffect(() => {
@@ -1435,7 +1554,7 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
   const baseCells = Array.from({ length: GUILD_BASE_HITS }, (_, i) => s?.base[i]);
   const wash = s?.ended === 'counter';
   return (
-    <div className="pb-2">
+    <div ref={rootRef} className="pb-2">
       {/* 무대 — 여왕·불사조처럼 위엔 이름·페이즈만, 아래 가장자리에 페이즈 막대(12-04 사용자: 다른 보스와 같은 느낌). */}
       <div className="relative overflow-hidden bg-slate-950" style={{ height: B_STAGE }}>
         <div ref={inRef} className="absolute inset-0">
@@ -1473,16 +1592,25 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
           </span>
           <b className="text-[13px] font-extrabold text-slate-100 [text-shadow:0_1px_3px_#000]">{GUILD_PART_LABEL[part].name}</b>
         </div>
-        <div className="absolute top-3 right-3 z-[9] rounded-full border border-white/15 bg-black/55 px-2.5 py-0.5 text-[11px] font-bold text-slate-100">
-          {done ? (wash ? '반격에 휩쓸림' : '공격 끝') : inPush ? `급류 ${k}/${GUILD_EXTRA_MAX}` : `공격 ${baseN}/${GUILD_BASE_HITS}`}
-        </div>
+        {replay ? (
+          <div className="absolute top-3 right-3 z-[9] inline-flex items-center gap-[5px] rounded-full border border-emerald-400/60 bg-emerald-950/90 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-100">
+            <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden>
+              <path d="M1 .5 7 4 1 7.5Z" fill="currentColor" />
+            </svg>
+            다시보기
+          </div>
+        ) : (
+          <div className="absolute top-3 right-3 z-[9] rounded-full border border-white/15 bg-black/55 px-2.5 py-0.5 text-[11px] font-bold text-slate-100">
+            {done ? (wash ? '반격에 휩쓸림' : '공격 끝') : inPush ? `급류 ${k}/${GUILD_EXTRA_MAX}` : `공격 ${baseN}/${GUILD_BASE_HITS}`}
+          </div>
+        )}
         <div className="absolute inset-x-3 bottom-2.5 z-[9]">
           <div className="flex items-baseline justify-between text-[10.5px] text-slate-300 [text-shadow:0_1px_2px_#000]">
             <span>
               다음 페이즈까지 <b className="font-mono text-slate-50">{man(Math.max(0, ph.need - ph.into))}</b>
             </span>
             <span>
-              누적 <b className="text-slate-50">{man(pv.total + Math.max(0, (s?.banked ?? 0) - banked0.current))}</b>
+              누적 <b className="text-slate-50">{man(total0 + Math.max(0, (s?.banked ?? 0) - banked0.current))}</b>
             </span>
           </div>
           <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-black/55 ring-1 ring-white/10">
@@ -1559,7 +1687,41 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
 
       {/* 조작부 — 다른 보스와 같은 버튼(옥빛 주 버튼 + 보조 버튼). */}
       <div className="space-y-2.5 px-3 pt-3 pb-[calc(env(safe-area-inset-bottom)+64px+var(--chat-dock-h,0px))]">
-        {!s || s.status === 'base' ? (
+        {replay ? (
+          shown < frames.length ? (
+            <>
+              <div className="rounded-xl border border-white/[.06] bg-[#17191e] px-3 py-3">
+                <div className="flex items-baseline justify-between text-[11px] font-bold">
+                  <span className="text-slate-400">
+                    {runLabel(d, replay.id)} · {GUILD_PART_LABEL[part].name}
+                  </span>
+                  <span className="text-slate-300">
+                    {frames.length}타 중 {Math.max(1, shown)}타째
+                  </span>
+                </div>
+                <div className="mt-2.5 flex h-1.5 gap-0.5 overflow-hidden rounded-full">
+                  {frames.map((_, i) => (
+                    <i key={i} className={`flex-1 ${i < shown ? (i < GUILD_BASE_HITS ? 'bg-emerald-400' : 'bg-cyan-400') : 'bg-slate-800'}`} />
+                  ))}
+                </div>
+              </div>
+              <div className="flex h-14 gap-2">
+                <SecondaryButton onClick={onExit}>닫기</SecondaryButton>
+                <PrimaryButton onClick={skipReplay} className="!flex-[1.4]">
+                  건너뛰기
+                  <span className="block text-[10.5px] font-bold opacity-80">결과 바로 보기</span>
+                </PrimaryButton>
+              </div>
+            </>
+          ) : (
+            <>
+              <MyBattle run={replay} lost={lostAmt} />
+              <div className="flex h-12">
+                <PrimaryButton onClick={onExit}>닫기</PrimaryButton>
+              </div>
+            </>
+          )
+        ) : !s || s.status === 'base' ? (
           <PrimaryButton onClick={() => act('hit')} aria-busy={busy} className="!h-14 !flex-none w-full">
             공격 <span className="text-[12px] font-bold opacity-75">· {baseN + 1}번째 타격</span>
           </PrimaryButton>
@@ -1599,7 +1761,7 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
             </div>
           </>
         )}
-        {s && !done ? (
+        {replay ? null : s && !done ? (
           <div className="flex justify-end text-[10.5px]">
             <button type="button" onClick={onExit} className="rounded-md border border-slate-700 px-2 py-0.5 text-slate-400">
               나가기
@@ -1688,7 +1850,8 @@ function MyBattle({ run, lost }: { run: GuildRunState; lost: number }) {
           </span>
           <span className={`ml-auto ${cut ? 'text-red-300 line-through' : 'text-teal-200'}`}>{cut ? `${man(lost)} 휩쓸림` : `+${man(run.banked - bs)} 확정`}</span>
         </div>
-        {ex.length ? <div className={`${NUM.className} mt-0.5 text-[13px] ${cut ? 'opacity-55' : ''}`}>{vals(ex as GuildHit[], 'text-cyan-200')}</div> : <div className="mt-0.5 text-[11.5px] text-slate-500">급류 없이 끝냈어요</div>}
+        {/* 첫 급류에서 반격이면 친 급류가 없을 뿐 '급류 없이 끝냄'은 아니다. */}
+        {ex.length ? <div className={`${NUM.className} mt-0.5 text-[13px] ${cut ? 'opacity-55' : ''}`}>{vals(ex as GuildHit[], 'text-cyan-200')}</div> : cut ? null : <div className="mt-0.5 text-[11.5px] text-slate-500">급류 없이 끝냈어요</div>}
       </div>
     </div>
   );

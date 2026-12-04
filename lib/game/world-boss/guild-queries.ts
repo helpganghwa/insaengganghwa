@@ -28,6 +28,10 @@ export type GuildRunRow = {
   lost: number;
   avatar: string | null;
   faceBox: FaceBox | null;
+  /** 공격을 시작한 시각(ms) — '최근순' 정렬. */
+  at: number;
+  /** 끝난 내 공격의 전체 기록 — 다시보기(12-04 사용자: 내 공격만). 남의 줄·진행 중이면 null. */
+  replay: GuildRunState | null;
 };
 /** 길드 줄 꾸밈 — 참여 인원·가장 많이 넣은 길드원(줄 배경 아바타). */
 export type GuildRowInfo = { members: number; leadAvatar: string | null; leadFaceBox: FaceBox | null };
@@ -39,7 +43,7 @@ import { kstDateString } from '@/lib/kst';
 
 import { worldBossIsGuild } from './bosses';
 import { GUILD_FOG_MS } from './guild';
-import { type GuildPart, type GuildRunEnd, GUILD_PARTS, GUILD_RANK_WEIGHTS, GUILD_RUNS_PER_BOSS, guildRecOf, isCounter, guildPartPhase, guildPartValue, guildPool, guildScores, guildServerPhase, guildShares, rankPart } from './guild';
+import { type GuildExtraHit, type GuildHit, type GuildPart, type GuildRunEnd, GUILD_PARTS, GUILD_RANK_WEIGHTS, GUILD_RUNS_PER_BOSS, guildRecOf, isCounter, guildPartPhase, guildPartValue, guildPool, guildScores, guildServerPhase, guildShares, rankPart } from './guild';
 import { attacksUsed, type GuildRunState, loadGuildBoard, openRunOf } from './guild-server';
 import { avatarKeysOf } from './best-loadout';
 import { bestLoadoutOf, loadoutsOf, type Loadout } from './loadout';
@@ -209,11 +213,12 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
       my.gid
         ? (db.execute(sql`
             select h.id::text as id, h.kst_date::text as day, h.run_no as run_no, h.user_id::text as uid, c.nickname, h.part, h.status, h.ended, h.hits, h.extra, h.score::text as score, h.pending::text as pending,
+                   h.power::text as power, h.step, (extract(epoch from h.created_at) * 1000)::bigint::text as at_ms,
                    up.rotations->>'south' as avatar, up.options->'faceBox' as fb
               from world_boss_guild_hits h join characters c on c.user_id = h.user_id and c.server_id = h.server_id
               left join user_profiles up on up.id = c.active_profile_id
              where h.boss_id = ${bossId}::bigint and h.guild_id = ${my.gid}::bigint
-             order by h.kst_date desc, (h.score + h.pending) desc limit 200`) as unknown as Promise<{ id: string; day: string; run_no: number; uid: string; nickname: string | null; part: GuildPart; status: GuildRunState['status']; ended: GuildRunEnd | null; hits: unknown[]; extra: ({ x: true; l?: number } | { d: number; c: boolean; r: string | null })[]; score: string; pending: string; avatar: string | null; fb: unknown }[]>)
+             order by h.created_at desc, h.id desc limit 200`) as unknown as Promise<{ id: string; day: string; run_no: number; uid: string; nickname: string | null; part: GuildPart; status: GuildRunState['status']; ended: GuildRunEnd | null; hits: GuildHit[]; extra: GuildExtraHit[]; score: string; pending: string; power: string; step: number; at_ms: string; avatar: string | null; fb: unknown }[]>)
         : Promise.resolve([]),
       // 오늘 공격을 아직 시작하지 않았을 때만 의미 있다(전투력은 첫 타 때 정해진다).
       status === 'active' ? bestLoadoutOf(serverId, userId, new Set()) : Promise.resolve(null),
@@ -251,7 +256,11 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
       return {
         id: m.id, kstDate: String(m.day).slice(0, 10), runNo: Number(m.run_no) || 1, userId: m.uid, me: m.uid === userId, nickname: m.nickname ?? '', part: m.part, status: m.status, ended: m.ended, baseDone: (m.hits ?? []).length,
         extraDone: ex.filter((h) => !isCounter(h as never)).length, banked: Number(m.score), pending: Number(m.pending), lost: Number(ctr?.l ?? 0),
-        avatar: m.avatar, faceBox: parseFaceBox(m.fb),
+        avatar: m.avatar, faceBox: parseFaceBox(m.fb), at: Number(m.at_ms),
+        replay:
+          m.uid === userId && m.status === 'done'
+            ? { id: m.id, part: m.part, base: m.hits ?? [], extra: ex, pending: 0, banked: Number(m.score), status: 'done', ended: m.ended, step: Number(m.step), power: Number(m.power), kstDate: String(m.day).slice(0, 10) }
+            : null,
       };
     });
   }
