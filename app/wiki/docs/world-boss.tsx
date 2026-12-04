@@ -29,20 +29,14 @@ import {
 } from '@/lib/game/world-boss/solo';
 import {
   GUILD_BASE_HITS,
-  GUILD_CRIT_CHANCE,
-  GUILD_CRIT_MULT,
   GUILD_EXTRA,
   GUILD_EXTRA_MAX,
   GUILD_FOG_MS,
   GUILD_PARTS,
-  GUILD_PART_BASE_HP,
-  GUILD_PART_GROWTH,
   GUILD_PART_LABEL,
   GUILD_POOL_PER_PHASE,
   GUILD_RANK_MIN_SHARE,
-  GUILD_RANK_WEIGHTS,
   GUILD_RUNS_PER_DAY,
-  GUILD_SPREAD,
 } from '@/lib/game/world-boss/guild';
 import { worldBossKind } from '@/lib/game/world-boss/bosses';
 
@@ -72,8 +66,7 @@ export const meta: WikiDocMeta = {
     { id: 'karnas', label: '오두룡 카르나스' },
     { id: 'karnas-attack', label: '급류 공격' },
     { id: 'karnas-heads', label: '다섯 머리' },
-    { id: 'karnas-rank', label: '머리 순위와 물안개' },
-    { id: 'karnas-reward', label: '카르나스 보상' },
+    { id: 'karnas-reward', label: '순위와 보상' },
   ],
 };
 
@@ -82,10 +75,10 @@ const mult = (x: number) => `${x}배`;
 const pRange = (p: readonly number[]) => `${Math.round(p[0]! * 100)}% → ${Math.round(p[p.length - 1]! * 100)}%`;
 const extraHit: Record<string, string> = {
   crown: `3·6·9번째 ×${GUILD_EXTRA.crown.mult(2)}, 나머지 ×${GUILD_EXTRA.crown.mult(0)}`,
-  ice: `×${GUILD_EXTRA.ice.mult(0)} · ${Math.round(GUILD_EXTRA.ice.miss * 100)}%는 빗나감(피해 0)`,
+  ice: `×${GUILD_EXTRA.ice.mult(0)}, ${Math.round(GUILD_EXTRA.ice.miss * 100)}%는 빗나감`,
   bolt: `×${GUILD_EXTRA.bolt.mult(0)}`,
   stone: `×${GUILD_EXTRA.stone.mult(0)}`,
-  wave: `×${GUILD_EXTRA.wave.mult(0)} → ×${Math.round(GUILD_EXTRA.wave.mult(9) * 100) / 100} 갈수록 셈`,
+  wave: `×${GUILD_EXTRA.wave.mult(0)}부터 점점 세져 ×${Math.round(GUILD_EXTRA.wave.mult(9) * 100) / 100}`,
 };
 const n = (v: number) => v.toLocaleString('ko-KR');
 
@@ -245,35 +238,21 @@ export default function Doc() {
 
       <H2 id="karnas">오두룡 카르나스</H2>
       <UL>
-        <LI>머리 다섯 달린 용으로, 길드끼리 누가 더 많은 피해를 넣는지 겨룬다. 나타나면 {fmtInt(karnasHours)}시간 머문다.</LI>
-        <LI>
-          <DocLink slug="guild">길드</DocLink>에 속한 길드원이면 거주지와 상관없이 공격할 수 있다. 하루(0시 기준) {fmtInt(GUILD_RUNS_PER_DAY)}번 공격하며, 더 공격하는 방법은 없다.
-        </LI>
-        <LI>공격할 머리를 고른 뒤 장비를 맞추고 출발한다. 공격한 피해는 그 공격을 시작한 길드에 쌓이고, 나중에 길드를 옮겨도 그대로다.</LI>
-        <LI>
-          전투력은 위의 월드보스 전투력과 같다(아바타 보너스 +{bpPct(WORLD_BOSS_AVATAR_BONUS * 10_000)}). 약점은 없다. 그날 첫 타를 칠 때의 장비로 정해지고, 도중에 장비를 바꿔도
-          그 공격에는 반영되지 않는다.
-        </LI>
+        <LI>길드끼리 누가 더 많은 피해를 넣는지 겨루는 보스다. 나타나면 {fmtInt(karnasHours)}시간 머문다.</LI>
+        <LI><DocLink slug="guild">길드</DocLink>원이면 누구나 하루 {fmtInt(GUILD_RUNS_PER_DAY)}번 공격할 수 있다.</LI>
+        <LI>전투력은 위의 월드보스 전투력과 같고 약점은 없다. 그날 첫 공격 때 장착한 장비로 정해진다.</LI>
       </UL>
 
       <H2 id="karnas-attack">급류 공격</H2>
       <UL>
-        <LI>
-          한 번 공격은 공격 {fmtInt(GUILD_BASE_HITS)}타로 시작한다. 버튼을 눌러 한 타씩 치고, 한 타의 피해는 전투력의 {GUILD_SPREAD[0]}~{GUILD_SPREAD[1]}배이며{' '}
-          {bpPct(GUILD_CRIT_CHANCE * 10_000)} 확률로 치명타(×{GUILD_CRIT_MULT})가 터진다. 공격 {fmtInt(GUILD_BASE_HITS)}타는 칠 때마다 바로 확정된다.
-        </LI>
-        <LI>
-          그다음은 급류 추가 공격으로, 최대 {fmtInt(GUILD_EXTRA_MAX)}번까지 이어 칠 수 있다. 한 번 칠 때마다 &apos;한 번 더&apos;와 &apos;멈추고 확정&apos; 중에 고른다. 뒤로 갈수록 성공
-          확률이 낮아지고, 머리마다 성공 확률과 피해가 다르다(아래 다섯 머리 절).
-        </LI>
-        <LI>급류로 쌓인 피해는 멈추거나 {fmtInt(GUILD_EXTRA_MAX)}번을 다 채워야 확정된다. 성공하지 못하면 반격을 맞아 쌓인 급류 피해만 모두 잃고 공격이 끝난다. 공격 {fmtInt(GUILD_BASE_HITS)}타 피해는 그대로 남는다.</LI>
-        <LI>한 타마다 저장되므로 중간에 나가도 그 자리부터 이어서 칠 수 있다. 0시가 지나면 그때까지 쌓인 급류까지 확정되고, 다음 날은 처음부터 다시 친다.</LI>
+        <LI>공격 {fmtInt(GUILD_BASE_HITS)}번을 친 뒤 급류를 최대 {fmtInt(GUILD_EXTRA_MAX)}번 더 칠 수 있다. 칠 때마다 계속할지 멈출지 고른다.</LI>
+        <LI>급류에 실패하면 반격을 맞아 그때까지 쌓은 급류 피해를 잃는다. 앞의 공격 {fmtInt(GUILD_BASE_HITS)}번 피해는 남는다.</LI>
+        <LI>중간에 나가도 이어서 칠 수 있다. 자정이나 마감이 되면 그때까지 쌓은 피해가 확정된다.</LI>
       </UL>
-      <Warn>마감 때 끝내지 못한 공격도 같은 규칙으로 쌓인 급류까지 확정된다.</Warn>
 
       <H2 id="karnas-heads">다섯 머리</H2>
       <UL>
-        <LI>머리마다 다른 것은 급류 추가 공격의 성격뿐이다. 공격 {fmtInt(GUILD_BASE_HITS)}타는 어느 머리든 같다. 급류 한 방은 전투력 기준 배수다. 서리 머리의 빗나감은 반격이 아니라 급류가 이어진다.</LI>
+        <LI>머리마다 급류의 성공 확률과 피해가 다르다.</LI>
       </UL>
       <Tbl
         head={['머리', '성공 확률(1→10번째)', '급류 한 방']}
@@ -281,35 +260,16 @@ export default function Doc() {
         firstColNowrap
       />
 
-      <H2 id="karnas-rank">머리 순위와 물안개</H2>
+      <H2 id="karnas-reward">순위와 보상</H2>
       <UL>
+        <LI>머리마다 피해를 많이 넣은 길드 순으로 순위가 매겨진다(그 머리 피해의 {bpPct(GUILD_RANK_MIN_SHARE * 10_000)} 이상). 페이즈가 높은 머리일수록 순위 점수가 크다.</LI>
+        <LI>마감 {fmtInt(Math.round(GUILD_FOG_MS / 3_600_000))}시간 전부터는 물안개가 껴서 다른 길드와 우리 길드의 순위가 가려진다.</LI>
         <LI>
-          머리마다 피해가 따로 쌓이고 페이즈가 따로 오른다. 1페이즈 체력은 {n(GUILD_PART_BASE_HP / 10_000)}만이고 페이즈마다 {bpPct((GUILD_PART_GROWTH - 1) * 10_000)}씩 늘어난다.
-        </LI>
-        <LI>
-          머리마다 그 머리에 피해를 넣은 길드의 순위가 매겨진다. 피해 합이 많은 순이고, 같으면 먼저 도달한 길드가 위다. 순위에 들려면 그 머리 피해의{' '}
-          {bpPct(GUILD_RANK_MIN_SHARE * 10_000)} 이상을 넣어야 한다.
-        </LI>
-        <LI>
-          머리 순위마다 점수를 받는다({GUILD_RANK_WEIGHTS.map((w, i) => `${i + 1}등 ${w}`).join(' · ')}). 페이즈가 높은 머리일수록 점수가 크게 붙어, 한 머리에 힘을 모으면 유리하다. 다섯 머리 점수를 더한 것이 길드 순위다.
-        </LI>
-        <LI>
-          마감 {fmtInt(Math.round(GUILD_FOG_MS / 3_600_000))}시간 전부터 물안개가 낀다. 머리별 1등 길드, 머리 순위, 길드 순위가 가려지고 우리 길드 피해만 보인다. 우리 길드 순위도 가려진다. 순위별 보상은 그대로 보이고, 마감 뒤에 걷힌다.
+          마감되면 서버 페이즈 × 💎{n(GUILD_POOL_PER_PHASE.diamond)} 📦{n(GUILD_POOL_PER_PHASE.boxes)}을 길드 순위 점수 비율대로 나눠{' '}
+          <DocLink slug="conquest" hash="tax">길드 세금</DocLink>으로 받는다.
         </LI>
       </UL>
-
-      <H2 id="karnas-reward">카르나스 보상</H2>
-      <UL>
-        <LI>
-          보상 총량은 서버 페이즈 × 💎{n(GUILD_POOL_PER_PHASE.diamond)} 📦{n(GUILD_POOL_PER_PHASE.boxes)}이다. 서버 페이즈는 모든 길드가 다섯 머리에 넣은 피해 합으로 정해진다(1페이즈{' '}
-          {n(SOLO_PHASE_BASE_HP / 10_000)}만, 페이즈마다 {bpPct((SOLO_PHASE_GROWTH - 1) * 10_000)}씩 늘어남).
-        </LI>
-        <LI>마감되면 길드마다 길드 순위 점수의 비율만큼 나눠 받는다. 💎는 소수점 아래를 버리고 📦는 3개 단위로 받는다.</LI>
-        <LI>
-          받은 보상은 그 길드의 <DocLink slug="conquest" hash="tax">길드 세금</DocLink>으로 들어가고, 길드원에게 결과 안내 우편이 간다. 개인에게 바로 주는 보상은 없다.
-        </LI>
-      </UL>
-      <Warn>마감 전에 해산한 길드는 보상을 받지 못한다.</Warn>
+      <Warn>마감 전에 해산한 길드는 받지 못한다.</Warn>
     </>
   );
 }
