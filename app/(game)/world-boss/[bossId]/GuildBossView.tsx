@@ -263,7 +263,7 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
   const [sel, setSel] = useState<GuildPart | null>(today && today.status !== 'done' ? today.part : null);
   const [sheet, setSheet] = useState<'reward' | 'parts' | 'records' | 'gear' | 'avatar' | null>(null);
   const [gearSlot, setGearSlot] = useState<WeakSlot>('weapon');
-  const [pending, start] = useTransition();
+  const [, start] = useTransition();
 
   // 휴대폰 뒤로가기 — 준비·전투에서 첫 화면으로(한 타마다 저장돼 있어 그대로 나와도 된다).
   const onHardBack = useRef<() => boolean>(() => false);
@@ -316,14 +316,14 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
     optimistic(meWith(me, b.picks, b.id, rec), () => guildEquipBestAction(d.id, sel));
   }
   function equipOne(ueid: string) {
-    if (!me || pending) return;
+    if (!me) return;
     const it = me.owned.find((x) => x.ueid === ueid);
     if (!it || it.on) return;
     const picks = { ...equippedPicks(me), [it.slot]: it };
     optimistic(meWith(me, picks, null, rec), () => guildEquipAction(d.id, ueid));
   }
   function pickAvatar(id: string) {
-    if (!me || pending) return;
+    if (!me) return;
     const av = me.avatars.find((a) => a.id === id);
     if (!av || av.active) return;
     setSheet(null);
@@ -379,7 +379,6 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
           me={me}
           part={sel}
           bgSrc={bgSrc}
-          pending={pending}
           onBack={() => setView('board')}
           onEquipBest={equipBest}
           onSlot={(s) => {
@@ -395,7 +394,7 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
       {sheet === 'reward' && <RewardSheet d={d} onClose={() => setSheet(null)} />}
       {sheet === 'parts' && <PartsSheet onClose={() => setSheet(null)} />}
       {sheet === 'records' && me && <RecordsSheet history={me.history} onClose={() => setSheet(null)} />}
-      {sheet === 'gear' && me && <GearSheet me={me} rec={rec} slot={gearSlot} onSlot={setGearSlot} onEquip={equipOne} pending={pending} onClose={() => setSheet(null)} />}
+      {sheet === 'gear' && me && <GearSheet me={me} rec={rec} slot={gearSlot} onSlot={setGearSlot} onEquip={equipOne} onClose={() => setSheet(null)} />}
       {sheet === 'avatar' && me && <AvatarSheet me={me} rec={rec} onPick={pickAvatar} onClose={() => setSheet(null)} />}
     </div>
   );
@@ -486,6 +485,7 @@ function PartPanel({ d, sel, onAll }: { d: GuildBossDetail; sel: GuildPart; onAl
   const ranked = v.standings.filter((s) => s.rank != null);
   const max = Math.max(1, ...v.standings.map((s) => s.damage));
   // 다음 빈 자리 보상 — 10위 안에 빈 자리가 있으면 '여기 들면 얼마'를 한 줄로(12-04 정돈).
+  const [recOpen, setRecOpen] = useState(false);
   const nextFree = !d.fogged && d.status !== 'left' && ranked.length < v.prize.length ? ranked.length : -1;
   return (
     <div className="px-3">
@@ -499,29 +499,34 @@ function PartPanel({ d, sel, onAll }: { d: GuildBossDetail; sel: GuildPart; onAl
             </button>
           }
         />
-        {/* 이 머리 추천 장비(12-04) — 부위별 5개, 장착하면 그 부위 +100%. 추천 = 청록(준비 화면과 같은 뜻 색). */}
+        {/* 추천 장비(12-04) — 중요도가 낮아 한 줄로 접어 둔다(12-04 사용자). 펼치면 부위별 5개. 공격 준비 화면에도 있다. */}
         {WEAK_SLOTS.some((sl) => v.rec[sl].length > 0) ? (
-          <div className="mx-2 mt-2.5 rounded-lg bg-black/25 px-2.5 py-2">
-            <div className="flex items-baseline justify-between text-[11px]">
-              <b className="text-slate-200">추천 장비</b>
-              <span className="text-teal-300/90">장착하면 그 부위 +{Math.round(GUILD_REC_BONUS * 100)}%</span>
-            </div>
-            {WEAK_SLOTS.map((sl) => (
-              <div key={sl} className="mt-1.5 flex items-center gap-1.5">
-                <span className="w-[38px] flex-none text-[10.5px] text-slate-400">{SLOT_KO[sl]}</span>
-                {v.rec[sl].map((it) => (
-                  <span key={it.code} title={it.name} className="flex h-[30px] w-[30px] flex-none items-center justify-center rounded-md border border-teal-700/60 bg-slate-950/70">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {it.src ? <img src={it.src} alt={it.name} className="h-[24px] w-[24px]" style={PIX} /> : null}
-                  </span>
+          <div className="mx-2 mt-2 rounded-lg bg-black/25">
+            <button type="button" onClick={() => setRecOpen((x) => !x)} aria-expanded={recOpen} className="flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-[11px]">
+              <b className="shrink-0 text-slate-200">추천 장비</b>
+              <span className="min-w-0 flex-1 truncate text-teal-300/90">장착하면 그 부위 +{Math.round(GUILD_REC_BONUS * 100)}%</span>
+              <span className="shrink-0 text-slate-400">{recOpen ? '접기 ▴' : '보기 ▾'}</span>
+            </button>
+            {recOpen ? (
+              <div className="px-2.5 pb-2">
+                {WEAK_SLOTS.map((sl) => (
+                  <div key={sl} className="mt-1 flex items-center gap-1.5 first:mt-0">
+                    <span className="w-[38px] flex-none text-[10.5px] text-slate-400">{SLOT_KO[sl]}</span>
+                    {v.rec[sl].map((it) => (
+                      <span key={it.code} title={it.name} className="flex h-[26px] w-[26px] flex-none items-center justify-center rounded-md border border-teal-700/60 bg-slate-950/70">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        {it.src ? <img src={it.src} alt={it.name} className="h-[20px] w-[20px]" style={PIX} /> : null}
+                      </span>
+                    ))}
+                  </div>
                 ))}
               </div>
-            ))}
+            ) : null}
           </div>
         ) : null}
         <div className="flex items-baseline justify-between px-3 pt-3 pb-1.5 text-[11px]">
           <b className="text-slate-200">순위</b>
-          <span className="text-slate-400">{d.status === 'left' ? '최종' : '보상은 지금 기준'}</span>
+          {d.status === 'left' ? <span className="text-slate-400">최종</span> : null}
         </div>
         <div className="flex flex-col gap-1 px-2 pb-2.5">
           {v.standings.length === 0 && v.hidden === 0 ? <span className="px-1 py-1.5 text-[12px] text-slate-400">아직 아무 길드도 공격하지 않았어요</span> : null}
@@ -770,7 +775,7 @@ function HeadList({ d, onPick }: { d: GuildBossDetail; onPick: (p: GuildPart) =>
     <div className="px-3">
       <div className="flex items-baseline justify-between gap-2 pb-2.5">
         <b className="text-[14px] font-extrabold text-slate-100">머리별 순위</b>
-        <span className="text-[10.5px] text-slate-400">{d.status === 'left' ? '최종 순위' : '보상은 지금 기준 · 눌러서 머리 고르기'}</span>
+        <span className="text-[10.5px] text-slate-400">{d.status === 'left' ? '최종 순위' : '눌러서 머리 고르기'}</span>
       </div>
       <ul className="space-y-2.5">
         {d.parts.map((v) => {
@@ -888,7 +893,7 @@ function meWith(me: Me, picks: Picks, avatarId: string | null, rec: Rec): Me {
 }
 
 /** 장비 고르기(여왕 요구 장비 목록과 같은 모양) — 부위 탭 · 장착 중 맨 위 · 나머지는 이 아바타 기준 센 순. */
-function GearSheet({ me, rec, slot, onSlot, onEquip, pending, onClose }: { me: Me; rec: Rec; slot: WeakSlot; onSlot: (s: WeakSlot) => void; onEquip: (ueid: string) => void; pending: boolean; onClose: () => void }) {
+function GearSheet({ me, rec, slot, onSlot, onEquip, onClose }: { me: Me; rec: Rec; slot: WeakSlot; onSlot: (s: WeakSlot) => void; onEquip: (ueid: string) => void; onClose: () => void }) {
   const keys = me.avatars.find((a) => a.active)?.keys ?? null;
   const rows = me.owned
     .filter((x) => x.slot === slot)
@@ -924,7 +929,7 @@ function GearSheet({ me, rec, slot, onSlot, onEquip, pending, onClose }: { me: M
               {p.on ? (
                 <span className="w-[52px] flex-none text-center text-[10.5px] font-black text-amber-200">장착 중</span>
               ) : (
-                <button type="button" onClick={() => onEquip(p.ueid)} disabled={pending} className="w-[52px] flex-none rounded-lg bg-amber-500 py-1.5 text-[11px] font-black text-amber-950 disabled:opacity-50">
+                <button type="button" onClick={() => onEquip(p.ueid)} className="w-[52px] flex-none rounded-lg bg-amber-500 py-1.5 text-[11px] font-black text-amber-950 disabled:opacity-50">
                   장착
                 </button>
               )}
@@ -979,8 +984,8 @@ function AvatarSheet({ me, rec, onPick, onClose }: { me: Me; rec: Rec; onPick: (
 
 const SLOT_KO: Record<string, string> = { weapon: '무기', armor: '방어구', accessory: '장신구' };
 
-function Prep({ d, me, part, bgSrc, pending, onBack, onEquipBest, onSlot, onAvatar, onParts, onGo }: {
-  d: GuildBossDetail; me: Me; part: GuildPart; bgSrc: string; pending: boolean; onBack: () => void; onEquipBest: () => void; onSlot: (s: WeakSlot) => void; onAvatar: () => void; onParts: () => void; onGo: () => void;
+function Prep({ d, me, part, bgSrc, onBack, onEquipBest, onSlot, onAvatar, onParts, onGo }: {
+  d: GuildBossDetail; me: Me; part: GuildPart; bgSrc: string; onBack: () => void; onEquipBest: () => void; onSlot: (s: WeakSlot) => void; onAvatar: () => void; onParts: () => void; onGo: () => void;
 }) {
   const cur = me.avatars.find((a) => a.active) ?? null;
   const keys = cur?.keys ?? null;
@@ -1091,7 +1096,7 @@ function Prep({ d, me, part, bgSrc, pending, onBack, onEquipBest, onSlot, onAvat
         ) : null}
         <div className="flex items-center justify-between gap-2 py-2 text-[12px] tabular-nums">
           {bestPower != null ? (
-            <button type="button" onClick={onEquipBest} disabled={pending} className="flex min-w-0 items-center gap-1.5 rounded-lg border border-amber-300/60 bg-amber-950/30 px-2 py-1 text-[11px] font-bold text-amber-100 disabled:opacity-50">
+            <button type="button" onClick={onEquipBest} className="flex min-w-0 items-center gap-1.5 rounded-lg border border-amber-300/60 bg-amber-950/30 px-2 py-1 text-[11px] font-bold text-amber-100 disabled:opacity-50">
               추천 장착
               <span className="font-mono text-amber-50">
                 {man(power)} → <b className="text-amber-300">{man(bestPower)}</b>
@@ -1107,8 +1112,8 @@ function Prep({ d, me, part, bgSrc, pending, onBack, onEquipBest, onSlot, onAvat
       </div>
       <FloatingBar>
         <SecondaryButton onClick={onParts}>머리 안내</SecondaryButton>
-        <PrimaryButton onClick={onGo} disabled={pending || power <= 0 || me.attacksLeft <= 0}>
-          {pending ? '준비 중' : power <= 0 ? '장비를 장착해 주세요' : '출발'}
+        <PrimaryButton onClick={onGo} disabled={power <= 0 || me.attacksLeft <= 0}>
+          {power <= 0 ? '장비를 장착해 주세요' : '출발'}
         </PrimaryButton>
       </FloatingBar>
     </>
@@ -1117,11 +1122,11 @@ function Prep({ d, me, part, bgSrc, pending, onBack, onEquipBest, onSlot, onAvat
 
 // ── 전투(급류 공격) ─────────────────────────────────────────────────────────
 
-const B_STAGE = 400;
-const B_BOSS = 300;
+const B_STAGE = 330;
+const B_BOSS = 270;
 const B_SC = B_BOSS / BOSS;
 const B_LEFT = (390 - B_BOSS) / 2; // 가운데(12-04 사용자) — 급류 기둥은 오른쪽 위에 겹쳐 둔다
-const B_TOP = B_STAGE - 18 - B_BOSS;
+const B_TOP = B_STAGE - 36 - B_BOSS;
 
 /** 레이드 게이지와 같은 색 순환(RaidSessionCard PHASE_PALETTE) — 페이즈를 넘길 때마다 다음 색. */
 const PHASE_BAR = [
@@ -1254,12 +1259,17 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
     const pb = prev?.base.length ?? 0;
     if (next.base.length > pb) {
       const h = next.base[next.base.length - 1]!;
-      haptic.hit();
+      if (h.c) sounds.raidCrit();
+      else sounds.raidHit();
       flashHead();
-      spray(14, ['#ecfeff', '#a7f3d0', '#5eead4'], 1, true);
+      spray(h.c ? 22 : 14, ['#ecfeff', '#a7f3d0', '#5eead4'], h.c ? 1.3 : 1, true);
       kick(inRef.current, h.c ? 'wbg-shake' : 'wbg-punch');
       pop(man(h.d), h.c ? '#fde68a' : '#f8fafc', { sub: h.c ? '치명' : undefined, size: h.c ? 34 : 28 });
-      if (next.status === 'push' && prev?.status !== 'push') setTimeout(() => pop('급류', '#a5f3fc', { size: 24, dy: -70 }), 420);
+      if (next.status === 'push' && prev?.status !== 'push')
+        setTimeout(() => {
+          pop('급류', '#a5f3fc', { size: 26, dy: -70 });
+          sounds.towerEnrage();
+        }, 420);
       return;
     }
     const pe = prev?.extra.length ?? 0;
@@ -1267,6 +1277,7 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
       const h = next.extra[next.extra.length - 1]!;
       if (isCounter(h)) {
         haptic.error();
+        sounds.meleeKo();
         setLostAmt(h.l ?? 0);
         kick(bossRef.current, 'wbg-lunge');
         kick(inRef.current, 'wbg-shake');
@@ -1277,27 +1288,35 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
       }
       const i = next.extra.length - 1;
       if (h.r === 'miss') {
+        sounds.enhanceKeep();
         spray(10, ['#e2e8f0', '#cbd5e1']);
         pop('빗나감', '#cbd5e1', { sub: GUILD_PART_LABEL[part].react, size: 24 });
       } else {
         const m = GUILD_EXTRA[part].mult(i);
         const pulse = h.r === 'pulse';
         const big = pulse || m >= 2.5;
-        if (big) haptic.crit();
-        else haptic.hit();
+        if (big) {
+          haptic.crit();
+          sounds.raidCrit();
+        } else {
+          haptic.hit();
+          sounds.raidHit();
+        }
         flashHead();
         spray(big ? 30 : 18, big ? ['#fef9c3', '#fde68a', '#a5f3fc'] : ['#ecfeff', '#67e8f9', '#22d3ee'], big ? 1.4 : 1, true);
         if (part === 'bolt' || pulse) kick(flashRef.current, 'on');
         kick(inRef.current, big ? 'wbg-shake' : 'wbg-punch');
         pop(man(h.d), h.c || pulse ? '#fde68a' : '#a5f3fc', { sub: [pulse ? GUILD_PART_LABEL[part].react : '', h.c ? '치명' : ''].filter(Boolean).join(' · ') || undefined, size: Math.min(42, 26 + m * 3.5) });
       }
-      if (next.status === 'done' && next.ended === 'max') setTimeout(() => bankFx(next.banked - (prev?.banked ?? 0)), 450);
+      if (next.status === 'done' && next.ended === 'max') setTimeout(() => bankFx(next.banked - (prev?.banked ?? 0), true), 450);
       return;
     }
     if (next.status === 'done' && prev?.status === 'push') bankFx(next.banked - prev.banked);
   }
-  function bankFx(got: number) {
+  function bankFx(got: number, full = false) {
     haptic.success();
+    if (full) sounds.raidVictory();
+    else if (got > 0) sounds.reward();
     spray(26, ['#fef3c7', '#fde68a', '#d6b66a'], 0.9);
     pop(got > 0 ? `+${man(got)}` : '오늘은 여기까지', got > 0 ? '#fde68a' : '#e2e8f0', { sub: got > 0 ? '급류를 거뒀어요' : undefined, size: got > 0 ? 36 : 24, stay: true });
   }
@@ -1306,14 +1325,29 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
     if (busy) return;
     setBusy(true);
     const prev = run;
+    // 낙관적 갱신(12-04 사용자) — '멈추고 확정'은 결과가 정해져 있어(쌓인 급류를 확정) 먼저 보여 준다.
+    // 공격·한 번 더는 결과(RNG)가 서버에만 있어 누르는 즉시 휘두르는 연출만 먼저 하고 숫자는 응답에서.
+    const optimisticStop = action === 'stop' && prev && prev.status === 'push';
+    if (optimisticStop) {
+      const next: GuildRunState = { ...prev, status: 'done', ended: 'stop', banked: prev.banked + prev.pending, pending: 0 };
+      setRun(next);
+      animate(prev, next);
+    } else {
+      haptic.tap();
+      kick(bossRef.current, 'wbg-brace');
+    }
     const r = await guildStepAction(d.id, { action, part, step: prev?.step ?? 0 }).catch(() => ({ status: 'error' as const, code: 'UNKNOWN' as const, message: '연결이 끊겼어요. 다시 눌러 주세요.' }));
     setBusy(false);
     if (r.status !== 'success') {
+      if (optimisticStop) {
+        setRun(prev);
+        setPops([]);
+      }
       showError(r.message);
       return;
     }
     setRun(r.run);
-    if (!r.stale) animate(prev, r.run);
+    if (!r.stale && !optimisticStop) animate(prev, r.run);
   }
 
   const s = run;
@@ -1350,8 +1384,12 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
   const done = s?.status === 'done';
   const sh = 'drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]';
 
+  const c = HEAD_COLOR[part];
+  const baseCells = Array.from({ length: GUILD_BASE_HITS }, (_, i) => s?.base[i]);
+  const wash = s?.ended === 'counter';
   return (
     <div className="pb-2">
+      {/* 무대 — 여왕·불사조처럼 위엔 이름·페이즈만, 아래 가장자리에 페이즈 막대(12-04 사용자: 다른 보스와 같은 느낌). */}
       <div className="relative overflow-hidden bg-slate-950" style={{ height: B_STAGE }}>
         <div ref={inRef} className="absolute inset-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1362,14 +1400,14 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
             <div ref={litRef} className="wbg-idle wbg-mask absolute inset-0" style={{ backgroundImage: `url(${fx.idle})`, WebkitMaskImage: `url(${fx.masks[part]})`, maskImage: `url(${fx.masks[part]})` }} />
             <div className="wbg-idle wbg-outline absolute inset-0" style={{ backgroundImage: `url(${fx.outlines[part]})` }} />
           </div>
-          <div className="wbg-ripples pointer-events-none absolute bottom-[28px] left-[65px] h-[30px] w-[260px]">
+          <div className="wbg-ripples pointer-events-none absolute bottom-[44px] left-[65px] h-[30px] w-[260px]">
             <i />
             <i />
             <i />
           </div>
           <div className="wbg-mist" />
           <div className="wbg-mist m2" />
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_45%,transparent_55%,rgba(1,6,8,.75)_100%),linear-gradient(to_bottom,rgba(2,6,23,.75)_0,transparent_18%,transparent_62%,rgba(3,8,10,.96)_100%)]" />
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_45%,transparent_55%,rgba(1,6,8,.75)_100%),linear-gradient(to_bottom,rgba(2,6,23,.7)_0,transparent_18%,transparent_66%,rgba(3,8,10,.96)_100%)]" />
           <canvas ref={cvRef} width={780} height={B_STAGE * 2} className="pointer-events-none absolute inset-0 z-[6] h-full w-full" />
           <div className="pointer-events-none absolute inset-0 z-[7]">
             {pops.map((p) => (
@@ -1382,107 +1420,136 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
             ))}
           </div>
         </div>
-        {/* 위 판 — 머리·체력 / 공격·급류 횟수 */}
-        <div className="absolute top-3 right-3 left-3 z-[9] flex items-start gap-2.5">
-          <div className="wbg-plate min-w-[176px] px-2.5 pt-1.5 pb-2">
-            <div key={phaseUp} className={`flex items-baseline gap-1.5 text-[12.5px] font-extrabold ${phaseUp ? 'animate-phase-up' : ''}`}>
-              <span className="wbg-engr">{GUILD_PART_LABEL[part].name}</span>
-              <b className={`text-[13px] font-black tabular-nums ${pal.text}`}>{barSt.stage}페이즈</b>
-            </div>
-            <div className="mt-1 text-[10px] text-slate-300">
-              다음까지 <b className="font-mono text-slate-50 tabular-nums">{man(Math.max(0, ph.need - ph.into))}</b>
-            </div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-black/60 ring-1 ring-black/40">
-              <div className={`h-full rounded-full shadow-[0_0_10px] ${pal.bar}`} style={{ width: `${Math.max(2, barSt.pct)}%`, transition: barSt.anim ? 'width 380ms ease-out' : 'none' }} />
-            </div>
-          </div>
-          <div className="wbg-plate ml-auto px-2.5 py-1.5 text-right">
-            <div className="text-[10px] font-bold text-slate-400">{done ? (s?.ended === 'counter' ? '반격에 휩쓸림' : '공격 끝') : inPush ? '급류' : '공격'}</div>
-            <div className={`${NUM.className} text-[16px] leading-tight text-slate-50`}>{inPush ? `${extraHits(s!).length + (s?.ended === 'counter' ? 1 : 0)} / ${GUILD_EXTRA_MAX}` : `${baseN} / ${GUILD_BASE_HITS}`}</div>
-            {!inPush ? (
-              <div className="mt-1 flex justify-end gap-1">
-                {Array.from({ length: GUILD_BASE_HITS }, (_, i) => (
-                  <i key={i} className={`wbg-gem ${i < baseN ? 'on' : ''}`} />
-                ))}
-              </div>
-            ) : null}
-          </div>
+        <div className="absolute top-3 left-3 z-[9] flex items-center gap-1.5">
+          <span key={phaseUp} className={`rounded-[4px] px-1 text-[9px] leading-[1.5] font-extrabold text-slate-950 ${phaseUp ? 'animate-phase-up' : ''}`} style={{ background: c }}>
+            {barSt.stage}페이즈
+          </span>
+          <b className="text-[13px] font-extrabold text-slate-100 [text-shadow:0_1px_3px_#000]">{GUILD_PART_LABEL[part].name}</b>
         </div>
-        {/* 급류 기둥 */}
-        <div className={`wbg-pillar absolute top-[84px] right-2.5 bottom-[74px] z-[9] flex w-[52px] flex-col ${s?.ended === 'counter' ? 'wash' : done ? 'kept' : ''}`}>
-          <div className="wbg-plate wbg-engr rounded-b-[2px] py-[3px] text-center text-[11px] font-extrabold">급류</div>
-          <div className="wbg-pillar-body mx-1 flex flex-1 flex-col-reverse gap-[3px] p-[3px]">
-            {Array.from({ length: GUILD_EXTRA_MAX }, (_, i) => {
-              const h = s?.extra[i];
-              const cls = !h ? (i === k && s?.status === 'push' ? 'next' : '') : isCounter(h) ? 'x' : h.r === 'miss' ? 'mi' : 'on';
-              return (
-                <div key={i} className={`wbg-cell ${NUM.className} ${cls}`}>
-                  {!h ? '' : isCounter(h) ? '반격' : h.r === 'miss' ? '-' : Math.floor(h.d / 1e4)}
-                </div>
-              );
-            })}
-          </div>
-          <div className="wbg-plate rounded-t-[2px] py-1 text-center">
-            <span className={`${NUM.className} block text-[13px] leading-tight text-cyan-200`}>{man(s?.ended === 'counter' ? lostAmt : (s?.pending ?? 0))}</span>
-            <span className="text-[9px] text-slate-400">{s?.ended === 'counter' ? '휩쓸림' : done ? '확정됨' : '반격 시 잃음'}</span>
-          </div>
+        <div className="absolute top-3 right-3 z-[9] rounded-full border border-white/15 bg-black/55 px-2.5 py-0.5 text-[11px] font-bold text-slate-100">
+          {done ? (wash ? '반격에 휩쓸림' : '공격 끝') : inPush ? `급류 ${k}/${GUILD_EXTRA_MAX}` : `공격 ${baseN}/${GUILD_BASE_HITS}`}
         </div>
-        {/* 아래 판 — 확정 피해 */}
-        <div className="absolute right-[74px] bottom-3 left-3 z-[9]">
-          <div className="wbg-plate px-2.5 py-1.5">
-            <div className="text-[10px] font-bold text-slate-400">확정 피해</div>
-            <div className={`${NUM.className} wbg-engr text-[19px] leading-tight`}>{man(s?.banked ?? 0)}</div>
+        <div className="absolute inset-x-3 bottom-2.5 z-[9]">
+          <div className="flex items-baseline justify-between text-[10.5px] text-slate-300 [text-shadow:0_1px_2px_#000]">
+            <span>
+              다음 페이즈까지 <b className="font-mono text-slate-50">{man(Math.max(0, ph.need - ph.into))}</b>
+            </span>
+            <span>
+              누적 <b className="text-slate-50">{man(pv.total + Math.max(0, (s?.banked ?? 0) - banked0.current))}</b>
+            </span>
+          </div>
+          <div className="mt-1 h-2.5 overflow-hidden rounded-full bg-black/55 ring-1 ring-white/10">
+            <div className={`h-full rounded-full shadow-[0_0_10px] ${pal.bar}`} style={{ width: `${Math.max(2, barSt.pct)}%`, transition: barSt.anim ? 'width 380ms ease-out' : 'none' }} />
           </div>
         </div>
         <div ref={redRef} className="wbg-redv pointer-events-none absolute inset-0 z-[8]" />
         <div ref={flashRef} className="wbg-wflash pointer-events-none absolute inset-0 z-[8]" />
       </div>
 
-      {/* 아래 조작부 */}
-      <div className="space-y-3 border-t border-amber-700/30 bg-gradient-to-b from-[#0a1311] to-[#060c0b] px-3.5 pt-3.5 pb-[calc(env(safe-area-inset-bottom)+64px+var(--chat-dock-h,0px))]">
+      {/* 숫자 — 여왕 '이번 피해'와 같은 자리. 확정 피해(굴러 올라감)와 반격 때 잃을 급류. */}
+      <div className="mx-3 mt-2.5 flex items-end justify-between">
+        <div>
+          <div className="text-[10.5px] text-slate-500">확정 피해</div>
+          <RollNum value={s?.banked ?? 0} className="font-mono text-[26px] leading-none font-black tabular-nums" style={{ color: c }} />
+        </div>
+        <div className="text-right text-[10.5px] leading-snug">
+          {wash ? (
+            <>
+              <span className="text-red-300">반격으로 잃음</span>
+              <br />
+              <b className="font-mono text-[15px] text-red-200 line-through">{man(lostAmt)}</b>
+            </>
+          ) : inPush && !done ? (
+            <>
+              <span className="text-slate-500">쌓인 급류 · 반격 시 잃음</span>
+              <br />
+              <b className="font-mono text-[15px] text-cyan-200">+{man(s?.pending ?? 0)}</b>
+            </>
+          ) : (
+            <span className="text-slate-500">{GUILD_PART_LABEL[part].desc}</span>
+          )}
+        </div>
+      </div>
+      {/* 칸 — 공격 5타, 급류 10타(여왕의 10칸처럼 친 만큼 채워진다). */}
+      <div className="mx-3 mt-2">
+        <div className="mb-1 text-[10px] font-bold text-slate-500">공격</div>
+        <div className="grid grid-cols-5 gap-1">
+          {baseCells.map((h, i) => (
+            <span key={i} className={`flex h-[34px] items-center justify-center rounded-md text-[11.5px] font-extrabold tabular-nums transition-colors ${h ? (h.c ? 'bg-amber-400/20 text-amber-100 ring-1 ring-amber-300/60' : 'bg-white/[.07] text-slate-100 ring-1 ring-white/15') : i === baseN && !done ? 'border border-dashed border-slate-500 text-slate-500' : 'border border-dashed border-slate-800 text-slate-700'}`}>
+              {h ? man(h.d) : i + 1}
+            </span>
+          ))}
+        </div>
+        <div className="mt-2 mb-1 flex items-baseline justify-between text-[10px] font-bold">
+          <span className="text-slate-500">급류</span>
+          {inPush && !done ? <span className="text-amber-300">{headTip(part, k)}</span> : null}
+        </div>
+        <div className="grid grid-cols-5 gap-1">
+          {Array.from({ length: GUILD_EXTRA_MAX }, (_, i) => {
+            const h = s?.extra[i];
+            const next = !h && i === k && s?.status === 'push';
+            const cls = !h
+              ? next
+                ? 'border border-dashed text-slate-200 wbg-nextcell'
+                : 'border border-dashed border-slate-800 text-slate-700'
+              : isCounter(h)
+                ? 'bg-red-600/40 text-red-100 ring-1 ring-red-400/70'
+                : h.r === 'miss'
+                  ? 'bg-slate-700/50 text-slate-400'
+                  : wash
+                    ? 'bg-red-950/50 text-red-300/80 line-through'
+                    : h.c || h.r === 'pulse'
+                      ? 'bg-amber-400/20 text-amber-100 ring-1 ring-amber-300/60'
+                      : 'bg-cyan-500/20 text-cyan-50 ring-1 ring-cyan-300/50';
+            return (
+              <span key={i} className={`flex h-[34px] flex-col items-center justify-center rounded-md text-[11px] leading-tight font-extrabold tabular-nums transition-colors ${cls}`} style={next ? { borderColor: c } : undefined}>
+                {!h ? (next ? `${Math.round(e.p[k]! * 100)}%` : i + 1) : isCounter(h) ? '반격' : h.r === 'miss' ? '빗나감' : man(h.d)}
+              </span>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 조작부 — 다른 보스와 같은 버튼(옥빛 주 버튼 + 보조 버튼). */}
+      <div className="space-y-2.5 px-3 pt-3 pb-[calc(env(safe-area-inset-bottom)+64px+var(--chat-dock-h,0px))]">
         {!s || s.status === 'base' ? (
-          <>
-            <button type="button" onClick={() => act('hit')} disabled={busy} className="wbg-bj h-16 w-full text-[20px]">
-              공격
-              <span className="block text-[10.5px] font-extrabold opacity-85 [text-shadow:none]">{baseN + 1}번째 타격</span>
-            </button>
-          </>
+          <PrimaryButton onClick={() => act('hit')} aria-busy={busy} className="!h-14 !flex-none w-full">
+            공격 <span className="text-[12px] font-bold opacity-75">· {baseN + 1}번째 타격</span>
+          </PrimaryButton>
         ) : s.status === 'push' ? (
           <>
-            <div className="flex items-center gap-3">
-              <div className="wbg-dial" style={{ ['--p' as string]: Math.round(e.p[k]! * 100), ['--c' as string]: riskColor(e.p[k]!) } as React.CSSProperties}>
+            <div className="flex items-center gap-3 rounded-xl border border-white/[.06] bg-[#17191e] px-3 py-2">
+              <div className="wbg-dial !h-[64px] !w-[64px]" style={{ ['--p' as string]: Math.round(e.p[k]! * 100), ['--c' as string]: riskColor(e.p[k]!) } as React.CSSProperties}>
                 <div>
-                  <b className={`${NUM.className} block text-[21px] leading-none [text-shadow:0_1px_3px_#000,0_0_6px_rgba(0,0,0,.8)]`} style={{ color: riskColor(e.p[k]!) }}>
+                  <b className="block font-mono text-[18px] leading-none font-black [text-shadow:0_1px_3px_#000]" style={{ color: riskColor(e.p[k]!) }}>
                     {Math.round(e.p[k]! * 100)}%
                   </b>
-                  <small className="mt-0.5 block text-[10px] font-extrabold text-slate-100 [text-shadow:0_1px_2px_#000]">다음 성공</small>
+                  <small className="mt-0.5 block text-[9px] font-extrabold text-slate-200">성공</small>
                 </div>
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-[11.5px] font-bold text-slate-400">{k + 1}번째 급류 · 한 방 약</div>
-                <div className={`${NUM.className} text-[17px] text-slate-50`}>{man(s.power * e.mult(k) * (1 - e.miss))}</div>
-                <div className="text-[11px] font-bold text-amber-300">{headTip(part, k)}</div>
+                <div className="text-[11px] font-bold text-slate-400">{k + 1}번째 급류 · 한 방 약</div>
+                <div className="font-mono text-[18px] font-black text-slate-50">{man(s.power * e.mult(k) * (1 - e.miss))}</div>
+                <div className="text-[10.5px] text-slate-400">실패하면 반격 · 쌓인 급류를 잃어요</div>
               </div>
             </div>
-            <div className="flex gap-2.5">
-              <button type="button" onClick={() => act('stop')} disabled={busy} className="wbg-bs h-14 flex-1 text-[16px]">
+            <div className="flex h-14 gap-2">
+              <SecondaryButton onClick={() => act('stop')} aria-busy={busy}>
                 {k ? '멈추고 확정' : '급류 없이 끝내기'}
-                {s.pending > 0 ? <span className="block text-[10.5px] font-extrabold opacity-85 [text-shadow:none]">+{man(s.pending)}</span> : null}
-              </button>
-              <button type="button" onClick={() => act('more')} disabled={busy} className="wbg-bj h-14 flex-[1.35] text-[17px]">
+                {s.pending > 0 ? <span className="block text-[10.5px] font-bold opacity-80">+{man(s.pending)}</span> : null}
+              </SecondaryButton>
+              <PrimaryButton onClick={() => act('more')} aria-busy={busy} className="!flex-[1.4]">
                 한 번 더
-                <span className="block text-[10.5px] font-extrabold opacity-85 [text-shadow:none]">
-                  {k + 1}번째 · 성공 {Math.round(e.p[k]! * 100)}%
-                </span>
-              </button>
+                <span className="block text-[10.5px] font-bold opacity-80">성공 {Math.round(e.p[k]! * 100)}%</span>
+              </PrimaryButton>
             </div>
           </>
         ) : (
           <>
             <MyBattle run={s} lost={lostAmt} />
-            <button type="button" onClick={onExit} className="wbg-bj h-12 w-full text-[16px]">
-              확인
-            </button>
+            <div className="flex h-12">
+              <PrimaryButton onClick={onExit}>확인</PrimaryButton>
+            </div>
           </>
         )}
         {s && !done ? (
@@ -1498,6 +1565,39 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
         ) : null}
       </div>
     </div>
+  );
+}
+
+/** 굴러 올라가는 숫자(여왕 rollNumber와 같은 느낌) — 값이 바뀌면 0.45초 동안 이어서 센다. */
+function RollNum({ value, className, style }: { value: number; className?: string; style?: React.CSSProperties }) {
+  const [shown, setShown] = useState(value);
+  const from = useRef(value);
+  useEffect(() => {
+    const start = from.current;
+    if (start === value || reduceMotion()) {
+      from.current = value;
+      setShown(value);
+      return;
+    }
+    const t0 = performance.now();
+    let raf = 0;
+    const step = (t: number) => {
+      const q = Math.min(1, (t - t0) / 450);
+      const v = Math.round(start + (value - start) * (1 - (1 - q) ** 3));
+      setShown(v);
+      if (q < 1) raf = requestAnimationFrame(step);
+      else from.current = value;
+    };
+    raf = requestAnimationFrame(step);
+    return () => {
+      cancelAnimationFrame(raf);
+      from.current = value;
+    };
+  }, [value]);
+  return (
+    <b className={className} style={style}>
+      {n(shown)}
+    </b>
   );
 }
 
@@ -1522,19 +1622,19 @@ function MyBattle({ run, lost }: { run: GuildRunState; lost: number }) {
       </span>
     ));
   return (
-    <div className="wbg-plate px-3.5 py-3">
+    <div className="rounded-xl border bg-[#17191e] px-3.5 py-3" style={{ borderColor: `${HEAD_COLOR[run.part]}40`, backgroundImage: `linear-gradient(135deg, ${HEAD_COLOR[run.part]}1f, transparent 45%)` }}>
       <div className="flex items-baseline gap-2">
-        <span className="wbg-engr text-[13px] font-extrabold">나의 전투 · {GUILD_PART_LABEL[run.part].name}</span>
-        <span className={`${NUM.className} ml-auto text-[22px] text-teal-200`}>{man(run.banked)}</span>
+        <span className="text-[13px] font-extrabold text-slate-100">나의 전투 · <span style={{ color: HEAD_COLOR[run.part] }}>{GUILD_PART_LABEL[run.part].name}</span></span>
+        <span className={`font-mono ml-auto text-[22px] font-black text-slate-50`}>{man(run.banked)}</span>
       </div>
-      <div className="mt-2.5 border-t border-amber-800/40 pt-2 text-[12px]">
+      <div className="mt-2.5 border-t border-white/[.07] pt-2 text-[12px]">
         <div className="flex font-extrabold text-slate-200">
           <span>공격 {GUILD_BASE_HITS}타</span>
           <span className="ml-auto text-teal-200">{man(bs)} 확정</span>
         </div>
         <div className={`${NUM.className} mt-0.5 text-[13px] text-slate-300`}>{vals(run.base, 'text-slate-300')}</div>
       </div>
-      <div className="mt-2.5 border-t border-amber-800/40 pt-2 text-[12px]">
+      <div className="mt-2.5 border-t border-white/[.07] pt-2 text-[12px]">
         <div className="flex font-extrabold text-slate-200">
           <span>
             급류 {ex.length}타{cut ? ` · ${ex.length + 1}번째에 반격` : ''}
