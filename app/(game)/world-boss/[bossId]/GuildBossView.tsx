@@ -259,16 +259,50 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
   const [gearSlot, setGearSlot] = useState<WeakSlot>('weapon');
   const [, start] = useTransition();
 
-  // 휴대폰 뒤로가기 — 준비·전투에서 첫 화면으로(한 타마다 저장돼 있어 그대로 나와도 된다).
+  // 휴대폰 뒤로가기 — 준비·전투·다시보기에서 첫 화면으로(한 타마다 저장돼 있어 그대로 나와도 된다).
+  // 다시보기는 기록을 바꾸지 않아 다시 읽을 필요가 없다.
   const onHardBack = useRef<() => boolean>(() => false);
   useEffect(() => {
     onHardBack.current = () => {
+      const wasReplay = view === 'replay';
       setView('board');
-      router.refresh();
+      if (!wasReplay) router.refresh();
       return false;
     };
-  }, [router]);
+  }, [router, view]);
   const inSub = view !== 'board';
+  // 머리를 고른 상태도 한 칸(12-04 사용자: 뒤로가기가 어색함) — 뒤로가기는 먼저 머리 상세를 닫고, 그다음 화면을 떠난다.
+  const hasSel = sel !== null;
+  useEffect(() => {
+    if (!hasSel) return;
+    const h = modalHistory.open(() => setSel(null));
+    return () => h.release();
+  }, [hasSel]);
+  // 첫 화면 위치 기억 — 준비·전투·다시보기에서 돌아오면 누르기 전 자리(목록 아래 등)로 돌아간다. 들어갈 땐 무대부터.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const saved = useRef<{ y: number; els: [HTMLElement, number][] } | null>(null);
+  function enter(v: 'prep' | 'battle' | 'replay') {
+    if (view === 'board') {
+      const els: [HTMLElement, number][] = [];
+      for (let el = rootRef.current?.parentElement; el; el = el.parentElement) if (el.scrollTop > 0) els.push([el, el.scrollTop]);
+      saved.current = { y: window.scrollY, els };
+    }
+    setView(v);
+  }
+  useEffect(() => {
+    if (view === 'board') {
+      const sv = saved.current;
+      saved.current = null;
+      if (sv)
+        requestAnimationFrame(() => {
+          window.scrollTo(0, sv.y);
+          for (const [el, t] of sv.els) el.scrollTop = t;
+        });
+      return;
+    }
+    window.scrollTo(0, 0);
+    for (let el = rootRef.current?.parentElement; el; el = el.parentElement) if (el.scrollTop > 0) el.scrollTop = 0;
+  }, [view]);
   useEffect(() => {
     if (!inSub) return;
     let h: ReturnType<typeof modalHistory.open> | null = null;
@@ -332,14 +366,14 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
   let cta: React.ReactNode;
   if (!active) cta = <PrimaryButton disabled>{d.status === 'settling' ? '정산 중' : '토벌 종료'}</PrimaryButton>;
   else if (!me) cta = <PrimaryButton disabled>로그인이 필요해요</PrimaryButton>;
-  else if (today) cta = <PrimaryButton onClick={() => setView('battle')}>{`이어서 공격 · ${GUILD_PART_LABEL[today.part].name}`}</PrimaryButton>;
+  else if (today) cta = <PrimaryButton onClick={() => enter('battle')}>{`이어서 공격 · ${GUILD_PART_LABEL[today.part].name}`}</PrimaryButton>;
   else if (!me.guildId) cta = <PrimaryButton disabled>길드에 가입하면 공격할 수 있어요</PrimaryButton>;
   else if (me.attacksLeft <= 0) cta = <PrimaryButton disabled>공격 기회를 모두 썼어요</PrimaryButton>;
   else if (!sel) cta = <PrimaryButton disabled>공격할 머리를 골라 주세요</PrimaryButton>;
-  else cta = <PrimaryButton onClick={() => setView('prep')}>{`${GUILD_PART_LABEL[sel].name} 공격`}</PrimaryButton>;
+  else cta = <PrimaryButton onClick={() => enter('prep')}>{`${GUILD_PART_LABEL[sel].name} 공격`}</PrimaryButton>;
 
   return (
-    <div className="pb-2">
+    <div ref={rootRef} className="pb-2">
       {view === 'board' && (
         <>
           <HydraStage
@@ -360,7 +394,7 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
                   rows={d.guildRuns.filter((r) => r.part === sel)}
                   onReplay={(run) => {
                     setReplayRun(run);
-                    setView('replay');
+                    enter('replay');
                   }}
                 />
               </>
@@ -388,7 +422,7 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
           }}
           onAvatar={() => setSheet('avatar')}
           onParts={() => setSheet('parts')}
-          onGo={() => setView('battle')}
+          onGo={() => enter('battle')}
         />
       ) : null}
       {view === 'battle' && battlePart ? <Battle d={d} part={battlePart} initial={today && today.status !== 'done' ? today : null} bgSrc={bgSrc} fx={fx} onExit={closeBattle} /> : null}
@@ -506,13 +540,15 @@ function PartPanel({ d, sel, onAll }: { d: GuildBossDetail; sel: GuildPart; onAl
   const v = d.parts.find((p) => p.part === sel)!;
   const gid = d.me?.guildId ?? null;
   const c = HEAD_COLOR[sel];
-  const max = Math.max(1, ...v.standings.map((s) => s.damage));
+  // 물안개엔 우리 줄만 남아 1위처럼 꽉 차 보이지 않게 — 막대는 이 머리 누적 중 우리 몫.
+  const max = d.fogged ? Math.max(1, v.total) : Math.max(1, ...v.standings.map((s) => s.damage));
   const [recOpen, setRecOpen] = useState(false);
   return (
     <div className="px-3">
       <div className="overflow-hidden rounded-xl border bg-[#17191e]" style={headCardStyle(sel)}>
         <HeadHead
           v={v}
+          mine={myRunsOn(d, sel)}
           right={
             <button type="button" onClick={onAll} className="shrink-0 rounded-full border border-slate-600 bg-black/30 px-2 py-0.5 text-[10.5px] font-bold text-slate-200">
               머리 전체
@@ -749,13 +785,14 @@ function GuildRunsList({ rows, onReplay }: { rows: GuildRunRow[]; onReplay: (run
               sub={<span className={r.ended === 'counter' ? 'text-red-300' : live ? 'text-cyan-200' : ''}>{statusText(r)}</span>}
               extra={<PipStrip base={r.baseDone} extra={Array.from({ length: r.extraDone + (r.ended === 'counter' ? 1 : 0) }, (_, i) => (i < r.extraDone ? ({ d: 1, c: false, r: null } as GuildHit) : ({ x: true } as const)))} />}
               right={
-                <div className="flex flex-col items-end">
-                  <div className={`${NUM.className} text-[13px] text-slate-50`}>{man(r.banked + r.pending)}</div>
+                // 줄 높이를 모든 줄에서 같게(12-04 사용자) — 다시보기 칸이 있어도 없어도 오른쪽 칸 높이는 고정.
+                <div className="flex h-[34px] flex-col items-end justify-center">
+                  <div className={`${NUM.className} text-[13px] leading-none text-slate-50`}>{man(r.banked + r.pending)}</div>
                   {r.replay ? (
                     <button
                       type="button"
                       onClick={() => onReplay(r.replay!)}
-                      className="pointer-events-auto mt-1 inline-flex items-center gap-[3px] rounded-md border border-emerald-400/50 bg-emerald-950/75 px-[7px] py-[2px] text-[10px] font-extrabold text-emerald-200 active:scale-[.97]"
+                      className="pointer-events-auto mt-[4px] inline-flex h-[17px] items-center gap-[3px] rounded-md border border-emerald-400/50 bg-emerald-950/75 px-[7px] text-[10px] leading-none font-extrabold text-emerald-200 active:scale-[.97]"
                     >
                       <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden>
                         <path d="M1 .5 7 4 1 7.5Z" fill="currentColor" />
@@ -818,15 +855,27 @@ function RaceRow({ rank, place, g, me, damage, max, color, prize, dim = false }:
 }
 
 /** 머리 카드 머리말 — 이름·페이즈·누적, 설명·다음 페이즈 막대(머리 목록·고른 머리 공용). */
-function HeadHead({ v, right }: { v: GuildBossDetail['parts'][number]; right: React.ReactNode }) {
+/** 내가 이 머리를 친 공격 — '첫 번째'·'두 번째'(12-04 사용자: 내가 어디를 쳤는지 안내). */
+function myRunsOn(d: GuildBossDetail, part: GuildPart): string | null {
+  const ns = d.guildRuns
+    .filter((r) => r.me && r.part === part)
+    .map((r) => r.runNo)
+    .sort((a, b) => a - b);
+  if (ns.length === 0) return null;
+  const ko = (n: number) => (n === 1 ? '첫' : n === 2 ? '두' : String(n));
+  return `${ns.map(ko).join('·')} 번째 공격`;
+}
+
+function HeadHead({ v, mine, right }: { v: GuildBossDetail['parts'][number]; mine: string | null; right: React.ReactNode }) {
   // 설명·다음 페이즈까지 남은 양은 빼고 이름·페이즈·누적만(12-04 사용자: 깔끔하게). 머리 설명은 머리 안내·전투 화면에.
   return (
     <span className="flex items-center gap-1.5 px-3 pt-2.5">
-      <b className="text-[14.5px] font-extrabold" style={{ color: HEAD_COLOR[v.part] }}>
+      <b className="shrink-0 text-[14.5px] font-extrabold" style={{ color: HEAD_COLOR[v.part] }}>
         {GUILD_PART_LABEL[v.part].name}
       </b>
-      <span className="rounded-md bg-white/[.07] px-1.5 py-px text-[11px] font-bold text-slate-100">{v.stage}페이즈</span>
-      <span className="ml-auto text-[11px] text-slate-400">
+      <span className="shrink-0 rounded-md bg-white/[.07] px-1.5 py-px text-[11px] font-bold text-slate-100">{v.stage}페이즈</span>
+      {mine ? <span className="min-w-0 truncate rounded-md bg-emerald-500/20 px-1.5 py-px text-[10.5px] font-extrabold text-emerald-200 ring-1 ring-emerald-400/40">{mine}</span> : null}
+      <span className="ml-auto shrink-0 text-[11px] text-slate-400">
         누적 <b className="text-[12px] text-slate-100">{man(v.total)}</b>
       </span>
       {right}
@@ -852,10 +901,18 @@ function HeadList({ d, onPick }: { d: GuildBossDetail; onPick: (p: GuildPart) =>
           return (
             <li key={v.part}>
               <button type="button" onClick={() => onPick(v.part)} className="block w-full overflow-hidden rounded-xl border bg-[#17191e] text-left active:scale-[.99]" style={headCardStyle(v.part)}>
-                <HeadHead v={v} right={<span className="text-[15px] leading-none text-slate-500">›</span>} />
+                <HeadHead v={v} mine={myRunsOn(d, v.part)} right={<span className="text-[15px] leading-none text-slate-500">›</span>} />
                 <span className="mt-2 flex flex-col gap-1 px-2 pb-2.5">
                   {d.fogged ? (
-                    <span className="px-1 py-1.5 text-[12px] text-slate-400">물안개로 순위가 가려졌어요</span>
+                    // 물안개에도 우리 길드 줄은 보인다(12-04 사용자) — 등수는 '?', 막대는 이 머리 누적 중 우리 몫.
+                    <>
+                      {v.standings
+                        .filter((x) => x.guildId === gid)
+                        .map((x) => (
+                          <RaceRow key={x.guildId} rank={99} place="?" g={d.guilds[x.guildId]} me damage={x.damage} max={Math.max(1, v.total)} color={HEAD_COLOR[v.part]} />
+                        ))}
+                      <span className="px-1 py-1 text-[11.5px] text-slate-400">{v.standings.some((x) => x.guildId === gid) ? '다른 길드 순위는 물안개로 가려졌어요' : '물안개로 순위가 가려졌어요'}</span>
+                    </>
                   ) : top3.length === 0 ? (
                     <span className="px-1 py-1.5 text-[12px] text-slate-400">
                       아직 공격한 길드가 없어요 · 1등 보상 💎{n(v.prize[0]?.diamond ?? 0)} 📦{n(v.prize[0]?.boxes ?? 0)}
@@ -1251,7 +1308,6 @@ function Battle({ d, part, initial, replay, bgSrc, fx, onExit }: { d: GuildBossD
   const frames = useMemo(() => (replay ? replayFrames(replay) : []), [replay]);
   const [shown, setShown] = useState(0);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const rootRef = useRef<HTMLDivElement>(null);
   const inRef = useRef<HTMLDivElement>(null);
   const bossRef = useRef<HTMLDivElement>(null);
   const litRef = useRef<HTMLDivElement>(null);
@@ -1456,9 +1512,6 @@ function Battle({ d, part, initial, replay, bgSrc, fx, onExit }: { d: GuildBossD
   // 다시보기 재생 — 저장된 결과를 실제 공격과 같은 연출로 차례로 보여 준다(서버 호출 없음, 기록 불변).
   useEffect(() => {
     if (!replay) return;
-    // 목록 아래에서 눌러도 무대부터 보이게 — 앱 셸의 스크롤 영역까지 맨 위로.
-    window.scrollTo(0, 0);
-    for (let el = rootRef.current?.parentElement; el; el = el.parentElement) if (el.scrollTop > 0) el.scrollTop = 0;
     let prev: GuildRunState | null = null;
     let at = 700;
     frames.forEach((f, i) => {
@@ -1554,7 +1607,7 @@ function Battle({ d, part, initial, replay, bgSrc, fx, onExit }: { d: GuildBossD
   const baseCells = Array.from({ length: GUILD_BASE_HITS }, (_, i) => s?.base[i]);
   const wash = s?.ended === 'counter';
   return (
-    <div ref={rootRef} className="pb-2">
+    <div className="pb-2">
       {/* 무대 — 여왕·불사조처럼 위엔 이름·페이즈만, 아래 가장자리에 페이즈 막대(12-04 사용자: 다른 보스와 같은 느낌). */}
       <div className="relative overflow-hidden bg-slate-950" style={{ height: B_STAGE }}>
         <div ref={inRef} className="absolute inset-0">

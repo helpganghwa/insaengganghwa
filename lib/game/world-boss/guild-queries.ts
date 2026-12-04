@@ -166,9 +166,12 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
     }
   }
   if (fogged) {
+    // 물안개 — 다른 길드는 가리고 우리 길드 줄만 남긴다(순위는 숨김). 상위 칸 밖이어도 우리 피해는 보이게 전체 순위에서 찾는다(12-04 사용자).
     for (const p of parts) {
       p.hidden = p.standings.filter((s) => s.guildId !== myRows[0]?.gid).length;
-      p.standings = p.standings.filter((s) => s.guildId === myRows[0]?.gid).map((s) => ({ ...s, rank: null }));
+      p.standings = rankPart(board[p.part])
+        .filter((s) => s.guildId === myRows[0]?.gid)
+        .map((s) => ({ ...s, rank: null }));
     }
   }
   const liveShares = status === 'left' ? [] : guildShares(guildScores(board), guildPool(serverPhase));
