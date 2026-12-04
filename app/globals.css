@@ -611,8 +611,9 @@ html.ig-modal-open [data-app-shell] .animate-pulse, html.ig-modal-open [data-app
 @keyframes wbg-idlem { from { background-position: 0 0; -webkit-mask-position: 0 0; mask-position: 0 0 } to { background-position: 100% 0; -webkit-mask-position: 100% 0; mask-position: 100% 0 } }
 @keyframes wbg-glow { 50% { filter: drop-shadow(0 0 1px rgba(253, 230, 138, .7)) drop-shadow(0 0 3px rgba(253, 230, 138, .35)); } }
 @keyframes wbg-flash { 0% { opacity: .4; } 40% { opacity: 1; } }
-.wbg-tablet { background: linear-gradient(180deg, #1c2a27, #121b19); border: 1px solid #2f4a43; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), inset 0 -2px 0 rgba(0, 0, 0, .4); }
-.wbg-engr { color: #d6b66a; letter-spacing: .02em; text-shadow: 0 1px 0 #000, 0 -1px 0 rgba(255, 255, 255, .08); }
+/* 판·제목 — 여왕·불사조 상세처럼 틀 없이 제목 + 화면 끝까지 줄(12-04: 금빛 새김 판이 이질감). 전투 판(.wbg-plate)은 그대로. */
+.wbg-tablet { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.wbg-engr { color: #cbd5e1; font-weight: 800; }
 .wbg-ripple { background-size: 200% 100% !important; animation: wbg-ripple 2.4s linear infinite; }
 @keyframes wbg-ripple { to { background-position: -40px 0; } }
 .wbg-drop { border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; }

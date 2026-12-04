@@ -54,8 +54,8 @@ export type GuildPartView = {
   need: number;
   /** 피해 내림차순 상위 10(순위표 길이). 물안개 때는 우리 길드만, rank null. */
   standings: { guildId: string; damage: number; rank: number | null }[];
-  /** 이 머리에서 지금 n등이면 받게 될 💎(지금 순위표·총량 기준, 1~10등). 보여 주기만 하는 값. */
-  prize: number[];
+  /** 이 머리에서 지금 n등이면 받게 될 보상(지금 순위표·총량 기준, 1~10등). 보여 주기만 하는 값. */
+  prize: { diamond: number; boxes: number }[];
   /** 물안개로 가려진 길드 수. */
   hidden: number;
   /** 이 머리 추천 장비(12-04) — 부위별, 장착하면 그 부위 +100%. 모두에게 공개. */
@@ -143,7 +143,7 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
     const ph = guildPartPhase(total);
     const rec = guildRecOf(b.weak, part);
     const recView = Object.fromEntries(WEAK_SLOTS.map((sl) => [sl, rec[sl].map((code) => ({ code, name: recNames.get(code) ?? code, src: spritePath(code) }))])) as GuildPartView['rec'];
-    return { part, total, stage: ph.stage, into: ph.into, need: ph.need, standings: rankPart(board[part]).slice(0, GUILD_RANK_WEIGHTS.length), prize: [] as number[], hidden: 0, rec: recView };
+    return { part, total, stage: ph.stage, into: ph.into, need: ph.need, standings: rankPart(board[part]).slice(0, GUILD_RANK_WEIGHTS.length), prize: [] as { diamond: number; boxes: number }[], hidden: 0, rec: recView };
   });
   // 순위별 보상 미리 보기 — 이 머리 n등 점수(가중 × 부위 크기)가 지금 점수 합에서 차지할 몫. 총량이 아직 0이면 1페이즈 총량으로 보여 준다.
   {
@@ -153,7 +153,9 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
       const value = Math.max(1, guildPartValue(v.total));
       v.prize = GUILD_RANK_WEIGHTS.map((w) => {
         const sc = w * value;
-        return Math.floor((pool.diamond * sc) / Math.max(sc, scoreSum));
+        const share = sc / Math.max(sc, scoreSum);
+        // 정산과 같은 내림 — 💎는 정수, 📦는 3의 배수(guildShares).
+        return { diamond: Math.floor(pool.diamond * share), boxes: Math.floor((pool.boxes * share) / 3) * 3 };
       });
     }
   }

@@ -9,7 +9,6 @@
  * 운영자 소환 사실은 쓰지 않는다.
  */
 import { useRouter } from 'next/navigation';
-import { Black_Han_Sans } from 'next/font/google';
 import { useEffect, useId, useRef, useState, useTransition } from 'react';
 
 import { BackFab } from '@/components/BackNav';
@@ -29,10 +28,12 @@ import { modalHistory } from '@/lib/ui/modal-history';
 
 import { guildEquipAction, guildEquipBestAction, guildPickAvatarAction, guildStepAction } from '../actions';
 
-// 피해 숫자·눈금 글꼴(숫자만 쓰므로 latin만 받는다).
-const NUM = Black_Han_Sans({ weight: '400', subsets: ['latin'], display: 'swap' });
+// 숫자 — 여왕·불사조 화면과 같은 고정폭 굵은 글씨(12-04: 따로 쓰던 Black Han Sans가 이질감).
+const NUM = { className: 'font-mono font-black tracking-tight' };
 
 const PIX = { imageRendering: 'pixelated' as const };
+/** 1~3위 — 여왕 순위·레이드와 같은 메달. */
+const MEDAL = ['🥇', '🥈', '🥉'];
 const n = (v: number) => v.toLocaleString('ko-KR');
 function man(v: number): string {
   if (v >= 1e8) {
@@ -186,7 +187,7 @@ function HydraStage({
                     <span className="h-[6px] w-[6px] rounded-full" style={{ background: colorOf(g, top1.guildId) }} />
                   ) : null}
                   {fog ? <span className="max-w-[54px] truncate font-sans">???</span> : g ? <span className="max-w-[54px] truncate font-sans">{g.name}</span> : null}
-                  <span className="text-emerald-300">P{v.stage + 1}</span>
+                  <span className="text-emerald-300">{v.stage}페이즈</span>
                 </div>
               );
             })
@@ -354,7 +355,7 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
             onPick={pick} // 끝난 뒤에도 머리를 눌러 최종 순위를 본다(공격 버튼만 막힌다)
             top={<BoardTop d={d} bossName={bossName} onReward={() => setSheet('reward')} onParts={() => setSheet('parts')} onRecords={me && me.history.length > 0 ? () => setSheet('records') : null} />}
           />
-          <div className="space-y-2.5 px-3 pt-3">
+          <div className="space-y-5 pt-3">
             {sel ? (
               <>
                 <PartPanel d={d} sel={sel} onAll={() => setSel(null)} />
@@ -407,6 +408,8 @@ function BoardTop({ d, bossName, onReward, onParts, onRecords }: { d: GuildBossD
     const t = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(t);
   }, []);
+  // 여왕·불사조 히어로와 같은 배치(12-04): 왼쪽 위 이름·구역, 오른쪽 위 안내 알약, 아래 줄 큰 숫자(누적 보상)·남은 시간.
+  const pill = 'rounded-full border border-emerald-400/50 bg-slate-950/80 px-2 py-0.5 text-[10.5px] font-bold text-emerald-50';
   return (
     <>
       <BackFab fallback="/guild/map" className="absolute top-3 left-3 z-10" />
@@ -415,25 +418,31 @@ function BoardTop({ d, bossName, onReward, onParts, onRecords }: { d: GuildBossD
           <span className={`rounded-[4px] px-1 text-[9px] leading-[1.5] font-extrabold ${active ? 'bg-emerald-700/90 text-emerald-50' : 'bg-slate-700 text-slate-200'}`}>{active ? '길드 쟁탈' : '쟁탈 종료'}</span>
           <h1 className="truncate text-[17px] font-extrabold text-slate-100 [text-shadow:0_1px_3px_#000]">{bossName}</h1>
         </span>
-        <span className={`text-[11px] [text-shadow:0_1px_2px_#000] ${d.fogged ? 'font-bold text-slate-100' : 'text-slate-300'}`}>
-          {active ? remain(new Date(d.leaveAt).getTime() - now) : d.status === 'settling' ? '정산 중' : '쟁탈이 끝났어요'}
-        </span>
-        <span className="mt-0.5 text-[10.5px] text-slate-300 [text-shadow:0_1px_2px_#000]">
-          {active ? '보상 총량' : '최종 보상'} <b className="text-slate-50">💎{n(d.pool.diamond)}</b> <b className="text-slate-50">📦{n(d.pool.boxes)}</b>
-        </span>
+        <span className="text-[11px] text-slate-300 [text-shadow:0_1px_2px_#000]">{d.zoneName}</span>
       </div>
       <div className="absolute top-3 right-3 z-[8] flex flex-col items-end gap-1">
-        <button type="button" onClick={onReward} className="rounded-full border border-amber-300/50 bg-slate-950/80 px-2 py-0.5 text-[10.5px] font-bold text-amber-100">
+        <button type="button" onClick={onReward} className={pill}>
           보상 안내
         </button>
-        <button type="button" onClick={onParts} className="rounded-full border border-amber-300/50 bg-slate-950/80 px-2 py-0.5 text-[10.5px] font-bold text-amber-100">
+        <button type="button" onClick={onParts} className={pill}>
           머리 안내
         </button>
         {onRecords ? (
-          <button type="button" onClick={onRecords} className="rounded-full border border-amber-300/50 bg-slate-950/80 px-2 py-0.5 text-[10.5px] font-bold text-amber-100">
+          <button type="button" onClick={onRecords} className="rounded-full border border-amber-300/60 bg-slate-950/80 px-2 py-0.5 text-[10.5px] font-bold text-amber-100">
             내 기록
           </button>
         ) : null}
+      </div>
+      <div className="pointer-events-none absolute inset-x-3 bottom-2.5 z-[8] flex items-end justify-between gap-2">
+        <span className="flex flex-col">
+          <span className="text-[10.5px] text-slate-300 [text-shadow:0_1px_2px_#000]">{active ? '누적 보상' : '최종 보상'}</span>
+          <b className={`text-[24px] leading-none font-black [text-shadow:0_1px_3px_#000] ${active ? 'text-emerald-300' : 'text-slate-300'}`}>
+            💎{n(d.pool.diamond)} <span className="text-[16px] text-slate-100">📦{n(d.pool.boxes)}</span>
+          </b>
+        </span>
+        <span className={`text-[10.5px] [text-shadow:0_1px_2px_#000] ${d.fogged ? 'font-bold text-slate-100' : 'text-slate-300'}`}>
+          {active ? remain(new Date(d.leaveAt).getTime() - now) : d.status === 'settling' ? '정산 중' : '쟁탈 종료'}
+        </span>
       </div>
     </>
   );
@@ -477,7 +486,7 @@ function PartPanel({ d, sel, onAll }: { d: GuildBossDetail; sel: GuildPart; onAl
       <div className="px-3">
         <div className="flex items-center gap-1.5">
           <b className="wbg-engr text-[13px]">{GUILD_PART_LABEL[sel].name}</b>
-          <span className="font-mono text-[11px] text-emerald-300">P{v.stage + 1}</span>
+          <span className="text-[11px] font-bold text-emerald-300">{v.stage}페이즈</span>
           <span className="min-w-0 truncate text-[10.5px] text-slate-400">{GUILD_PART_LABEL[sel].desc}</span>
           <button type="button" onClick={onAll} className="ml-auto shrink-0 rounded-full border border-slate-600 px-2 py-0.5 text-[10.5px] font-bold text-slate-300">
             머리 전체
@@ -486,19 +495,15 @@ function PartPanel({ d, sel, onAll }: { d: GuildBossDetail; sel: GuildPart; onAl
         {/* 머리 정보는 페이즈와 보상 위주(12-03 사용자) — 급류 확률은 머리 안내·전투 화면에. */}
         <div className="mt-2">
           <div className="flex items-baseline text-[10.5px]">
-            <span className="font-bold text-slate-300">
-              페이즈 <b className={`${NUM.className} text-[13px] text-teal-200`}>P{v.stage + 1}</b>
-            </span>
+            <span className="text-slate-400">{d.status === 'left' ? `최종 ${v.stage}페이즈` : `다음 페이즈까지 ${man(v.need - v.into)}`}</span>
             <span className="ml-auto text-slate-400">
               누적 <b className="text-slate-200">{man(v.total)}</b>
             </span>
           </div>
-          <div className="wbg-hpbar mt-1">
-            <i style={{ width: `${Math.max(1, Math.min(100, (v.into / v.need) * 100))}%` }} />
+          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-black/60 ring-1 ring-black/40">
+            <div className={`h-full rounded-full shadow-[0_0_10px] ${PHASE_BAR[v.stage % PHASE_BAR.length]!.bar}`} style={{ width: `${Math.max(2, Math.min(100, (v.into / v.need) * 100))}%` }} />
           </div>
-          <div className="mt-1 text-[10px] text-slate-400">
-            {d.status === 'left' ? `최종 P${v.stage + 1}` : `다음 페이즈까지 ${man(v.need - v.into)}`}
-          </div>
+
         </div>
         {/* 이 머리 추천 장비(12-04) — 부위별 5개, 장착하면 그 부위 +100%. */}
         {WEAK_SLOTS.some((sl) => v.rec[sl].length > 0) ? (
@@ -523,10 +528,11 @@ function PartPanel({ d, sel, onAll }: { d: GuildBossDetail; sel: GuildPart; onAl
           <>
             <div className="mt-2.5 text-[10px] font-bold text-slate-400">이 머리 순위별 보상 (지금 기준)</div>
             <div className="mt-1 grid grid-cols-5 gap-1">
-              {v.prize.map((dm, i) => (
-                <div key={i} className={`rounded-md border py-1 text-center ${i === 0 ? 'border-amber-300/40 bg-amber-950/30' : 'border-slate-800 bg-slate-950/60'}`}>
+              {v.prize.map((pz, i) => (
+                <div key={i} className={`rounded-md border py-1 text-center leading-tight ${i === 0 ? 'border-amber-300/40 bg-amber-950/30' : 'border-slate-800 bg-slate-950/60'}`}>
                   <div className="text-[9.5px] font-extrabold text-slate-400">{i + 1}등</div>
-                  <div className={`${NUM.className} text-[12px] text-amber-100`}>💎{n(dm)}</div>
+                  <div className={`${NUM.className} text-[11.5px] text-amber-100`}>💎{n(pz.diamond)}</div>
+                  <div className={`${NUM.className} text-[10.5px] text-slate-300`}>📦{n(pz.boxes)}</div>
                 </div>
               ))}
             </div>
@@ -541,7 +547,7 @@ function PartPanel({ d, sel, onAll }: { d: GuildBossDetail; sel: GuildPart; onAl
             <AvatarRow
               key={s.guildId}
               rank={d.fogged ? null : (s.rank ?? null)}
-              placeLabel={d.fogged ? '?' : s.rank == null ? '-' : String(s.rank)}
+              placeLabel={d.fogged ? '?' : s.rank == null ? '-' : s.rank <= 3 ? MEDAL[s.rank - 1] : String(s.rank)}
               me={s.guildId === gid}
               avatar={null}
               faceBox={null}
@@ -690,15 +696,15 @@ function GuildRunsList({ rows, today }: { rows: GuildRunRow[]; today: string }) 
   const total = rows.reduce((a, r) => a + r.banked + r.pending, 0);
   return (
     <Tablet className="!px-0 !pb-0">
-      <div className="flex items-baseline px-3">
-        <span className="wbg-engr text-[12.5px] font-bold">우리 길드 공격</span>
+      <div className="flex items-baseline justify-between gap-2 px-3 py-2 leading-none">
+        <span className="text-[11px] font-bold tracking-widest text-slate-400">우리 길드 공격</span>
         {rows.length ? (
-          <span className="ml-auto text-[10.5px] text-slate-400">
+          <span className="text-[10px] text-slate-500">
             {rows.length}회 · 합계 {man(total)}
           </span>
         ) : null}
       </div>
-      <ul className="mt-2 border-t border-slate-800/80">
+      <ul className="border-t border-slate-800/80">
         {rows.length === 0 ? <li className="flex h-[44px] items-center justify-center text-[11.5px] text-slate-500">아직 이 머리를 친 길드원이 없어요</li> : null}
         {rows.map((r) => {
           const live = r.status !== 'done';
@@ -735,10 +741,11 @@ function HeadList({ d, onPick }: { d: GuildBossDetail; onPick: (p: GuildPart) =>
   // 머리 고르기 전 — 머리마다 1~3위 길드만(12-04 사용자: 머리 그림 칸·우리 순위 따로 표시·통합 순위 삭제).
   return (
     <Tablet className="!px-0 !pb-0">
-      <div className="flex items-baseline px-3">
-        <span className="wbg-engr text-[12.5px] font-bold">머리별 순위</span>
+      <div className="flex items-baseline justify-between gap-2 px-3 py-2 leading-none">
+        <span className="text-[11px] font-bold tracking-widest text-slate-400">머리별 순위</span>
+        <span className="text-[10px] text-slate-500">길드 피해 기준</span>
       </div>
-      <ul className="mt-2 border-t border-slate-800/80">
+      <ul className="border-t border-slate-800/80">
         {d.parts.map((v) => {
           const top3 = d.fogged ? [] : v.standings.filter((x) => x.rank != null && x.rank <= 3);
           return (
@@ -746,7 +753,7 @@ function HeadList({ d, onPick }: { d: GuildBossDetail; onPick: (p: GuildPart) =>
               <button type="button" onClick={() => onPick(v.part)} className="block w-full px-3 py-2 text-left active:bg-white/5">
                 <span className="flex items-center gap-1.5">
                   <b className="text-[12.5px] font-extrabold text-slate-50">{GUILD_PART_LABEL[v.part].name}</b>
-                  <span className={`${NUM.className} text-[11px] text-teal-300`}>P{v.stage + 1}</span>
+                  <span className="text-[11px] font-bold text-emerald-300">{v.stage}페이즈</span>
                   <span className="ml-auto text-[10px] text-slate-500">
                     누적 <b className={`${NUM.className} text-[11.5px] text-slate-300`}>{man(v.total)}</b>
                   </span>
@@ -760,7 +767,7 @@ function HeadList({ d, onPick }: { d: GuildBossDetail; onPick: (p: GuildPart) =>
                   <span className="mt-1 flex flex-col gap-0.5">
                     {top3.map((x) => (
                       <span key={x.guildId} className="flex items-center gap-2">
-                        <span className={`w-3.5 shrink-0 text-center ${NUM.className} text-[11.5px] ${rowAccent(x.rank, x.guildId === gid)}`}>{x.rank}</span>
+                        <span className="w-5 shrink-0 text-center text-[13px]">{MEDAL[(x.rank ?? 1) - 1]}</span>
                         <span className="min-w-0 flex-1">
                           <GuildName g={d.guilds[x.guildId]} id={x.guildId} me={x.guildId === gid} />
                         </span>
@@ -983,7 +990,7 @@ function Prep({ d, me, part, bgSrc, pending, onBack, onEquipBest, onSlot, onAvat
         <div className="absolute inset-y-0 right-3 left-[56px] z-[2] flex flex-col justify-center">
           <b className="text-[15px] font-extrabold text-slate-100 [text-shadow:0_1px_3px_#000]">공격 준비</b>
           <span className="text-[11px] text-slate-300 [text-shadow:0_1px_2px_#000]">
-            {GUILD_PART_LABEL[part].name} · P{v.stage + 1}
+            {GUILD_PART_LABEL[part].name} · {v.stage}페이즈
           </span>
         </div>
         <span className="absolute top-1/2 right-3 z-[2] -translate-y-1/2 rounded-full border border-amber-300/50 bg-slate-950/80 px-2.5 py-1 text-[11px] font-bold text-amber-100">
@@ -997,7 +1004,9 @@ function Prep({ d, me, part, bgSrc, pending, onBack, onEquipBest, onSlot, onAvat
         </div>
         <div className="rounded-lg bg-slate-900 py-1.5">
           <div className="text-[10px] text-slate-500">이 머리 1등 보상</div>
-          <b className={`${NUM.className} text-[15px] text-amber-100`}>💎{n(v.prize[0] ?? 0)}</b>
+          <b className={`${NUM.className} text-[15px] text-amber-100`}>
+            💎{n(v.prize[0]?.diamond ?? 0)} <span className="text-[13px] text-slate-200">📦{n(v.prize[0]?.boxes ?? 0)}</span>
+          </b>
         </div>
       </div>
       <div className="mx-3 mt-2">
@@ -1314,7 +1323,7 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
         cur += 1;
         setBarSt({ stage: cur, pct: 0, anim: false });
         setPhaseUp((x) => x + 1);
-        pop(`PHASE ${cur + 1} 돌파`, '#99f6e4', { size: 22, dy: -40 });
+        pop(`${cur}페이즈`, '#99f6e4', { size: 22, dy: -40 });
         sounds.levelup();
         await wait(60);
       }
@@ -1363,7 +1372,7 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
           <div className="wbg-plate min-w-[176px] px-2.5 pt-1.5 pb-2">
             <div key={phaseUp} className={`flex items-baseline gap-1.5 text-[12.5px] font-extrabold ${phaseUp ? 'animate-phase-up' : ''}`}>
               <span className="wbg-engr">{GUILD_PART_LABEL[part].name}</span>
-              <b className={`font-mono text-[13px] tabular-nums ${pal.text}`}>PHASE {barSt.stage + 1}</b>
+              <b className={`text-[13px] font-black tabular-nums ${pal.text}`}>{barSt.stage}페이즈</b>
             </div>
             <div className="mt-1 text-[10px] text-slate-300">
               다음까지 <b className="font-mono text-slate-50 tabular-nums">{man(Math.max(0, ph.need - ph.into))}</b>
