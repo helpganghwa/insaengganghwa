@@ -34,6 +34,8 @@ const NUM = { className: 'font-mono font-black tracking-tight' };
 const PIX = { imageRendering: 'pixelated' as const };
 /** 1~3위 — 여왕 순위·레이드와 같은 메달. */
 const MEDAL = ['🥇', '🥈', '🥉'];
+/** 머리 고유 색(12-04 사용자: F안 막대 경주) — 이름·막대·카드 테두리·추천 장비에 쓴다. */
+const HEAD_COLOR: Record<GuildPart, string> = { crown: '#f5d76e', ice: '#a9d8ff', bolt: '#c9a8ff', stone: '#d9c9ac', wave: '#5fd3c6' };
 const n = (v: number) => v.toLocaleString('ko-KR');
 function man(v: number): string {
   if (v >= 1e8) {
@@ -480,99 +482,72 @@ const riskColor = (p: number) => (p >= 0.8 ? '#5eead4' : p >= 0.6 ? '#fcd34d' : 
 function PartPanel({ d, sel, onAll }: { d: GuildBossDetail; sel: GuildPart; onAll: () => void }) {
   const v = d.parts.find((p) => p.part === sel)!;
   const gid = d.me?.guildId ?? null;
+  const c = HEAD_COLOR[sel];
+  const ranked = v.standings.filter((s) => s.rank != null);
   const max = Math.max(1, ...v.standings.map((s) => s.damage));
+  // 다음 빈 자리 보상 — 10위 안에 빈 자리가 있으면 '여기 들면 얼마'를 한 줄로(12-04 정돈).
+  const nextFree = !d.fogged && d.status !== 'left' && ranked.length < v.prize.length ? ranked.length : -1;
   return (
-    <Tablet className="!px-0 !pb-0">
-      <div className="px-3">
-        <div className="flex items-center gap-1.5">
-          <b className="wbg-engr text-[13px]">{GUILD_PART_LABEL[sel].name}</b>
-          <span className="text-[11px] font-bold text-emerald-300">{v.stage}페이즈</span>
-          <span className="min-w-0 truncate text-[10.5px] text-slate-400">{GUILD_PART_LABEL[sel].desc}</span>
-          <button type="button" onClick={onAll} className="ml-auto shrink-0 rounded-full border border-slate-600 px-2 py-0.5 text-[10.5px] font-bold text-slate-300">
-            머리 전체
-          </button>
-        </div>
-        {/* 머리 정보는 페이즈와 보상 위주(12-03 사용자) — 급류 확률은 머리 안내·전투 화면에. */}
-        <div className="mt-2">
-          <div className="flex items-baseline text-[10.5px]">
-            <span className="text-slate-400">{d.status === 'left' ? `최종 ${v.stage}페이즈` : `다음 페이즈까지 ${man(v.need - v.into)}`}</span>
-            <span className="ml-auto text-slate-400">
-              누적 <b className="text-slate-200">{man(v.total)}</b>
-            </span>
-          </div>
-          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-black/60 ring-1 ring-black/40">
-            <div className={`h-full rounded-full shadow-[0_0_10px] ${PHASE_BAR[v.stage % PHASE_BAR.length]!.bar}`} style={{ width: `${Math.max(2, Math.min(100, (v.into / v.need) * 100))}%` }} />
-          </div>
-
-        </div>
-        {/* 이 머리 추천 장비(12-04) — 부위별 5개, 장착하면 그 부위 +100%. */}
+    <div className="px-3">
+      <div className="overflow-hidden rounded-xl border bg-[#17191e]" style={headCardStyle(sel)}>
+        <HeadHead
+          d={d}
+          v={v}
+          right={
+            <button type="button" onClick={onAll} className="shrink-0 rounded-full border border-slate-600 bg-black/30 px-2 py-0.5 text-[10.5px] font-bold text-slate-200">
+              머리 전체
+            </button>
+          }
+        />
+        {/* 이 머리 추천 장비(12-04) — 부위별 5개, 장착하면 그 부위 +100%. 추천 = 청록(준비 화면과 같은 뜻 색). */}
         {WEAK_SLOTS.some((sl) => v.rec[sl].length > 0) ? (
-          <div className="mt-2.5">
-            <div className="text-[10px] font-bold text-slate-400">
-              추천 장비 <span className="font-normal text-teal-300/90">· 장착하면 그 부위 +{Math.round(GUILD_REC_BONUS * 100)}%</span>
+          <div className="mx-2 mt-2.5 rounded-lg bg-black/25 px-2.5 py-2">
+            <div className="flex items-baseline justify-between text-[11px]">
+              <b className="text-slate-200">추천 장비</b>
+              <span className="text-teal-300/90">장착하면 그 부위 +{Math.round(GUILD_REC_BONUS * 100)}%</span>
             </div>
             {WEAK_SLOTS.map((sl) => (
-              <div key={sl} className="mt-1 flex items-center gap-1">
-                <span className="w-[38px] flex-none text-[10px] text-slate-400">{SLOT_KO[sl]}</span>
+              <div key={sl} className="mt-1.5 flex items-center gap-1.5">
+                <span className="w-[38px] flex-none text-[10.5px] text-slate-400">{SLOT_KO[sl]}</span>
                 {v.rec[sl].map((it) => (
-                  <span key={it.code} title={it.name} className="flex h-[26px] w-[26px] flex-none items-center justify-center rounded-[5px] border border-teal-700/60 bg-slate-950/70">
+                  <span key={it.code} title={it.name} className="flex h-[30px] w-[30px] flex-none items-center justify-center rounded-md border border-teal-700/60 bg-slate-950/70">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {it.src ? <img src={it.src} alt={it.name} className="h-[20px] w-[20px]" style={PIX} /> : null}
+                    {it.src ? <img src={it.src} alt={it.name} className="h-[24px] w-[24px]" style={PIX} /> : null}
                   </span>
                 ))}
               </div>
             ))}
           </div>
         ) : null}
-        {d.status !== 'left' ? (
-          <>
-            <div className="mt-2.5 text-[10px] font-bold text-slate-400">이 머리 순위별 보상 (지금 기준)</div>
-            <div className="mt-1 grid grid-cols-5 gap-1">
-              {v.prize.map((pz, i) => (
-                <div key={i} className={`rounded-md border py-1 text-center leading-tight ${i === 0 ? 'border-amber-300/40 bg-amber-950/30' : 'border-slate-800 bg-slate-950/60'}`}>
-                  <div className="text-[9.5px] font-extrabold text-slate-400">{i + 1}등</div>
-                  <div className={`${NUM.className} text-[11.5px] text-amber-100`}>💎{n(pz.diamond)}</div>
-                  <div className={`${NUM.className} text-[10.5px] text-slate-300`}>📦{n(pz.boxes)}</div>
-                </div>
-              ))}
-            </div>
-          </>
-        ) : null}
+        <div className="flex items-baseline justify-between px-3 pt-3 pb-1.5 text-[11px]">
+          <b className="text-slate-200">순위</b>
+          <span className="text-slate-400">{d.status === 'left' ? '최종' : '보상은 지금 기준'}</span>
+        </div>
+        <div className="flex flex-col gap-1 px-2 pb-2.5">
+          {v.standings.length === 0 && v.hidden === 0 ? <span className="px-1 py-1.5 text-[12px] text-slate-400">아직 아무 길드도 공격하지 않았어요</span> : null}
+          {v.standings.map((s) =>
+            d.fogged || s.rank == null ? (
+              <RaceRow key={s.guildId} rank={99} place={d.fogged ? '?' : '-'} g={d.guilds[s.guildId]} me={s.guildId === gid} damage={s.damage} max={max} color={c} dim={!d.fogged} />
+            ) : (
+              <RaceRow key={s.guildId} rank={s.rank} place={s.rank <= 3 ? MEDAL[s.rank - 1]! : String(s.rank)} g={d.guilds[s.guildId]} me={s.guildId === gid} damage={s.damage} max={max} color={c} prize={v.prize[s.rank - 1]} />
+            ),
+          )}
+          {d.fogged && v.hidden > 0 ? (
+            <ul className="overflow-hidden rounded-lg">
+              <FogRows count={v.hidden} />
+            </ul>
+          ) : null}
+          {nextFree >= 0 ? (
+            <span className="flex h-[30px] items-center justify-between rounded-lg border border-dashed border-slate-700 px-2.5 text-[11px] text-slate-400">
+              <span>{nextFree + 1}위에 들면</span>
+              <b className="text-slate-200">
+                💎{n(v.prize[nextFree]!.diamond)} 📦{n(v.prize[nextFree]!.boxes)}
+              </b>
+            </span>
+          ) : null}
+        </div>
       </div>
-      <ul className="mt-2.5 border-t border-slate-800/80">
-        {v.standings.length === 0 && v.hidden === 0 ? <li className="flex h-[44px] items-center justify-center text-[11.5px] text-slate-500">아직 아무 길드도 공격하지 않았어요</li> : null}
-        {v.standings.map((s) => {
-          const g = d.guilds[s.guildId];
-          return (
-            <AvatarRow
-              key={s.guildId}
-              rank={d.fogged ? null : (s.rank ?? null)}
-              placeLabel={d.fogged ? '?' : s.rank == null ? '-' : s.rank <= 3 ? MEDAL[s.rank - 1] : String(s.rank)}
-              me={s.guildId === gid}
-              avatar={null}
-              faceBox={null}
-              emblem={g}
-              name={<GuildName g={g} id={s.guildId} me={s.guildId === gid} />}
-              sub={s.rank == null && !d.fogged ? '순위 밖' : null}
-              right={<span className={`${NUM.className} text-[13px] text-slate-50`}>{man(s.damage)}</span>}
-              bar={(s.damage / max) * 100}
-              barColor={colorOf(g, s.guildId)}
-            />
-          );
-        })}
-        {d.fogged && v.hidden > 0 ? <FogRows count={v.hidden} /> : null}
-      </ul>
-    </Tablet>
-  );
-}
-
-function GuildName({ g, id, me }: { g: GuildRef | undefined; id: string; me: boolean }) {
-  return (
-    <span className="flex min-w-0 items-center gap-1">
-      <GuildBadge emblemUrl={g?.emblemUrl ?? null} emblemColor={g?.emblemColor ?? null} name={g?.name ?? '사라진 길드'} size={14} className="min-w-0 truncate text-[12.5px] font-extrabold drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" />
-      {me ? <span className="shrink-0 rounded bg-emerald-500/30 px-1 text-[8.5px] font-black text-emerald-200">우리</span> : null}
-      <span className="sr-only">{id}</span>
-    </span>
+    </div>
   );
 }
 
@@ -697,9 +672,9 @@ function GuildRunsList({ rows, today }: { rows: GuildRunRow[]; today: string }) 
   return (
     <Tablet className="!px-0 !pb-0">
       <div className="flex items-baseline justify-between gap-2 px-3 py-2 leading-none">
-        <span className="text-[11px] font-bold tracking-widest text-slate-400">우리 길드 공격</span>
+        <b className="text-[14px] font-extrabold text-slate-100">우리 길드 공격</b>
         {rows.length ? (
-          <span className="text-[10px] text-slate-500">
+          <span className="text-[10.5px] text-slate-400">
             {rows.length}회 · 합계 {man(total)}
           </span>
         ) : null}
@@ -735,10 +710,58 @@ function GuildRunsList({ rows, today }: { rows: GuildRunRow[]; today: string }) 
   );
 }
 
-/** 머리 고르기 전 — 다섯 머리 한눈에(페이즈·1등 길드·우리 순위·우리 피해). 누르면 그 머리를 고른다. */
-/** 머리 고유 색(12-04 사용자: F안 막대 경주) — 이름·막대·테두리에 쓴다. */
-const HEAD_COLOR: Record<GuildPart, string> = { crown: '#f5d76e', ice: '#a9d8ff', bolt: '#c9a8ff', stone: '#d9c9ac', wave: '#5fd3c6' };
-const BAR_ALPHA = ['59', '3d', '2b'];
+/** 순위 한 줄(머리 목록·고른 머리 공용) — 머리 색 막대(1위 대비 피해) 위에 등수·문양·이름·피해·지금 기준 보상. */
+function RaceRow({ rank, place, g, me, damage, max, color, prize, dim = false }: { rank: number; place: string; g: GuildRef | undefined; me: boolean; damage: number; max: number; color: string; prize?: { diamond: number; boxes: number }; dim?: boolean }) {
+  const alpha = rank === 1 ? '59' : rank === 2 ? '3d' : rank === 3 ? '2b' : '1f';
+  return (
+    <span className="relative flex h-[34px] items-center overflow-hidden rounded-lg bg-black/30">
+      <span className="absolute inset-y-0 left-0 rounded-lg" style={{ width: `${Math.max(6, Math.round((damage / Math.max(1, max)) * 100))}%`, background: `${color}${alpha}` }} />
+      {me ? <span className="absolute inset-0 rounded-lg ring-1 ring-emerald-400/70 ring-inset" /> : null}
+      <span className="relative flex w-full items-center gap-1.5 px-2">
+        <span className={`w-5 shrink-0 text-center ${rank <= 3 && !dim ? 'text-[14px]' : 'text-[12px] font-extrabold text-slate-400'}`}>{place}</span>
+        <GuildBadge emblemUrl={g?.emblemUrl ?? null} emblemColor={g?.emblemColor ?? null} size={20} />
+        <span className={`min-w-0 flex-1 truncate text-[13px] font-extrabold drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] ${me ? 'text-emerald-200' : 'text-white'}`}>{g?.name ?? '사라진 길드'}</span>
+        {me ? <span className="shrink-0 rounded bg-emerald-500/30 px-1 text-[9px] font-black text-emerald-100">우리</span> : null}
+        <span className="shrink-0 text-[13px] font-extrabold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">{man(damage)}</span>
+        {prize ? (
+          <span className="w-[86px] shrink-0 text-right text-[11px] leading-tight font-bold">
+            <span className="text-sky-200">💎{n(prize.diamond)}</span> <span className="text-amber-100">📦{n(prize.boxes)}</span>
+          </span>
+        ) : dim ? (
+          <span className="w-[86px] shrink-0 text-right text-[10.5px] text-slate-400">순위 밖</span>
+        ) : null}
+      </span>
+    </span>
+  );
+}
+
+/** 머리 카드 머리말 — 이름·페이즈·누적, 설명·다음 페이즈 막대(머리 목록·고른 머리 공용). */
+function HeadHead({ d, v, right }: { d: GuildBossDetail; v: GuildBossDetail['parts'][number]; right: React.ReactNode }) {
+  const c = HEAD_COLOR[v.part];
+  const pct = d.status === 'left' ? 100 : Math.min(100, Math.round((v.into / Math.max(1, v.need)) * 100));
+  return (
+    <>
+      <span className="flex items-center gap-1.5 px-3 pt-2.5">
+        <b className="text-[14.5px] font-extrabold" style={{ color: c }}>
+          {GUILD_PART_LABEL[v.part].name}
+        </b>
+        <span className="rounded-md bg-white/[.07] px-1.5 py-px text-[11px] font-bold text-slate-100">{v.stage}페이즈</span>
+        <span className="ml-auto text-[11px] text-slate-400">
+          누적 <b className="text-[12px] text-slate-100">{man(v.total)}</b>
+        </span>
+        {right}
+      </span>
+      <span className="mt-0.5 flex items-center gap-2 px-3">
+        <span className="min-w-0 flex-1 truncate text-[11px] text-slate-400">{GUILD_PART_LABEL[v.part].desc}</span>
+        <span className="shrink-0 text-[10px] text-slate-500">{d.status === 'left' ? '최종' : `다음까지 ${man(Math.max(0, v.need - v.into))}`}</span>
+        <span className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-black/50" aria-hidden>
+          <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: c }} />
+        </span>
+      </span>
+    </>
+  );
+}
+const headCardStyle = (part: GuildPart) => ({ borderColor: `${HEAD_COLOR[part]}40`, backgroundImage: `linear-gradient(135deg, ${HEAD_COLOR[part]}1f, transparent 45%)` });
 
 function HeadList({ d, onPick }: { d: GuildBossDetail; onPick: (p: GuildPart) => void }) {
   const gid = d.me?.guildId ?? null;
@@ -747,67 +770,25 @@ function HeadList({ d, onPick }: { d: GuildBossDetail; onPick: (p: GuildPart) =>
     <div className="px-3">
       <div className="flex items-baseline justify-between gap-2 pb-2.5">
         <b className="text-[14px] font-extrabold text-slate-100">머리별 순위</b>
-        <span className="text-[10.5px] text-slate-400">보상은 지금 기준 · 눌러서 머리 고르기</span>
+        <span className="text-[10.5px] text-slate-400">{d.status === 'left' ? '최종 순위' : '보상은 지금 기준 · 눌러서 머리 고르기'}</span>
       </div>
       <ul className="space-y-2.5">
         {d.parts.map((v) => {
-          const c = HEAD_COLOR[v.part];
           const top3 = d.fogged ? [] : v.standings.filter((x) => x.rank != null && x.rank <= 3);
-          const max = Math.max(1, top3[0]?.damage ?? 1);
-          const pct = d.status === 'left' ? 100 : Math.min(100, Math.round((v.into / Math.max(1, v.need)) * 100));
+          const max = top3[0]?.damage ?? 1;
           return (
             <li key={v.part}>
-              <button
-                type="button"
-                onClick={() => onPick(v.part)}
-                className="block w-full overflow-hidden rounded-xl border bg-[#17191e] text-left active:scale-[.99]"
-                style={{ borderColor: `${c}40`, backgroundImage: `linear-gradient(135deg, ${c}1f, transparent 45%)` }}
-              >
-                <span className="flex items-center gap-1.5 px-3 pt-2.5">
-                  <b className="text-[14.5px] font-extrabold" style={{ color: c }}>
-                    {GUILD_PART_LABEL[v.part].name}
-                  </b>
-                  <span className="rounded-md bg-white/[.07] px-1.5 py-px text-[11px] font-bold text-slate-100">{v.stage}페이즈</span>
-                  <span className="ml-auto text-[11px] text-slate-400">
-                    누적 <b className="text-[12px] text-slate-100">{man(v.total)}</b>
-                  </span>
-                  <span className="text-[15px] leading-none text-slate-500">›</span>
-                </span>
-                <span className="mt-0.5 flex items-center gap-2 px-3">
-                  <span className="min-w-0 flex-1 truncate text-[11px] text-slate-400">{GUILD_PART_LABEL[v.part].desc}</span>
-                  <span className="h-1 w-16 shrink-0 overflow-hidden rounded-full bg-black/50" aria-hidden>
-                    <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: c }} />
-                  </span>
-                </span>
+              <button type="button" onClick={() => onPick(v.part)} className="block w-full overflow-hidden rounded-xl border bg-[#17191e] text-left active:scale-[.99]" style={headCardStyle(v.part)}>
+                <HeadHead d={d} v={v} right={<span className="text-[15px] leading-none text-slate-500">›</span>} />
                 <span className="mt-2 flex flex-col gap-1 px-2 pb-2.5">
                   {d.fogged ? (
                     <span className="px-1 py-1.5 text-[12px] text-slate-400">물안개로 순위가 가려졌어요</span>
                   ) : top3.length === 0 ? (
-                    <span className="px-1 py-1.5 text-[12px] text-slate-500">아직 공격한 길드가 없어요. 1등 보상 💎{n(v.prize[0]?.diamond ?? 0)} 📦{n(v.prize[0]?.boxes ?? 0)}</span>
+                    <span className="px-1 py-1.5 text-[12px] text-slate-400">
+                      아직 공격한 길드가 없어요 · 1등 보상 💎{n(v.prize[0]?.diamond ?? 0)} 📦{n(v.prize[0]?.boxes ?? 0)}
+                    </span>
                   ) : (
-                    top3.map((x, i) => {
-                      const g = d.guilds[x.guildId];
-                      const me = x.guildId === gid;
-                      const pz = v.prize[(x.rank ?? 1) - 1];
-                      return (
-                        <span key={x.guildId} className="relative flex h-[34px] items-center overflow-hidden rounded-lg bg-black/30">
-                          <span className="absolute inset-y-0 left-0 rounded-lg" style={{ width: `${Math.max(6, Math.round((x.damage / max) * 100))}%`, background: `${c}${BAR_ALPHA[i]}` }} />
-                          {me ? <span className="absolute inset-0 rounded-lg ring-1 ring-emerald-400/70 ring-inset" /> : null}
-                          <span className="relative flex w-full items-center gap-1.5 px-2">
-                            <span className="w-5 shrink-0 text-center text-[14px]">{MEDAL[i]}</span>
-                            <GuildBadge emblemUrl={g?.emblemUrl ?? null} emblemColor={g?.emblemColor ?? null} size={20} />
-                            <span className={`min-w-0 flex-1 truncate text-[13px] font-extrabold drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] ${me ? 'text-emerald-200' : 'text-white'}`}>{g?.name ?? '사라진 길드'}</span>
-                            {me ? <span className="shrink-0 rounded bg-emerald-500/30 px-1 text-[9px] font-black text-emerald-100">우리</span> : null}
-                            <span className="shrink-0 text-[13px] font-extrabold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">{man(x.damage)}</span>
-                            {pz ? (
-                              <span className="w-[86px] shrink-0 text-right text-[11px] leading-tight font-bold">
-                                <span className="text-sky-200">💎{n(pz.diamond)}</span> <span className="text-amber-100">📦{n(pz.boxes)}</span>
-                              </span>
-                            ) : null}
-                          </span>
-                        </span>
-                      );
-                    })
+                    top3.map((x, i) => <RaceRow key={x.guildId} rank={i + 1} place={MEDAL[i]!} g={d.guilds[x.guildId]} me={x.guildId === gid} damage={x.damage} max={max} color={HEAD_COLOR[v.part]} prize={v.prize[i]} />)
                   )}
                 </span>
               </button>
@@ -825,7 +806,7 @@ function EndedCard({ d }: { d: GuildBossDetail }) {
   if (!gid) return null;
   const g = d.guilds[gid];
   return (
-    <Tablet className="flex items-center gap-3 !border-emerald-400/40">
+    <div className="mx-3 flex items-center gap-3 rounded-xl border border-emerald-400/40 bg-emerald-950/25 px-3 py-2.5">
       <GuildBadge emblemUrl={g?.emblemUrl ?? null} emblemColor={g?.emblemColor ?? null} size={34} />
       <div className="min-w-0 flex-1">
         <div className="text-[10.5px] font-bold text-slate-400">우리 길드 · {g?.name ?? ''}</div>
@@ -838,7 +819,7 @@ function EndedCard({ d }: { d: GuildBossDetail }) {
         )}
         {d.rowInfo[gid] ? <div className="text-[11px] text-slate-400">길드원 {d.rowInfo[gid]!.members}명이 함께했어요</div> : null}
       </div>
-    </Tablet>
+    </div>
   );
 }
 
@@ -1024,7 +1005,7 @@ function Prep({ d, me, part, bgSrc, pending, onBack, onEquipBest, onSlot, onAvat
         <div className="absolute inset-y-0 right-3 left-[56px] z-[2] flex flex-col justify-center">
           <b className="text-[15px] font-extrabold text-slate-100 [text-shadow:0_1px_3px_#000]">공격 준비</b>
           <span className="text-[11px] text-slate-300 [text-shadow:0_1px_2px_#000]">
-            {GUILD_PART_LABEL[part].name} · {v.stage}페이즈
+            <b style={{ color: HEAD_COLOR[part] }}>{GUILD_PART_LABEL[part].name}</b> · {v.stage}페이즈
           </span>
         </div>
         <span className="absolute top-1/2 right-3 z-[2] -translate-y-1/2 rounded-full border border-amber-300/50 bg-slate-950/80 px-2.5 py-1 text-[11px] font-bold text-amber-100">
@@ -1066,7 +1047,7 @@ function Prep({ d, me, part, bgSrc, pending, onBack, onEquipBest, onSlot, onAvat
             </div>
           ))}
         </div>
-        <div className="mb-1 text-[11px] font-bold text-slate-500">내 장비 · 눌러서 바꾸기</div>
+        <div className="mb-1 text-[11.5px] font-bold text-slate-300">내 장비 <span className="font-normal text-slate-500">· 눌러서 바꾸기</span></div>
         {WEAK_SLOTS.map((slot) => {
           const own = picks[slot];
           const pc = own ? { ...own, av: !!keys && keys[slot] === own.code, rc: rec.has(own.code) } : undefined;
