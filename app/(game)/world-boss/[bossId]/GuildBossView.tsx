@@ -19,7 +19,8 @@ import { ModalShell } from '@/components/ModalShell';
 import { useResourceToast } from '@/components/ResourceToast';
 import * as haptic from '@/lib/game/haptic';
 import { sounds } from '@/lib/game/sound';
-import { GUILD_BASE_HITS, GUILD_EXTRA, GUILD_EXTRA_MAX, GUILD_PARTS, GUILD_PART_LABEL, GUILD_POOL_PER_PHASE, GUILD_RANK_WEIGHTS, GUILD_REC_BONUS, guildPiecePower, type GuildExtraHit, type GuildHit, type GuildPart, guildPartPhase, isCounter } from '@/lib/game/world-boss/guild';
+import { GUILD_BASE_HITS, GUILD_EXTRA, GUILD_EXTRA_MAX, GUILD_PARTS, GUILD_PART_LABEL,
+  GUILD_FOG_MS, GUILD_PART_LORE, GUILD_POOL_PER_PHASE, GUILD_RANK_WEIGHTS, GUILD_REC_BONUS, guildPiecePower, type GuildExtraHit, type GuildHit, type GuildPart, guildPartPhase, isCounter } from '@/lib/game/world-boss/guild';
 import type { GuildRunState } from '@/lib/game/world-boss/guild-server';
 import type { GuildAvatarOpt, GuildBossDetail, GuildOwnedPiece, GuildRef, GuildRunRow } from '@/lib/game/world-boss/guild-queries';
 import { WEAK_SLOTS, type WeakSlot } from '@/lib/game/world-boss/weak';
@@ -358,6 +359,7 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
             top={<BoardTop d={d} bossName={bossName} onReward={() => setSheet('reward')} onParts={() => setSheet('parts')} onRecords={me && me.history.length > 0 ? () => setSheet('records') : null} />}
           />
           <div className="space-y-5 pt-3">
+            {active && !d.fogged ? <FogNotice leaveAt={d.leaveAt} /> : null}
             {sel ? (
               <>
                 <PartPanel d={d} sel={sel} onAll={() => setSel(null)} />
@@ -401,6 +403,28 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
 }
 
 // ── 첫 화면 ─────────────────────────────────────────────────────────────────
+
+/** 물안개 예고(12-04 사용자 제안 채택) — 물안개 1시간 전부터 첫 화면 위에 띠. 물안개가 끼면 무대가 직접 보여 줘서 띠는 없다. */
+const FOG_NOTICE_MS = 60 * 60 * 1000;
+function FogNotice({ leaveAt }: { leaveAt: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 20_000);
+    return () => clearInterval(t);
+  }, []);
+  const left = new Date(leaveAt).getTime() - GUILD_FOG_MS - now;
+  if (left <= 0 || left > FOG_NOTICE_MS) return null;
+  const min = Math.max(1, Math.ceil(left / 60_000));
+  return (
+    <div className="relative mx-3 overflow-hidden rounded-xl border border-slate-500/40 bg-slate-800/60 px-3 py-2">
+      <FogLayer strength={0.35} />
+      <div className="relative flex items-baseline gap-2">
+        <b className="shrink-0 text-[13px] text-slate-50">물안개까지 {min}분</b>
+        <span className="min-w-0 text-[11.5px] text-slate-300 break-keep">물안개가 끼면 마감 때까지 순위가 가려져요</span>
+      </div>
+    </div>
+  );
+}
 
 function BoardTop({ d, bossName, onReward, onParts, onRecords }: { d: GuildBossDetail; bossName: string; onReward: () => void; onParts: () => void; onRecords: (() => void) | null }) {
   const active = d.status === 'active';
@@ -1126,7 +1150,15 @@ const PHASE_BAR = [
 const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 type Pop = { id: number; text: string; color: string; sub?: string; size: number; stay?: boolean; x: number; y: number };
-type Particle = { x: number; y: number; vx: number; vy: number; r: number; l: number; c: string; sl?: boolean; a?: number };
+type Particle = { x: number; y: number; vx: number; vy: number; r: number; l: number; c: string; sl?: boolean; a?: number; g?: number; sh?: 'shard' | 'ring'; spin?: number };
+/** 머리마다 다른 타격 연출(12-04 사용자 제안 채택) — 색·떨어지는 무게·모양. 그림 생성 없이 캔버스 입자로. */
+const HEAD_FX: Record<GuildPart, { colors: string[]; big: string[]; g: number; speed: number; sh?: 'shard' }> = {
+  crown: { colors: ['#fef3c7', '#fde68a', '#f5d76e'], big: ['#fffbeb', '#fde68a', '#f59e0b'], g: 0.45, speed: 1 },
+  ice: { colors: ['#f0f9ff', '#bae6fd', '#7dd3fc'], big: ['#ffffff', '#e0f2fe', '#a9d8ff'], g: 0.22, speed: 0.9, sh: 'shard' },
+  bolt: { colors: ['#f5f3ff', '#c4b5fd', '#a78bfa'], big: ['#ffffff', '#ddd6fe', '#facc15'], g: 0.18, speed: 1.6 },
+  stone: { colors: ['#e7e5e4', '#a8a29e', '#78716c'], big: ['#f5f5f4', '#d6d3d1', '#a8a29e'], g: 0.8, speed: 0.8 },
+  wave: { colors: ['#ccfbf1', '#5eead4', '#14b8a6'], big: ['#f0fdfa', '#99f6e4', '#2dd4bf'], g: 0.5, speed: 1.1 },
+};
 
 function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; part: GuildPart; initial: GuildRunState | null; bgSrc: string; fx: HydraFx; onExit: () => void }) {
   const { showError } = useResourceToast();
@@ -1194,12 +1226,40 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
         p.l -= 0.09;
         continue;
       }
-      p.vy += 0.45;
+      if (p.sh === 'ring') {
+        // 왕관 머리 치명타 — 금빛 고리가 퍼진다.
+        cx.globalAlpha = Math.max(0, p.l);
+        cx.strokeStyle = p.c;
+        cx.lineWidth = 6 * p.l;
+        cx.beginPath();
+        cx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        cx.stroke();
+        p.r += 9;
+        p.l -= 0.05;
+        continue;
+      }
+      p.vy += p.g ?? 0.45;
       p.x += p.vx;
       p.y += p.vy;
       p.l -= 0.022;
       cx.globalAlpha = Math.max(0, p.l);
       cx.fillStyle = p.c;
+      if (p.sh === 'shard') {
+        // 서리 머리 — 얼음 조각(가늘고 길쭉한 마름모)이 돌며 떨어진다.
+        p.a = (p.a ?? 0) + (p.spin ?? 0.2);
+        cx.save();
+        cx.translate(p.x, p.y);
+        cx.rotate(p.a);
+        cx.beginPath();
+        cx.moveTo(0, -p.r * 2.2);
+        cx.lineTo(p.r * 0.7, 0);
+        cx.lineTo(0, p.r * 2.2);
+        cx.lineTo(-p.r * 0.7, 0);
+        cx.closePath();
+        cx.fill();
+        cx.restore();
+        continue;
+      }
       cx.beginPath();
       cx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       cx.fill();
@@ -1211,19 +1271,27 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
       cx.clearRect(0, 0, cv.width, cv.height);
     }
   }
-  function spray(count: number, colors: string[], speed = 1, slash = false) {
+  function spray(count: number, colors: string[], speed = 1, slash = false, o: { g?: number; sh?: 'shard'; r?: number } = {}) {
     if (reduce.current) return;
     // 연출용 흩날림 — 결과(피해)와 무관한 화면 효과라 Math.random을 쓴다.
     if (slash) parts.current.push({ x: hx * 2, y: hy * 2, vx: 0, vy: 0, r: 0, l: 1, c: '', sl: true, a: Math.random() * 0.8 - 0.4 });
     for (let i = 0; i < count; i++) {
       const a = Math.random() * Math.PI * 2;
       const v = (1.5 + Math.random() * 4) * speed;
-      parts.current.push({ x: hx * 2, y: hy * 2, vx: Math.cos(a) * v * 2, vy: Math.sin(a) * v * 2 - 4, r: 2 + Math.random() * 3.5, l: 1, c: colors[i % colors.length]! });
+      parts.current.push({ x: hx * 2, y: hy * 2, vx: Math.cos(a) * v * 2, vy: Math.sin(a) * v * 2 - 4, r: (o.r ?? 1) * (2 + Math.random() * 3.5), l: 1, c: colors[i % colors.length]!, g: o.g, sh: o.sh, a: Math.random() * Math.PI, spin: Math.random() * 0.4 - 0.2 });
     }
     if (!running.current) {
       running.current = true;
       requestAnimationFrame(tick);
     }
+  }
+  /** 머리별 타격 연출 — big = 치명·강타, k = 급류 몇 번째(물결 머리는 칠수록 물보라가 커진다). */
+  function headSpray(big: boolean, k = 0) {
+    const f = HEAD_FX[part];
+    const wave = part === 'wave' ? Math.min(2, 1 + k * 0.12) : 1;
+    const count = Math.round((big ? 30 : 18) * (part === 'stone' ? 1.6 : 1) * wave);
+    spray(count, big ? f.big : f.colors, f.speed * (big ? 1.3 : 1) * (part === 'wave' ? wave * 0.9 : 1), true, { g: f.g, sh: f.sh, r: part === 'stone' ? 0.6 : part === 'wave' ? wave : 1 });
+    if (part === 'crown' && big && !reduce.current) parts.current.push({ x: hx * 2, y: hy * 2, vx: 0, vy: 0, r: 20, l: 1, c: '#fde68a', sh: 'ring' });
   }
   function pop(text: string, color: string, o: { sub?: string; size?: number; stay?: boolean; dy?: number } = {}) {
     const id = ++popId.current;
@@ -1248,7 +1316,7 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
       if (h.c) sounds.raidCrit();
       else sounds.raidHit();
       flashHead();
-      spray(h.c ? 22 : 14, ['#ecfeff', '#a7f3d0', '#5eead4'], h.c ? 1.3 : 1, true);
+      headSpray(h.c);
       kick(inRef.current, h.c ? 'wbg-shake' : 'wbg-punch');
       pop(man(h.d), h.c ? '#fde68a' : '#f8fafc', { sub: h.c ? '치명타' : undefined, size: h.c ? 34 : 28 });
       if (next.status === 'push' && prev?.status !== 'push')
@@ -1275,7 +1343,8 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
       const i = next.extra.length - 1;
       if (h.r === 'miss') {
         sounds.enhanceKeep();
-        spray(10, ['#e2e8f0', '#cbd5e1']);
+        // 서리 머리 빗나감 — 얼음 비늘에 미끄러져 얼음 조각이 튄다.
+        spray(part === 'ice' ? 22 : 10, part === 'ice' ? HEAD_FX.ice.colors : ['#e2e8f0', '#cbd5e1'], 0.9, false, part === 'ice' ? { g: 0.22, sh: 'shard', r: 1.2 } : {});
         pop('빗나감', '#cbd5e1', { sub: GUILD_PART_LABEL[part].react, size: 24 });
       } else {
         const m = GUILD_EXTRA[part].mult(i);
@@ -1289,7 +1358,7 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
           sounds.raidHit();
         }
         flashHead();
-        spray(big ? 30 : 18, big ? ['#fef9c3', '#fde68a', '#a5f3fc'] : ['#ecfeff', '#67e8f9', '#22d3ee'], big ? 1.4 : 1, true);
+        headSpray(big, i);
         if (part === 'bolt' || pulse) kick(flashRef.current, 'on');
         kick(inRef.current, big ? 'wbg-shake' : 'wbg-punch');
         pop(man(h.d), h.c || pulse ? '#fde68a' : '#a5f3fc', { sub: [...new Set([pulse ? GUILD_PART_LABEL[part].react : '', h.c ? '치명타' : ''])].filter(Boolean).join(' · ') || undefined, size: Math.min(42, 26 + m * 3.5) });
@@ -1668,9 +1737,12 @@ function PartsSheet({ onClose }: { onClose: () => void }) {
           {GUILD_PARTS.map((p) => (
             <div key={p} className="px-1 py-2">
               <div className="flex items-center gap-2">
-                <b className="w-[64px] shrink-0 text-[12.5px] text-slate-100">{GUILD_PART_LABEL[p].name}</b>
+                <b className="w-[64px] shrink-0 text-[12.5px]" style={{ color: HEAD_COLOR[p] }}>
+                  {GUILD_PART_LABEL[p].name}
+                </b>
                 <span className="text-[11px] text-slate-300">{GUILD_PART_LABEL[p].desc}</span>
               </div>
+              <p className="mt-1 text-[11px] leading-relaxed text-slate-400 break-keep">{GUILD_PART_LORE[p]}</p>
               <div className="mt-1 text-[10px] text-slate-500">성공 확률 {GUILD_EXTRA[p].p.map((x) => Math.round(x * 100)).join(' · ')}%</div>
             </div>
           ))}

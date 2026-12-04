@@ -13,6 +13,14 @@ export const GUILD_PART_LABEL: Record<GuildPart, { name: string; short: string; 
   stone: { name: '바위 머리', short: '바위', react: '단단함', desc: '성공 확률이 높지만 한 방이 약함' },
   wave: { name: '물결 머리', short: '물결', react: '밀물', desc: '칠수록 한 방이 점점 강해짐' },
 };
+/** 머리별 짧은 이야기(12-04 사용자) — 머리 안내 팝업. 공격 성격이 이야기에서 읽히게. 위키는 같은 내용을 ~다 문체로. */
+export const GUILD_PART_LORE: Record<GuildPart, string> = {
+  crown: '다섯 머리 중 맏이예요. 금관을 쓰고 다른 머리들을 이끌어요.',
+  ice: '입김이 닿는 곳마다 물안개가 얼어요. 얼음 비늘에 공격이 자주 미끄러지지만, 제대로 맞으면 크게 들어가요.',
+  bolt: '머리 위로 늘 먹구름을 몰고 다녀요. 빈틈이 잘 안 보이지만, 한 번 맞으면 크게 흔들려요.',
+  stone: '온몸에 바위가 붙어 있는 머리예요. 공격은 잘 들어가지만 단단해서 피해가 적어요.',
+  wave: '가장 어린 머리예요. 맞을수록 화가 나서 물살이 거세지고, 그만큼 빈틈도 커져요.',
+};
 export function isGuildPart(v: unknown): v is GuildPart {
   return typeof v === 'string' && (GUILD_PARTS as readonly string[]).includes(v);
 }

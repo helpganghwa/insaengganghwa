@@ -82,6 +82,14 @@ const extraHit: Record<string, string> = {
   stone: `×${GUILD_EXTRA.stone.mult(0)}`,
   wave: `×${GUILD_EXTRA.wave.mult(0)}부터 점점 세져 ×${Math.round(GUILD_EXTRA.wave.mult(9) * 100) / 100}`,
 };
+/** 머리별 짧은 이야기(12-04) — 보스 화면 머리 안내(GUILD_PART_LORE)와 같은 내용을 위키 문체로. */
+const karnasLore: Record<string, string> = {
+  crown: '다섯 머리 중 맏이로, 금관을 쓰고 다른 머리들을 이끈다.',
+  ice: '입김이 닿는 곳마다 물안개가 언다. 얼음 비늘에 공격이 자주 미끄러지지만 제대로 맞으면 크게 들어간다.',
+  bolt: '머리 위로 늘 먹구름을 몰고 다닌다. 빈틈이 잘 안 보이지만 한 번 맞으면 크게 흔들린다.',
+  stone: '온몸에 바위가 붙어 있다. 공격은 잘 들어가지만 단단해서 피해가 적다.',
+  wave: '가장 어린 머리다. 맞을수록 화가 나서 물살이 거세지고 그만큼 빈틈도 커진다.',
+};
 const n = (v: number) => v.toLocaleString('ko-KR');
 
 export default function Doc() {
@@ -256,6 +264,11 @@ export default function Doc() {
       <H2 id="karnas-heads">다섯 머리</H2>
       <UL>
         <LI>머리마다 급류의 성공 확률과 피해가 다르다.</LI>
+        {GUILD_PARTS.map((p) => (
+          <LI key={p}>
+            <b>{GUILD_PART_LABEL[p].name}</b>: {karnasLore[p]}
+          </LI>
+        ))}
       </UL>
       <Tbl
         head={['머리', '성공 확률(1→10번째)', '급류 한 방']}
