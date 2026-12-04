@@ -736,52 +736,86 @@ function GuildRunsList({ rows, today }: { rows: GuildRunRow[]; today: string }) 
 }
 
 /** 머리 고르기 전 — 다섯 머리 한눈에(페이즈·1등 길드·우리 순위·우리 피해). 누르면 그 머리를 고른다. */
+/** 머리 고유 색(12-04 사용자: F안 막대 경주) — 이름·막대·테두리에 쓴다. */
+const HEAD_COLOR: Record<GuildPart, string> = { crown: '#f5d76e', ice: '#a9d8ff', bolt: '#c9a8ff', stone: '#d9c9ac', wave: '#5fd3c6' };
+const BAR_ALPHA = ['59', '3d', '2b'];
+
 function HeadList({ d, onPick }: { d: GuildBossDetail; onPick: (p: GuildPart) => void }) {
   const gid = d.me?.guildId ?? null;
-  // 머리 고르기 전 — 머리마다 1~3위 길드만(12-04 사용자: 머리 그림 칸·우리 순위 따로 표시·통합 순위 삭제).
+  // 머리별 피해 경주(12-04 사용자 F안 + 정보 보강): 머리마다 1~3위 길드를 머리 색 막대로, 문양·피해·지금 기준 보상까지.
   return (
-    <Tablet className="!px-0 !pb-0">
-      <div className="flex items-baseline justify-between gap-2 px-3 py-2 leading-none">
-        <span className="text-[11px] font-bold tracking-widest text-slate-400">머리별 순위</span>
-        <span className="text-[10px] text-slate-500">길드 피해 기준</span>
+    <div className="px-3">
+      <div className="flex items-baseline justify-between gap-2 pb-2.5">
+        <b className="text-[14px] font-extrabold text-slate-100">머리별 순위</b>
+        <span className="text-[10.5px] text-slate-400">보상은 지금 기준 · 눌러서 머리 고르기</span>
       </div>
-      <ul className="border-t border-slate-800/80">
+      <ul className="space-y-2.5">
         {d.parts.map((v) => {
+          const c = HEAD_COLOR[v.part];
           const top3 = d.fogged ? [] : v.standings.filter((x) => x.rank != null && x.rank <= 3);
+          const max = Math.max(1, top3[0]?.damage ?? 1);
+          const pct = d.status === 'left' ? 100 : Math.min(100, Math.round((v.into / Math.max(1, v.need)) * 100));
           return (
-            <li key={v.part} className="border-b border-slate-800/70 last:border-b-0">
-              <button type="button" onClick={() => onPick(v.part)} className="block w-full px-3 py-2 text-left active:bg-white/5">
-                <span className="flex items-center gap-1.5">
-                  <b className="text-[12.5px] font-extrabold text-slate-50">{GUILD_PART_LABEL[v.part].name}</b>
-                  <span className="text-[11px] font-bold text-emerald-300">{v.stage}페이즈</span>
-                  <span className="ml-auto text-[10px] text-slate-500">
-                    누적 <b className={`${NUM.className} text-[11.5px] text-slate-300`}>{man(v.total)}</b>
+            <li key={v.part}>
+              <button
+                type="button"
+                onClick={() => onPick(v.part)}
+                className="block w-full overflow-hidden rounded-xl border bg-[#17191e] text-left active:scale-[.99]"
+                style={{ borderColor: `${c}40`, backgroundImage: `linear-gradient(135deg, ${c}1f, transparent 45%)` }}
+              >
+                <span className="flex items-center gap-1.5 px-3 pt-2.5">
+                  <b className="text-[14.5px] font-extrabold" style={{ color: c }}>
+                    {GUILD_PART_LABEL[v.part].name}
+                  </b>
+                  <span className="rounded-md bg-white/[.07] px-1.5 py-px text-[11px] font-bold text-slate-100">{v.stage}페이즈</span>
+                  <span className="ml-auto text-[11px] text-slate-400">
+                    누적 <b className="text-[12px] text-slate-100">{man(v.total)}</b>
                   </span>
-                  <span className="text-[14px] text-slate-600">›</span>
+                  <span className="text-[15px] leading-none text-slate-500">›</span>
                 </span>
-                {d.fogged ? (
-                  <span className="mt-1 block text-[11px] text-slate-400">물안개로 순위가 가려졌어요</span>
-                ) : top3.length === 0 ? (
-                  <span className="mt-1 block text-[11px] text-slate-500">아직 공격한 길드가 없어요</span>
-                ) : (
-                  <span className="mt-1 flex flex-col gap-0.5">
-                    {top3.map((x) => (
-                      <span key={x.guildId} className="flex items-center gap-2">
-                        <span className="w-5 shrink-0 text-center text-[13px]">{MEDAL[(x.rank ?? 1) - 1]}</span>
-                        <span className="min-w-0 flex-1">
-                          <GuildName g={d.guilds[x.guildId]} id={x.guildId} me={x.guildId === gid} />
-                        </span>
-                        <span className={`${NUM.className} shrink-0 text-[12px] text-slate-100`}>{man(x.damage)}</span>
-                      </span>
-                    ))}
+                <span className="mt-0.5 flex items-center gap-2 px-3">
+                  <span className="min-w-0 flex-1 truncate text-[11px] text-slate-400">{GUILD_PART_LABEL[v.part].desc}</span>
+                  <span className="h-1 w-16 shrink-0 overflow-hidden rounded-full bg-black/50" aria-hidden>
+                    <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: c }} />
                   </span>
-                )}
+                </span>
+                <span className="mt-2 flex flex-col gap-1 px-2 pb-2.5">
+                  {d.fogged ? (
+                    <span className="px-1 py-1.5 text-[12px] text-slate-400">물안개로 순위가 가려졌어요</span>
+                  ) : top3.length === 0 ? (
+                    <span className="px-1 py-1.5 text-[12px] text-slate-500">아직 공격한 길드가 없어요. 1등 보상 💎{n(v.prize[0]?.diamond ?? 0)} 📦{n(v.prize[0]?.boxes ?? 0)}</span>
+                  ) : (
+                    top3.map((x, i) => {
+                      const g = d.guilds[x.guildId];
+                      const me = x.guildId === gid;
+                      const pz = v.prize[(x.rank ?? 1) - 1];
+                      return (
+                        <span key={x.guildId} className="relative flex h-[34px] items-center overflow-hidden rounded-lg bg-black/30">
+                          <span className="absolute inset-y-0 left-0 rounded-lg" style={{ width: `${Math.max(6, Math.round((x.damage / max) * 100))}%`, background: `${c}${BAR_ALPHA[i]}` }} />
+                          {me ? <span className="absolute inset-0 rounded-lg ring-1 ring-emerald-400/70 ring-inset" /> : null}
+                          <span className="relative flex w-full items-center gap-1.5 px-2">
+                            <span className="w-5 shrink-0 text-center text-[14px]">{MEDAL[i]}</span>
+                            <GuildBadge emblemUrl={g?.emblemUrl ?? null} emblemColor={g?.emblemColor ?? null} size={20} />
+                            <span className={`min-w-0 flex-1 truncate text-[13px] font-extrabold drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] ${me ? 'text-emerald-200' : 'text-white'}`}>{g?.name ?? '사라진 길드'}</span>
+                            {me ? <span className="shrink-0 rounded bg-emerald-500/30 px-1 text-[9px] font-black text-emerald-100">우리</span> : null}
+                            <span className="shrink-0 text-[13px] font-extrabold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">{man(x.damage)}</span>
+                            {pz ? (
+                              <span className="w-[86px] shrink-0 text-right text-[11px] leading-tight font-bold">
+                                <span className="text-sky-200">💎{n(pz.diamond)}</span> <span className="text-amber-100">📦{n(pz.boxes)}</span>
+                              </span>
+                            ) : null}
+                          </span>
+                        </span>
+                      );
+                    })
+                  )}
+                </span>
               </button>
             </li>
           );
         })}
       </ul>
-    </Tablet>
+    </div>
   );
 }
 
