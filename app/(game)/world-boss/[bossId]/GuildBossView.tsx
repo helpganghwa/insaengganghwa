@@ -154,19 +154,22 @@ function HydraStage({
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={bgSrc} alt="" className="absolute inset-0 h-full w-full scale-[1.06] object-cover" style={{ ...PIX, filter: 'brightness(.5) saturate(.45)' }} />
       <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(2,6,23,.65)_0%,transparent_24%,transparent_72%,rgba(2,6,23,.9)_100%)]" />
-      <div className={`absolute bottom-0 ${ended ? 'opacity-50 grayscale' : ''}`} style={{ left, width: BOSS, height: BOSS }}>
-        <div className={`wbg-idle wbg-fade absolute inset-0 transition-[filter] duration-200 ${sel && dimOthers ? 'wbg-dim' : 'wbg-lit'}`} style={{ backgroundImage: `url(${fx.idle})` }} />
-        {sel ? (
-          <>
-            {/* 고른 머리 밝게(부드러운 마스크 — 목 아래로 흐려짐) */}
-            <div key={`m${sel}`} className="wbg-idle wbg-mask absolute inset-0" style={{ backgroundImage: `url(${fx.idle})`, WebkitMaskImage: `url(${fx.masks[sel]})`, maskImage: `url(${fx.masks[sel]})` }} />
-            {/* 금빛 윤곽선 — 그림이 배경과 맞닿는 곳만(정확한 테두리) */}
-            <div key={`o${sel}`} className="wbg-idle wbg-outline absolute inset-0" style={{ backgroundImage: `url(${fx.outlines[sel]})` }} />
-          </>
-        ) : null}
-        {hover && hover !== sel ? (
-          <div key={`h${hover}`} className="wbg-idle wbg-mask wbg-hover pointer-events-none absolute inset-0" style={{ backgroundImage: `url(${fx.idle})`, WebkitMaskImage: `url(${fx.masks[hover]})`, maskImage: `url(${fx.masks[hover]})` }} />
-        ) : null}
+      <div className="absolute bottom-0" style={{ left, width: BOSS, height: BOSS }}>
+        {/* 종료 뒤엔 보스 그림만 흐리게 — 머리 위 1위 길드·페이즈 표시는 또렷하게 둔다(12-05 사용자). */}
+        <div className={`absolute inset-0 ${ended ? 'opacity-50 grayscale' : ''}`}>
+          <div className={`wbg-idle wbg-fade absolute inset-0 transition-[filter] duration-200 ${sel && dimOthers ? 'wbg-dim' : 'wbg-lit'}`} style={{ backgroundImage: `url(${fx.idle})` }} />
+          {sel ? (
+            <>
+              {/* 고른 머리 밝게(부드러운 마스크 — 목 아래로 흐려짐) */}
+              <div key={`m${sel}`} className="wbg-idle wbg-mask absolute inset-0" style={{ backgroundImage: `url(${fx.idle})`, WebkitMaskImage: `url(${fx.masks[sel]})`, maskImage: `url(${fx.masks[sel]})` }} />
+              {/* 금빛 윤곽선 — 그림이 배경과 맞닿는 곳만(정확한 테두리) */}
+              <div key={`o${sel}`} className="wbg-idle wbg-outline absolute inset-0" style={{ backgroundImage: `url(${fx.outlines[sel]})` }} />
+            </>
+          ) : null}
+          {hover && hover !== sel ? (
+            <div key={`h${hover}`} className="wbg-idle wbg-mask wbg-hover pointer-events-none absolute inset-0" style={{ backgroundImage: `url(${fx.idle})`, WebkitMaskImage: `url(${fx.masks[hover]})`, maskImage: `url(${fx.masks[hover]})` }} />
+          ) : null}
+        </div>
         {flags
           ? GUILD_PARTS.map((p) => {
               const v = d.parts.find((x) => x.part === p)!;
