@@ -685,7 +685,6 @@ html.ig-modal-open [data-app-shell] .animate-pulse, html.ig-modal-open [data-app
 .wbg-headhit { filter: brightness(2.4) saturate(.4) !important; }
 /* 물안개(마감 3시간 전) — 다른 길드 줄은 안개에 묻히고 우리 길드 줄만 위에 뜬다. */
 .wbg-fogrow-hide > * { filter: blur(6px); opacity: .5; }
-.wbg-fogbanner { font-size: 24px; letter-spacing: .3em; text-shadow: 0 2px 10px rgba(0, 0, 0, .8), 0 0 24px rgba(226, 232, 240, .5); }
 .wbg-live { animation: wbg-nb 1s ease-in-out infinite; }
 .wbg-brace { animation: wbg-brace .22s ease-out; transform-origin: 50% 60%; }
 @keyframes wbg-brace { 40% { transform: scale(.975) translateY(3px); } }

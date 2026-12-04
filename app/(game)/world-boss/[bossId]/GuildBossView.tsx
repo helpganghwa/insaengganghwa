@@ -213,15 +213,7 @@ function HydraStage({
         ) : null}
         {children}
       </div>
-      {fog ? (
-        <>
-          <FogLayer className="z-[6]" />
-          <div className="pointer-events-none absolute inset-x-0 bottom-12 z-[7] text-center">
-            <div className="wbg-fogbanner font-black text-slate-50">물안개</div>
-            <div className="text-[11px] font-bold text-slate-200 [text-shadow:0_1px_3px_#000]">순위는 마감 뒤에 걷혀요</div>
-          </div>
-        </>
-      ) : null}
+      {fog ? <FogLayer className="z-[6]" /> : null}
       {top}
     </div>
   );
@@ -1583,7 +1575,7 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
                 </div>
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-[11px] font-bold text-slate-400">{k + 1}번째 급류 · 한 방 약</div>
+                <div className="text-[11px] font-bold text-slate-400">{k + 1}번째 급류 · 예상 피해</div>
                 <div className="font-mono text-[18px] font-black text-slate-50">{man(s.power * e.mult(k) * (1 - e.miss))}</div>
                 <div className="text-[10.5px] text-slate-400">반격 당하면 쌓인 급류 데미지를 잃어요</div>
               </div>
