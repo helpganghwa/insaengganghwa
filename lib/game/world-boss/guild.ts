@@ -2,7 +2,7 @@
  * 길드 쟁탈 월드보스(오두룡 카르나스, docs/WORLD-BOSS-GUILD.md) 규칙 — 순수 모듈(서버·화면·테스트가 같이 쓴다).
  * 수치는 2026-12-01 사용자 확정(부위 1페이즈 체력·배율은 스테이징에서 조정).
  */
-import { soloPhaseFor } from './solo';
+import { WEAK_SLOTS, type WeakSlot, parseWeak, piecePower } from './weak';
 
 export const GUILD_PARTS = ['crown', 'ice', 'bolt', 'stone', 'wave'] as const;
 export type GuildPart = (typeof GUILD_PARTS)[number];
@@ -77,7 +77,8 @@ export function guildHitsScore(hits: readonly GuildExtraHit[]): number {
 }
 
 // ── 부위 페이즈 ──────────────────────────────────────────────────────────────
-export const GUILD_PART_BASE_HP = 3_000_000;
+/** 머리 1페이즈 체력 — 12-04 머리별 추천 장비(+100%)로 늘어나는 피해만큼 1.5배(300만 → 450만, 보상 총량 유지). */
+export const GUILD_PART_BASE_HP = 4_500_000;
 export const GUILD_PART_GROWTH = 1.1;
 /** 부위 크기 배율 — 페이즈 하나에 ×1.127(체력 ×1.1보다 빠르게, 몰아치기 유도, 12-01). */
 export const GUILD_PART_VALUE_GROWTH = 1.127;
@@ -104,21 +105,20 @@ export function guildPartValue(total: number): number {
 }
 
 // ── 순위 ────────────────────────────────────────────────────────────────────
-export const GUILD_RANK_WEIGHTS: readonly number[] = [1, 0.4, 0.2, 0.1, 0.05];
-/** 부위 순위에 들려면 그 부위 피해의 5% 이상. */
-export const GUILD_RANK_MIN_SHARE = 0.05;
+/** 머리 순위 점수 — 10위까지 완만하게(12-04 사용자: 1~5등 → 1~10등, 5% 하한 삭제). */
+export const GUILD_RANK_WEIGHTS: readonly number[] = [1, 0.6, 0.4, 0.3, 0.22, 0.16, 0.12, 0.09, 0.06, 0.04];
 
 /** 한 부위의 길드 기록. at = 마지막으로 피해를 넣은 시각(ms) — 동점이면 먼저 도달한 길드가 위. */
 export type GuildPartRow = { guildId: string; damage: number; at: number };
 export type GuildPartStanding = { guildId: string; damage: number; rank: number | null };
 
-/** 한 부위의 순위 — 5% 미만은 rank null(순위 밖). 순서는 피해 내림차순. */
+/** 한 부위의 순위 — 피해가 있으면 순위에 들고, 10위 밖은 rank null. 순서는 피해 내림차순. */
 export function rankPart(rows: readonly GuildPartRow[]): GuildPartStanding[] {
   const total = rows.reduce((a, r) => a + r.damage, 0);
   const sorted = [...rows].filter((r) => r.damage > 0).sort((a, b) => b.damage - a.damage || a.at - b.at || (a.guildId < b.guildId ? -1 : 1));
   let rank = 0;
   return sorted.map((r) => {
-    const ok = total > 0 && r.damage >= total * GUILD_RANK_MIN_SHARE && rank < GUILD_RANK_WEIGHTS.length;
+    const ok = total > 0 && rank < GUILD_RANK_WEIGHTS.length;
     if (ok) rank++;
     return { guildId: r.guildId, damage: r.damage, rank: ok ? rank : null };
   });
@@ -141,9 +141,43 @@ export function guildScores(parts: Partial<Record<GuildPart, readonly GuildPartR
 // ── 보상 ────────────────────────────────────────────────────────────────────
 export const GUILD_POOL_PER_PHASE = { diamond: 1_500, boxes: 150 } as const;
 
-/** 서버 페이즈 = 모든 부위 피해 합을 여왕과 같은 막대(1,000만 × 1.1)로 센 정수 페이즈. */
+/** 서버 페이즈 1페이즈 체력 — 12-04 추천 장비 보너스만큼 1.5배(1,000만 → 1,500만), 페이즈마다 ×1.1. */
+export const GUILD_SERVER_PHASE_BASE_HP = 15_000_000;
+export const GUILD_SERVER_PHASE_GROWTH = 1.1;
+export function guildServerPhaseFor(totalDamage: number): { stage: number; into: number; need: number } {
+  let rest = Math.max(0, Math.floor(totalDamage));
+  let stage = 0;
+  const hp = (n: number) => Math.round(GUILD_SERVER_PHASE_BASE_HP * GUILD_SERVER_PHASE_GROWTH ** (n - 1));
+  while (stage < 10_000) {
+    const need = hp(stage + 1);
+    if (rest < need) return { stage, into: rest, need };
+    rest -= need;
+    stage++;
+  }
+  return { stage, into: 0, need: hp(stage + 1) };
+}
+/** 서버 페이즈 = 모든 머리 피해 합으로 센 정수 페이즈(보상 총량의 배수). */
 export function guildServerPhase(totalDamage: number): number {
-  return soloPhaseFor(totalDamage).stage;
+  return guildServerPhaseFor(totalDamage).stage;
+}
+
+// ── 머리별 추천 장비(12-04 사용자) ────────────────────────────────────────────
+/** 머리마다 부위별 추천 장비 수(나타날 때 뽑아 보스 행 weak 칼럼에 머리 순서대로 5묶음). */
+export const GUILD_REC_PER_SLOT = 5;
+/** 그 머리 추천 장비를 장착한 부위 보너스(+100%) — 아바타 보너스(+50%)와 합산, 불사조 약점과 같은 식(piecePower). */
+export const GUILD_REC_BONUS = 1.0;
+export type GuildRecSet = Record<WeakSlot, readonly string[]>;
+/** 보스 행 weak(jsonb) → 그 머리 추천 장비. 옛 행(추천 장비 없음)은 빈 묶음. */
+export function guildRecOf(weak: unknown, part: GuildPart): GuildRecSet {
+  const set = parseWeak(weak)[GUILD_PARTS.indexOf(part)];
+  return set ?? { weapon: [], armor: [], accessory: [] };
+}
+export function guildRecHas(rec: GuildRecSet, slot: string, code: string): boolean {
+  return (WEAK_SLOTS as readonly string[]).includes(slot) && rec[slot as WeakSlot].includes(code);
+}
+/** 부위 하나의 카르나스 전투력 — 서버(공격 첫 타)·화면(공격 준비)이 같은 식. */
+export function guildPiecePower(cp: number, avatarMatch: boolean, hasAvatar: boolean, rec: boolean): number {
+  return piecePower(cp, avatarMatch, hasAvatar, rec, GUILD_REC_BONUS);
 }
 export function guildPool(serverPhase: number): { diamond: number; boxes: number } {
   return { diamond: serverPhase * GUILD_POOL_PER_PHASE.diamond, boxes: serverPhase * GUILD_POOL_PER_PHASE.boxes };

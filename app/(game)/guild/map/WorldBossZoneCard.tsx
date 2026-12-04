@@ -10,6 +10,7 @@ import { Ticker } from '@/components/Ticker';
 import { WorldBossSprite } from '@/components/WorldBossSprite';
 import { assetUrl } from '@/lib/asset-versions';
 import { worldBossBgUrl, worldBossIsGuild, worldBossIsSolo, worldBossSpriteUrl } from '@/lib/game/world-boss/bosses';
+import { guildPool } from '@/lib/game/world-boss/guild';
 
 type Common = { name: string; /** 보스 종류 코드 — 그림·배경. */ bossCode: string; stage: number; lootDiamond: number; lootBoxes: number; href: string; traits?: { code: string; name: string }[] };
 
@@ -69,7 +70,7 @@ export function WorldBossZoneCard(
           )}
         </span>
         <span className={`text-[18px] font-black leading-none [text-shadow:0_1px_3px_#000] ${left ? 'text-zinc-300' : C.num}`}>
-          {left ? `최종 ${phase}페이즈` : guild ? `서버 ${phase}페이즈` : `${phase}페이즈`}
+          {guild ? `${left ? '최종 ' : '누적 '}💎${guildPool(phase).diamond.toLocaleString('ko-KR')}` : left ? `최종 ${phase}페이즈` : `${phase}페이즈`}
         </span>
         <Ticker intervalMs={60_000}>
           {(now) => (

@@ -35,7 +35,9 @@ import {
   GUILD_PARTS,
   GUILD_PART_LABEL,
   GUILD_POOL_PER_PHASE,
-  GUILD_RANK_MIN_SHARE,
+  GUILD_RANK_WEIGHTS,
+  GUILD_REC_BONUS,
+  GUILD_REC_PER_SLOT,
   GUILD_RUNS_PER_DAY,
 } from '@/lib/game/world-boss/guild';
 import { worldBossKind } from '@/lib/game/world-boss/bosses';
@@ -240,7 +242,8 @@ export default function Doc() {
       <UL>
         <LI>길드끼리 누가 더 많은 피해를 넣는지 겨루는 보스다. 나타나면 {fmtInt(karnasHours)}시간 머문다.</LI>
         <LI><DocLink slug="guild">길드</DocLink>원이면 누구나 하루 {fmtInt(GUILD_RUNS_PER_DAY)}번 공격할 수 있다.</LI>
-        <LI>전투력은 위의 월드보스 전투력과 같고 약점은 없다. 그날 첫 공격 때 장착한 장비로 정해진다.</LI>
+        <LI>전투력은 위의 월드보스 전투력과 같고, 그날 첫 공격 때 장착한 장비로 정해진다.</LI>
+        <LI>머리마다 부위별 추천 장비가 {fmtInt(GUILD_REC_PER_SLOT)}개씩 있다. 그 머리를 칠 때 추천 장비를 장착한 부위는 +{bpPct(GUILD_REC_BONUS * 10_000)}다.</LI>
       </UL>
 
       <H2 id="karnas-attack">급류 공격</H2>
@@ -262,10 +265,10 @@ export default function Doc() {
 
       <H2 id="karnas-reward">순위와 보상</H2>
       <UL>
-        <LI>머리마다 피해를 많이 넣은 길드 순으로 순위가 매겨진다(그 머리 피해의 {bpPct(GUILD_RANK_MIN_SHARE * 10_000)} 이상). 페이즈가 높은 머리일수록 순위 점수가 크다.</LI>
+        <LI>머리마다 피해를 많이 넣은 길드 순으로 {fmtInt(GUILD_RANK_WEIGHTS.length)}위까지 순위 점수를 받는다. 페이즈가 높은 머리일수록 점수가 크다.</LI>
         <LI>마감 {fmtInt(Math.round(GUILD_FOG_MS / 3_600_000))}시간 전부터는 물안개가 껴서 다른 길드와 우리 길드의 순위가 가려진다.</LI>
         <LI>
-          마감되면 서버 페이즈 × 💎{n(GUILD_POOL_PER_PHASE.diamond)} 📦{n(GUILD_POOL_PER_PHASE.boxes)}을 길드 순위 점수 비율대로 나눠{' '}
+          모든 길드의 피해가 일정량 쌓일 때마다 누적 보상이 💎{n(GUILD_POOL_PER_PHASE.diamond)} 📦{n(GUILD_POOL_PER_PHASE.boxes)}씩 늘어난다. 마감되면 누적 보상을 길드 순위 점수 비율대로 나눠{' '}
           <DocLink slug="conquest" hash="tax">길드 세금</DocLink>으로 받는다.
         </LI>
       </UL>

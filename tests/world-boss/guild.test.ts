@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   GUILD_PARTS,
   GUILD_PART_BASE_HP,
+  guildPiecePower,
+  guildRecOf,
+  GUILD_RANK_WEIGHTS,
   guildPartPhase,
   guildPartValue,
   guildPool,
@@ -96,32 +99,22 @@ describe('부위 페이즈·크기', () => {
     expect(guildPartPhase(GUILD_PART_BASE_HP).stage).toBe(1);
   });
   it('크기는 체력보다 빨리 커진다(피해 2배 → 크기 2배 초과)', () => {
-    const a = guildPartValue(100_000_000);
-    const b = guildPartValue(200_000_000);
+    const a = guildPartValue(150_000_000);
+    const b = guildPartValue(300_000_000);
     expect(b / a).toBeGreaterThan(2);
     expect(guildPartValue(0)).toBe(0);
   });
 });
 
 describe('부위 순위', () => {
-  it('5% 미만은 순위 밖, 5등까지만', () => {
-    const rows = [
-      { guildId: 'A', damage: 600, at: 1 },
-      { guildId: 'B', damage: 200, at: 1 },
-      { guildId: 'C', damage: 100, at: 1 },
-      { guildId: 'D', damage: 60, at: 1 },
-      { guildId: 'E', damage: 30, at: 1 }, // 3% → 순위 밖
-      { guildId: 'F', damage: 10, at: 1 },
-    ];
+  it('피해가 있으면 순위에 들고(5% 하한 없음, 12-04), 10등까지만', () => {
+    const rows = Array.from({ length: 12 }, (_, i) => ({ guildId: `G${i + 1}`, damage: 1_000 - i * 80, at: 1 }));
+    rows.push({ guildId: 'Z', damage: 0, at: 1 }); // 피해 0은 아예 빠진다
     const r = rankPart(rows);
-    expect(r.map((x) => [x.guildId, x.rank])).toEqual([
-      ['A', 1],
-      ['B', 2],
-      ['C', 3],
-      ['D', 4],
-      ['E', null],
-      ['F', null],
-    ]);
+    expect(r).toHaveLength(12);
+    expect(r.slice(0, 10).map((x) => x.rank)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(r.slice(10).map((x) => x.rank)).toEqual([null, null]);
+    expect(GUILD_RANK_WEIGHTS).toEqual([1, 0.6, 0.4, 0.3, 0.22, 0.16, 0.12, 0.09, 0.06, 0.04]);
   });
   it('동점이면 먼저 도달한 길드가 위', () => {
     const r = rankPart([
@@ -136,7 +129,8 @@ describe('보상', () => {
   it('서버 페이즈 × 💎1,500 📦150', () => {
     expect(guildPool(23)).toEqual({ diamond: 34_500, boxes: 3_450 });
     expect(guildServerPhase(0)).toBe(0);
-    expect(guildServerPhase(10_000_000)).toBe(1);
+    expect(guildServerPhase(14_999_999)).toBe(0);
+    expect(guildServerPhase(15_000_000)).toBe(1); // 12-04: 1,000만 → 1,500만(추천 장비 +100%만큼)
   });
   it('점수 비율로 나누고 📦는 3의 배수, 합은 총량을 넘지 않는다', () => {
     const scores = guildScores({
@@ -160,5 +154,19 @@ describe('보상', () => {
   });
   it('점수가 없으면 몫도 없다', () => {
     expect(guildShares(new Map(), guildPool(10))).toEqual([]);
+  });
+});
+
+describe('머리별 추천 장비(12-04)', () => {
+  it('추천 장비는 그 부위 +100%, 아바타 장비와 합산', () => {
+    expect(guildPiecePower(1_000, false, false, false)).toBe(1_000);
+    expect(guildPiecePower(1_000, false, false, true)).toBe(2_000);
+    expect(guildPiecePower(1_000, true, true, false)).toBe(1_500);
+    expect(guildPiecePower(1_000, true, true, true)).toBe(2_500);
+  });
+  it('보스 행 weak의 머리 순서 묶음에서 그 머리 추천 장비를 읽는다, 옛 행은 빈 묶음', () => {
+    const weak = GUILD_PARTS.map((p, i) => ({ weapon: [`w${i}`], armor: [`a${i}`], accessory: [`c${i}`] }));
+    expect(guildRecOf(weak, 'bolt')).toEqual({ weapon: ['w2'], armor: ['a2'], accessory: ['c2'] });
+    expect(guildRecOf([], 'bolt')).toEqual({ weapon: [], armor: [], accessory: [] });
   });
 });

@@ -118,7 +118,9 @@ describe.skipIf(!T)('길드 쟁탈 월드보스 — 공격·정산(DB 통합)', 
   it('잘못된 부위·원정대 액션은 막힌다, 카르나스는 서버당 하나', async () => {
     expect(await code(step(T, 'hit', 'tail', 0))).toBe('BAD_REQUEST');
     expect(await code(step(T, 'jump', 'crown', 0))).toBe('BAD_REQUEST');
-    const r = await spawnWorldBossByAdmin({ serverId: S, zoneId: ZONE + 1, spawnAt: null, adminUserId: T, allowOverlap: true, allowNearMidnight: true, bossCode: 'hydra_karnas' });
+    // 출현 중 보스가 없는 구역으로(스테이징에 수동 테스트 보스가 떠 있으면 그 구역은 ZONE_BUSY가 먼저 나온다).
+    const [{ z }] = await q<{ z: number }>(sql`select z.id as z from zones z where z.server_id = ${S} and z.id <> ${ZONE} and not exists (select 1 from world_bosses b where b.zone_id = z.id and b.status in ('scheduled', 'active')) order by z.id limit 1`);
+    const r = await spawnWorldBossByAdmin({ serverId: S, zoneId: z, spawnAt: null, adminUserId: T, allowOverlap: true, allowNearMidnight: true, bossCode: 'hydra_karnas' });
     expect(r).toMatchObject({ ok: false, code: 'GUILD_BUSY' });
   }, 20_000);
 

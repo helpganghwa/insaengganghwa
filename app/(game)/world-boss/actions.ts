@@ -19,6 +19,7 @@ import { bestLoadoutOf, knownWeakOf, soloLoadoutForAvatar } from '@/lib/game/wor
 import { runSolo } from '@/lib/game/world-boss/solo-server';
 import { guildStep } from '@/lib/game/world-boss/guild-server';
 import { worldBossIsGuild } from '@/lib/game/world-boss/bosses';
+import { GUILD_REC_BONUS, guildRecOf, isGuildPart } from '@/lib/game/world-boss/guild';
 import { getSoloReplay } from '@/lib/game/world-boss/solo-queries';
 import { WORLD_BOSS_PARTY_MAX, parseWorldBossTraits, worldBossWeakBonus } from '@/lib/game/guild/balance';
 import { EquipError, equipItems } from '@/lib/game/equipment/equip';
@@ -449,13 +450,42 @@ export async function guildStepAction(bossId: string, input: { action: string; p
   }
 }
 
-/** 길드 보스 공격 준비 — 장착을 바꿔도 되는 보스인가(내 서버·출현 중·길드 보스). */
-async function guildPrepBoss(bossId: string, sid: number): Promise<WorldBossErrorCode | null> {
-  const [b] = (await db.execute(sql`select server_id, status, boss_code::text as code, (leave_at > now()) as alive from world_bosses where id = ${bossId}::bigint`)) as unknown as { server_id: number; status: string; code: string; alive: boolean }[];
-  if (!b || b.server_id !== sid || b.status === 'scheduled') return 'BOSS_NOT_FOUND';
-  if (!worldBossIsGuild(b.code)) return 'NOT_GUILD_BOSS';
-  if (b.status !== 'active' || !b.alive) return 'BOSS_NOT_ACTIVE';
-  return null;
+/** 길드 보스 공격 준비 — 장착을 바꿔도 되는 보스인가(내 서버·출현 중·길드 보스). 고른 머리의 추천 장비 코드도 함께(12-04). */
+async function guildPrepBoss(bossId: string, sid: number, part?: string): Promise<{ bad: WorldBossErrorCode } | { bad: null; rec: Set<string> }> {
+  const [b] = (await db.execute(sql`select server_id, status, boss_code::text as code, weak, (leave_at > now()) as alive from world_bosses where id = ${bossId}::bigint`)) as unknown as { server_id: number; status: string; code: string; weak: unknown; alive: boolean }[];
+  if (!b || b.server_id !== sid || b.status === 'scheduled') return { bad: 'BOSS_NOT_FOUND' };
+  if (!worldBossIsGuild(b.code)) return { bad: 'NOT_GUILD_BOSS' };
+  if (b.status !== 'active' || !b.alive) return { bad: 'BOSS_NOT_ACTIVE' };
+  const rec = part && isGuildPart(part) ? guildRecOf(b.weak, part) : null;
+  return { bad: null, rec: new Set(rec ? [...rec.weapon, ...rec.armor, ...rec.accessory] : []) };
+}
+
+/** 길드 보스 추천 장착 — 고른 머리의 추천 장비(+100%)·아바타 보너스까지 계산한 가장 센 조합(장비 3개 + 대표 아바타)으로 한 번에. */
+export async function guildEquipBestAction(bossId: string, part: string) {
+  const g = await gate();
+  if ('status' in g) return g;
+  if (!isId(bossId) || typeof part !== 'string' || !isGuildPart(part)) return err('BAD_REQUEST');
+  try {
+    const pb = await guildPrepBoss(bossId, g.sid, part);
+    if (pb.bad) return err(pb.bad);
+    const best = await bestLoadoutOf(g.sid, g.u, pb.rec, GUILD_REC_BONUS);
+    if (!best) return err('ALREADY_EQUIPPED');
+    const avatarId = best.avatarId;
+    await equipItems(g.u, best.ueids.map((id) => BigInt(id)), g.sid, avatarId
+      ? async (tx) => { if (!(await activateProfile(g.u, g.sid, avatarId, tx))) throw new AvatarGoneError(); }
+      : undefined);
+    after(() => grantEquipmentTitles(g.u, g.sid));
+    if (avatarId) {
+      revalidatePath('/me');
+      revalidatePath('/me/profiles');
+    }
+    rev(bossId);
+    return { status: 'success' as const };
+  } catch (e) {
+    if (e instanceof AvatarGoneError) { rev(bossId); return err('AVATAR_GONE'); }
+    if (e instanceof EquipError) return err(e.code === 'SLOT_TAKEN' ? 'SLOT_TAKEN' : 'UNKNOWN');
+    return fail(e, 'guildEquipBest');
+  }
 }
 
 /** 길드 보스 공격 준비에서 장비 한 칸 바꾸기(여왕 준비 화면과 같은 방식). 장착은 게임 전체에 적용된다. */
@@ -464,8 +494,8 @@ export async function guildEquipAction(bossId: string, ueid: string) {
   if ('status' in g) return g;
   if (!isId(bossId) || !isId(ueid)) return err('BOSS_NOT_FOUND');
   try {
-    const bad = await guildPrepBoss(bossId, g.sid);
-    if (bad) return err(bad);
+    const pb = await guildPrepBoss(bossId, g.sid);
+    if (pb.bad) return err(pb.bad);
     await equipItems(g.u, [BigInt(ueid)], g.sid);
     after(() => grantEquipmentTitles(g.u, g.sid));
     rev(bossId);
@@ -477,14 +507,14 @@ export async function guildEquipAction(bossId: string, ueid: string) {
 }
 
 /** 길드 보스 아바타 고르기 — 그 아바타를 대표로 하고, 그 아바타 기준 가장 센 장비로 함께 맞춘다(한 트랜잭션, 여왕과 같은 흐름). */
-export async function guildPickAvatarAction(bossId: string, profileId: string) {
+export async function guildPickAvatarAction(bossId: string, profileId: string, part?: string) {
   const g = await gate();
   if ('status' in g) return g;
   if (!isId(bossId) || !isUuid(profileId)) return err('BOSS_NOT_FOUND');
   try {
-    const bad = await guildPrepBoss(bossId, g.sid);
-    if (bad) return err(bad);
-    const plan = await soloLoadoutForAvatar(g.sid, g.u, profileId, null);
+    const pb = await guildPrepBoss(bossId, g.sid, part);
+    if (pb.bad) return err(pb.bad);
+    const plan = await soloLoadoutForAvatar(g.sid, g.u, profileId, null, pb.rec);
     if (!plan) { rev(bossId); return err('AVATAR_GONE'); }
     await equipItems(g.u, plan.ueids.map((id) => BigInt(id)), g.sid, plan.activate
       ? async (tx) => { if (!(await activateProfile(g.u, g.sid, profileId, tx))) throw new AvatarGoneError(); }

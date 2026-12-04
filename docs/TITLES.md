@@ -229,7 +229,7 @@ type TitleDef = {
 
 ### 오두룡 카르나스 (2026-12-04)
 
-길드끼리 겨루는 세 번째 월드보스(docs/WORLD-BOSS-GUILD.md)에 맞춰 14종을 더한다(이름·조건 시안 SX5QpTSxttDEghF6DcfTLr, 효과 시안 JAiWVoRUF8zDe3R429ABw9 확정). 정의 640 → **654종**. 팔레트는 물·안개 청록과 머리별 색(왕관 금 · 서리 얼음빛 · 번개 보라 · 바위 돌빛 · 물결 청록). 새 효과 kmist·krapid·kbrake·kstreak·kbubble·ksplash·kfive·kpool·kpoolgold·kcrown·kfrost·kbolt·kstone·kwave·ksov, 파티클 kbubble(`components/title-fx.css` 끝). 판정 원천은 `world_boss_guild_hits`(하루 한 행: `extra` 급류 jsonb — `{x:true,l}`이 반격과 잃은 급류, `ended` stop·max·counter·midnight·settle, `power` 그날 전투력)와 정산된 보스(`status='left'`)의 `world_boss_guild_parts`(머리별 길드 피해 — 1등은 `rankPart`와 같은 순서: 피해 내림차순 → 먼저 넣은 길드 → 길드 id, 머리 피해의 5% 이상). 지금 캐릭터 생성 이후 공격만 센다. 표가 없으면 0으로 판정(judge `wbh` 쿼리, 다른 월드보스 쿼리와 분리). 정산 코드는 건드리지 않는다 — 칭호 화면 진입 판정에서 발견된다.
+길드끼리 겨루는 세 번째 월드보스(docs/WORLD-BOSS-GUILD.md)에 맞춰 14종을 더한다(이름·조건 시안 SX5QpTSxttDEghF6DcfTLr, 효과 시안 JAiWVoRUF8zDe3R429ABw9 확정). 정의 640 → **654종**. 팔레트는 물·안개 청록과 머리별 색(왕관 금 · 서리 얼음빛 · 번개 보라 · 바위 돌빛 · 물결 청록). 새 효과 kmist·krapid·kbrake·kstreak·kbubble·ksplash·kfive·kpool·kpoolgold·kcrown·kfrost·kbolt·kstone·kwave·ksov, 파티클 kbubble(`components/title-fx.css` 끝). 판정 원천은 `world_boss_guild_hits`(하루 한 행: `extra` 급류 jsonb — `{x:true,l}`이 반격과 잃은 급류, `ended` stop·max·counter·midnight·settle, `power` 그날 전투력)와 정산된 보스(`status='left'`)의 `world_boss_guild_parts`(머리별 길드 피해 — 1등은 `rankPart`와 같은 순서: 피해 내림차순 → 먼저 넣은 길드 → 길드 id). 지금 캐릭터 생성 이후 공격만 센다. 표가 없으면 0으로 판정(judge `wbh` 쿼리, 다른 월드보스 쿼리와 분리). 정산 코드는 건드리지 않는다 — 칭호 화면 진입 판정에서 발견된다.
 
 | 코드 | 이름 | 조건 | 종류 | 연출 |
 |---|---|---|---|---|

@@ -34,7 +34,7 @@ export default async function WorldBossPage({ params }: { params: Promise<{ boss
         <GuildBossView
           detail={detail}
           bgSrc={assetUrl(worldBossBgUrl(guild.bossCode))}
-          fx={{ idle: assetUrl(worldBossAnimUrl(guild.bossCode)), masks: HYDRA_MASKS_URL, outlines: HYDRA_OUTLINES_URL }}
+          fx={{ idle: assetUrl(worldBossAnimUrl(guild.bossCode)), sprite: assetUrl(worldBossSpriteUrl(guild.bossCode)), masks: HYDRA_MASKS_URL, outlines: HYDRA_OUTLINES_URL }}
           bossName={worldBossName(guild.bossCode)}
         />
       </>

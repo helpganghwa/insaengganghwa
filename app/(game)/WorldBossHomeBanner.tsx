@@ -13,6 +13,7 @@ import { GuildBadge } from '@/components/GuildBadge';
 import { WorldBossSprite } from '@/components/WorldBossSprite';
 import { assetUrl } from '@/lib/asset-versions';
 import { worldBossBgUrl, worldBossIsGuild, worldBossIsSolo } from '@/lib/game/world-boss/bosses';
+import { guildPool } from '@/lib/game/world-boss/guild';
 import { WORLD_BOSS_BANNER_COOKIE, WORLD_BOSS_BANNER_COOKIE_MAX, parseClosedBossIds } from '@/lib/game/world-boss/home-banner';
 
 /**
@@ -63,6 +64,12 @@ const isClosed = (id: string) => closedIds().includes(id);
  * 보스가 둘 이상이면 배너를 좌우로 넘긴다(11-14 사용자) — 홈 캐러셀과 같은 Swiper·점 표시, 자동 넘김 없음.
  * 하나를 닫으면 그 슬라이드만 빠지고 나머지는 남는다. ✕가 모서리 밖에 걸치므로 슬라이드 안쪽에 그만큼 여백을 두고 바깥으로 당긴다.
  */
+/** 카르나스 누적 보상(12-04: '서버 N페이즈' 대신) — 서버 페이즈 × 페이즈당 보상. */
+const poolText = (stage: number) => {
+  const p = guildPool(stage);
+  return `💎${p.diamond.toLocaleString('ko-KR')} 📦${p.boxes.toLocaleString('ko-KR')}`;
+};
+
 export function WorldBossHomeBanners({ list }: { list: WorldBossHomeBannerData[] }) {
   const closedKey = useSyncExternalStore(subscribe, () => closedIds().join(','), () => '');
   const closed = new Set(closedKey ? closedKey.split(',') : []);
@@ -131,8 +138,8 @@ export function WorldBossHomeBanner({ b }: { b: WorldBossHomeBannerData }) {
           <small className="block truncate text-[10px] text-stone-300 [text-shadow:0_1px_2px_#000]">
             {guild
               ? b.ended
-                ? `종합 1위 · 최종 ${b.stage}페이즈 · ${b.hoursAgo >= 1 ? `${b.hoursAgo}시간 전` : '방금'}`
-                : `서버 ${b.stage}페이즈 · 마감까지 ${b.hoursLeft >= 1 ? `${b.hoursLeft}시간` : '1시간 미만'}`
+                ? `종합 1위 · 보상 ${poolText(b.stage)} · ${b.hoursAgo >= 1 ? `${b.hoursAgo}시간 전` : '방금'}`
+                : `누적 보상 ${poolText(b.stage)} · 마감까지 ${b.hoursLeft >= 1 ? `${b.hoursLeft}시간` : '1시간 미만'}`
               : solo
               ? b.ended
                 ? `최종 ${b.stage}페이즈 · ${b.hoursAgo >= 1 ? `${b.hoursAgo}시간 전` : '방금'}`

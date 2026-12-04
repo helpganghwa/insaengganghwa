@@ -9,7 +9,6 @@ import { sql } from 'drizzle-orm';
 import { db } from '@/lib/db/client';
 import { CHALLENGES } from '@/lib/game/challenges/defs';
 import { guildCapacity } from '@/lib/game/guild/balance';
-import { GUILD_RANK_MIN_SHARE } from '@/lib/game/world-boss/guild';
 
 import { TITLE_BY_CODE } from './defs';
 import {
@@ -967,7 +966,7 @@ async function collectMetrics(
     //  - wbh_extra_ok 급류 성공 누적(extra 중 반격 표식 {x:true} 아닌 것 — 서리 빗나감도 성공 판정이라 센다)
     //  - wbh_stop7 급류 7번 이상 성공 뒤 스스로 멈춘 공격(ended='stop') · wbh_max 10번 끝까지(ended='max')
     //  - wbh_counters 반격을 맞은 공격 · wbh_lostbig 반격 한 번에 잃은 급류(l)가 그 공격 전투력(한 타 기준)의 10배 이상
-    //  - wbh_head_<머리> 정산된 보스(status 'left')에서 그 머리 1등 길드(rankPart와 같은 순서·5% 하한)로 그 머리를 공격한 수
+    //  - wbh_head_<머리> 정산된 보스(status 'left')에서 그 머리 1등 길드(rankPart와 같은 순서)로 그 머리를 공격한 수
     //  - wbh_allheads 한 길드가 다섯 머리 모두 1등인 정산 보스에서 그 길드로 공격한 보스 수
     //  표가 없으면(0257·0258 적용 전) 0으로 본다 — 다른 월드보스 쿼리와 따로 두어 서로를 멈추지 않는다.
     () => db.execute(sql`
@@ -980,13 +979,12 @@ async function collectMetrics(
       ),
       ranked as (
         select p.boss_id, p.part, p.guild_id, p.damage,
-               sum(p.damage) over (partition by p.boss_id, p.part) as tot,
                row_number() over (partition by p.boss_id, p.part order by p.damage desc, p.updated_at asc, p.guild_id::text asc) as rn
           from world_boss_guild_parts p
           join world_bosses b on b.id = p.boss_id and b.status = 'left'
          where p.server_id=${s} and p.damage > 0 and p.boss_id in (select boss_id from mine)
       ),
-      firsts as (select boss_id, part, guild_id from ranked where rn = 1 and damage >= tot * ${sql.raw(String(GUILD_RANK_MIN_SHARE))}),
+      firsts as (select boss_id, part, guild_id from ranked where rn = 1),
       hit_first as (
         select distinct m.boss_id, m.part from mine m join firsts f on f.boss_id = m.boss_id and f.part = m.part and f.guild_id = m.guild_id
       ),

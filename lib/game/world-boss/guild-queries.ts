@@ -37,11 +37,11 @@ import { kstDateString } from '@/lib/kst';
 
 import { worldBossIsGuild } from './bosses';
 import { GUILD_FOG_MS } from './guild';
-import { type GuildPart, type GuildRunEnd, GUILD_PARTS, GUILD_RANK_WEIGHTS, isCounter, guildPartPhase, guildPartValue, guildPool, guildScores, guildServerPhase, guildShares, rankPart } from './guild';
+import { type GuildPart, type GuildRunEnd, GUILD_PARTS, GUILD_RANK_WEIGHTS, guildRecOf, isCounter, guildPartPhase, guildPartValue, guildPool, guildScores, guildServerPhase, guildShares, rankPart } from './guild';
 import { attacksLeftToday, finalizeStaleIfAny, type GuildRunState, loadGuildBoard, todayRunOf } from './guild-server';
 import { avatarKeysOf } from './best-loadout';
 import { bestLoadoutOf, loadoutsOf, type Loadout } from './loadout';
-import type { WeakSlot } from './weak';
+import { WEAK_SLOTS, type WeakSlot } from './weak';
 import { pieceCombatPower } from '@/lib/game/balance';
 import { spritePath } from '@/lib/game/equipment/sprite-manifest';
 
@@ -52,12 +52,14 @@ export type GuildPartView = {
   stage: number;
   into: number;
   need: number;
-  /** 피해 내림차순 상위(순위 밖 포함, 최대 6) — rank null = 5% 미만. */
+  /** 피해 내림차순 상위 10(순위표 길이). 물안개 때는 우리 길드만, rank null. */
   standings: { guildId: string; damage: number; rank: number | null }[];
-  /** 이 머리에서 지금 n등이면 받게 될 💎(지금 순위표·총량 기준, 1~5등). 보여 주기만 하는 값. */
+  /** 이 머리에서 지금 n등이면 받게 될 💎(지금 순위표·총량 기준, 1~10등). 보여 주기만 하는 값. */
   prize: number[];
   /** 물안개로 가려진 길드 수. */
   hidden: number;
+  /** 이 머리 추천 장비(12-04) — 부위별, 장착하면 그 부위 +100%. 모두에게 공개. */
+  rec: Record<WeakSlot, { code: string; name: string; src: string | null }[]>;
 };
 export type GuildBossDetail = {
   id: string;
@@ -103,9 +105,9 @@ export type GuildAvatarOpt = { id: string; south: string | null; isDefault: bool
 export async function getGuildBossDetail(bossId: string, serverId: number, userId: string | null): Promise<GuildBossDetail | null> {
   if (!/^\d{1,18}$/.test(bossId)) return null;
   const [b] = (await db.execute(sql`
-    select b.id::text as id, b.boss_code::text as boss_code, b.status, b.spawn_at, b.leave_at, (b.leave_at <= now()) as past, z.name as zone_name
+    select b.id::text as id, b.boss_code::text as boss_code, b.status, b.spawn_at, b.leave_at, (b.leave_at <= now()) as past, z.name as zone_name, b.weak
       from world_bosses b join zones z on z.id = b.zone_id
-     where b.id = ${bossId}::bigint and b.server_id = ${serverId}`)) as unknown as { id: string; boss_code: string; status: string; spawn_at: string | Date; leave_at: string | Date; past: boolean; zone_name: string }[];
+     where b.id = ${bossId}::bigint and b.server_id = ${serverId}`)) as unknown as { id: string; boss_code: string; status: string; spawn_at: string | Date; leave_at: string | Date; past: boolean; zone_name: string; weak: unknown }[];
   // 예정 보스는 없는 보스와 같게(운영 소환 비노출).
   if (!b || b.status === 'scheduled' || !worldBossIsGuild(b.boss_code)) return null;
   const status: GuildBossDetail['status'] = b.status === 'left' ? 'left' : b.past ? 'settling' : 'active';
@@ -128,12 +130,21 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
       : Promise.resolve([]),
   ]);
 
+  // 머리별 추천 장비 이름(12-04) — 다섯 머리 묶음의 코드를 한 번에.
+  const recCodes = [...new Set(GUILD_PARTS.flatMap((p) => WEAK_SLOTS.flatMap((sl) => guildRecOf(b.weak, p)[sl])))];
+  const recNames = new Map<string, string>();
+  if (recCodes.length) {
+    const rows = (await db.execute(sql`select code, name from catalog_items where code = any(${`{${recCodes.join(',')}}`}::text[])`)) as unknown as { code: string; name: string }[];
+    for (const r of rows) recNames.set(r.code, r.name);
+  }
   const serverTotal = GUILD_PARTS.reduce((a, p) => a + board[p].reduce((s, r) => s + r.damage, 0), 0);
   const serverPhase = guildServerPhase(serverTotal);
   const parts: GuildPartView[] = GUILD_PARTS.map((part) => {
     const total = board[part].reduce((s, r) => s + r.damage, 0);
     const ph = guildPartPhase(total);
-    return { part, total, stage: ph.stage, into: ph.into, need: ph.need, standings: rankPart(board[part]).slice(0, 6), prize: [] as number[], hidden: 0 };
+    const rec = guildRecOf(b.weak, part);
+    const recView = Object.fromEntries(WEAK_SLOTS.map((sl) => [sl, rec[sl].map((code) => ({ code, name: recNames.get(code) ?? code, src: spritePath(code) }))])) as GuildPartView['rec'];
+    return { part, total, stage: ph.stage, into: ph.into, need: ph.need, standings: rankPart(board[part]).slice(0, GUILD_RANK_WEIGHTS.length), prize: [] as number[], hidden: 0, rec: recView };
   });
   // 순위별 보상 미리 보기 — 이 머리 n등 점수(가중 × 부위 크기)가 지금 점수 합에서 차지할 몫. 총량이 아직 0이면 1페이즈 총량으로 보여 준다.
   {

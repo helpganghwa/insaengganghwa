@@ -12,6 +12,8 @@ import { kstDateString } from '@/lib/kst';
 
 import { activateDueBosses } from './spawn';
 import { cryptoRand, drawWeakForNewBoss, loadCatalogBySlot } from './weak-server';
+import { drawWorldBossWeak } from './weak';
+import { GUILD_PARTS, GUILD_REC_PER_SLOT } from './guild';
 
 /**
  * 관리자 소환(docs/WORLD-BOSS.md §1, 10-11 사용자): 자동 추첨 없이 관리자가 구역을 지정해 **즉시** 또는 **예약**으로 소환한다.
@@ -164,7 +166,15 @@ export async function spawnWorldBossByAdmin(input: {
     const solo = worldBossIsSolo(input.bossCode);
     // 길드 쟁탈 보스는 특성·약점·요구 장비가 없다.
     const traits = solo || guild ? [] : drawWorldBossTraits(cryptoRand);
-    const weak = solo || guild ? [] : await drawWeakForNewBoss(tx, worldBossWeakPerSlot(traits));
+    // 길드 쟁탈 보스(12-04): 약점 대신 머리마다 추천 장비 묶음 하나씩(GUILD_PARTS 순서 5묶음, 부위별 GUILD_REC_PER_SLOT개) — weak 칼럼에 함께 둔다.
+    const weak = solo
+      ? []
+      : guild
+        ? await (async () => {
+            const catalog = await loadCatalogBySlot(tx);
+            return GUILD_PARTS.map(() => drawWorldBossWeak(catalog, cryptoRand, GUILD_REC_PER_SLOT)[0]!);
+          })()
+        : await drawWeakForNewBoss(tx, worldBossWeakPerSlot(traits));
     const pool = solo ? drawPool((await loadCatalogBySlot(tx)) as { weapon: string[]; armor: string[]; accessory: string[] }, () => Math.floor(cryptoRand() * 10000), TOWER_POOL_PER_SLOT) : null;
     if (pool && (pool.weapon.length === 0 || pool.armor.length === 0 || pool.accessory.length === 0)) throw new Error('world boss solo pool empty');
     const [ins] = (await tx.execute(sql`

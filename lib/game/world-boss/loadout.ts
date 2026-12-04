@@ -9,6 +9,7 @@ import { spritePath } from '@/lib/game/equipment/sprite-manifest';
 
 import { type BestAvatar, type BestPiece, avatarKeysOf, pickBestLoadout, pickBestLoadoutBy } from './best-loadout';
 import { WEAK_SLOTS, type WeakSlot, piecePower } from './weak';
+import { GUILD_REC_BONUS } from './guild';
 
 /**
  * 월드보스 장착 상태(docs/WORLD-BOSS.md §3) — 화면용 읽기. 전투 판정은 출발 트랜잭션(party.ts)이 따로 한다.
@@ -154,7 +155,14 @@ export async function bestLoadoutOf(
  * 아바타 고르기 — 고른 아바타를 대표로 했을 때 가장 센 장착. 바꿔 낄 장비 id와 대표 전환 여부. 아바타가 내 것이 아니거나 사라졌으면 null.
  * allowed가 있으면 개인 보스(0253) 탑 규칙(활성 요구 장비만, 아바타 장비 ×2), null이면 길드 보스 규칙(가진 장비 전부, 아바타 장비 +50% — guildPowerOf와 같다).
  */
-export async function soloLoadoutForAvatar(serverId: number, userId: string, profileId: string, allowed: ReadonlySet<string> | null): Promise<{ ueids: string[]; activate: boolean } | null> {
+export async function soloLoadoutForAvatar(
+  serverId: number,
+  userId: string,
+  profileId: string,
+  allowed: ReadonlySet<string> | null,
+  /** 길드 보스(allowed null)일 때 고른 머리의 추천 장비(12-04, +GUILD_REC_BONUS). */
+  rec: ReadonlySet<string> = new Set(),
+): Promise<{ ueids: string[]; activate: boolean } | null> {
   const [rows, [av]] = await Promise.all([
     db.execute(sql`
       select ue.id::text as ueid, ci.code, ci.name, ci.slot::text as slot, ue.enhance_level as el, ue.transcend_level as tl, ue.equipped_slot is not null as on_
@@ -170,7 +178,7 @@ export async function soloLoadoutForAvatar(serverId: number, userId: string, pro
   const keys = av.is_default ? null : avatarKeysOf(av.snap);
   const plan = allowed
     ? pickBestLoadoutBy(pieces, [{ id: profileId, keys, active: !!av.active }], (p, avMatch) => (allowed.has(p.code) ? p.cp * (avMatch ? TOWER_AVATAR_MULT : 1) : 0))
-    : pickBestLoadoutBy(pieces, [{ id: profileId, keys, active: !!av.active }], (p, avMatch, hasAvatar) => piecePower(p.cp, avMatch, hasAvatar, false));
+    : pickBestLoadoutBy(pieces, [{ id: profileId, keys, active: !!av.active }], (p, avMatch, hasAvatar) => piecePower(p.cp, avMatch, hasAvatar, rec.has(p.code), GUILD_REC_BONUS));
   const ueids = WEAK_SLOTS.flatMap((slot) => {
     const p = plan.picks[slot];
     return p && !p.on && plan.power > 0 && (!allowed || allowed.has(p.code)) ? [p.ueid] : [];
