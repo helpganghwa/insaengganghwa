@@ -149,7 +149,7 @@ export async function spawnWorldBossByAdmin(input: {
       const soloLive = (await tx.execute(sql`select 1 as x from world_bosses where server_id = ${input.serverId} and pool is not null and status in ('scheduled', 'active') limit 1`)) as unknown as unknown[];
       if (soloLive.length > 0) return { ok: false, code: 'SOLO_BUSY' };
     }
-    // 길드 토벌 보스(0257)도 서버에 한 번에 하나(출현 중·예정 포함) — 날짜마다 1번 공격·부위 순위가 한 마리 기준.
+    // 길드 토벌 보스(0257)도 서버에 한 번에 하나(출현 중·예정 포함) — 공격 기회(보스마다 2번)·머리별 순위가 한 마리 기준.
     if (guild) {
       const guildLive = (await tx.execute(sql`select 1 as x from world_bosses where server_id = ${input.serverId} and boss_code = ${input.bossCode} and status in ('scheduled', 'active') limit 1`)) as unknown as unknown[];
       if (guildLive.length > 0) return { ok: false, code: 'GUILD_BUSY' };

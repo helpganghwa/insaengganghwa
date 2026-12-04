@@ -863,7 +863,8 @@ function myRunsOn(d: GuildBossDetail, part: GuildPart): string | null {
     .sort((a, b) => a - b);
   if (ns.length === 0) return null;
   const ko = (n: number) => (n === 1 ? '첫' : n === 2 ? '두' : String(n));
-  return `${ns.map(ko).join('·')} 번째 공격`;
+  // 두 번 다 친 머리는 '첫·두 번째'로 줄인다 — 머리 상세 위쪽에서 '머리 전체' 버튼과 한 줄에 들어가게(12-05 검수).
+  return ns.length > 1 ? `${ns.map(ko).join('·')} 번째` : `${ko(ns[0]!)} 번째 공격`;
 }
 
 function HeadHead({ v, mine, right }: { v: GuildBossDetail['parts'][number]; mine: string | null; right: React.ReactNode }) {
