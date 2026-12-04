@@ -19,6 +19,9 @@ const S = 1;
 const q = async <R,>(s: ReturnType<typeof sql>): Promise<R[]> => (await testDb.execute(s)) as unknown as R[];
 
 const ok = (n: number) => Array.from({ length: n }, () => ({ d: 1000, c: false, r: null }));
+/** 같은 보스 공격 번호(0259 run_no 유일) — 테스트는 판정 쿼리만 보므로 보스당 2번 제한을 넘겨 쌓아도 된다. */
+const runs = new Map<string, number>();
+const nextRun = (boss: string) => { const n = (runs.get(boss) ?? 0) + 1; runs.set(boss, n); return n; };
 const base5 = JSON.stringify(Array.from({ length: 5 }, () => ({ d: 1000, c: false, r: null })));
 
 describe.skipIf(!T)('오두룡 카르나스 칭호 판정(DB 통합)', () => {
@@ -55,8 +58,8 @@ describe.skipIf(!T)('오두룡 카르나스 칭호 판정(DB 통합)', () => {
     await part(C, 'ice', mine, 5_000);
     const hit = (boss: string, day: string, p: string, ended: string | null, status: string, extra: unknown[]) =>
       testDb.execute(sql`
-        insert into world_boss_guild_hits (boss_id, user_id, server_id, guild_id, part, kst_date, power, score, hits, idem_key, extra, status, ended)
-        values (${boss}::bigint, ${T}::uuid, ${S}, ${mine}::bigint, ${p}, ${day}::date, 1000, 5000, ${base5}::text::jsonb, gen_random_uuid(),
+        insert into world_boss_guild_hits (boss_id, user_id, server_id, guild_id, part, kst_date, run_no, power, score, hits, idem_key, extra, status, ended)
+        values (${boss}::bigint, ${T}::uuid, ${S}, ${mine}::bigint, ${p}, ${day}::date, ${nextRun(boss)}, 1000, 5000, ${base5}::text::jsonb, gen_random_uuid(),
                 ${JSON.stringify(extra)}::text::jsonb, ${status}, ${ended})`);
     await hit(A, '2000-03-01', 'crown', 'max', 'done', ok(10));
     await hit(A, '2000-03-02', 'bolt', 'counter', 'done', [...ok(3), { x: true, l: 20_000 }]);
@@ -96,8 +99,8 @@ describe.skipIf(!T)('오두룡 카르나스 칭호 판정(DB 통합)', () => {
     const C = bosses[2]!;
     const add = (day: string, p: string, ended: string, extra: unknown[]) =>
       testDb.execute(sql`
-        insert into world_boss_guild_hits (boss_id, user_id, server_id, guild_id, part, kst_date, power, score, hits, idem_key, extra, status, ended)
-        values (${C}::bigint, ${T}::uuid, ${S}, ${mine}::bigint, ${p}, ${day}::date, 1000, 5000, ${base5}::text::jsonb, gen_random_uuid(),
+        insert into world_boss_guild_hits (boss_id, user_id, server_id, guild_id, part, kst_date, run_no, power, score, hits, idem_key, extra, status, ended)
+        values (${C}::bigint, ${T}::uuid, ${S}, ${mine}::bigint, ${p}, ${day}::date, ${nextRun(C)}, 1000, 5000, ${base5}::text::jsonb, gen_random_uuid(),
                 ${JSON.stringify(extra)}::text::jsonb, 'done', ${ended})`);
     for (let i = 0; i < 3; i++) await add(`2000-03-${10 + i}`, 'stone', 'max', ok(10));
     for (let i = 0; i < 13; i++) await add(`2000-03-${13 + i}`, 'crown', 'counter', [{ x: true, l: 10 }]);

@@ -38,7 +38,7 @@ import {
   GUILD_RANK_WEIGHTS,
   GUILD_REC_BONUS,
   GUILD_REC_PER_SLOT,
-  GUILD_RUNS_PER_DAY,
+  GUILD_RUNS_PER_BOSS,
 } from '@/lib/game/world-boss/guild';
 import { worldBossKind } from '@/lib/game/world-boss/bosses';
 
@@ -241,8 +241,8 @@ export default function Doc() {
       <H2 id="karnas">오두룡 카르나스</H2>
       <UL>
         <LI>길드끼리 누가 더 많은 피해를 넣는지 겨루는 보스다. 나타나면 {fmtInt(karnasHours)}시간 머문다.</LI>
-        <LI><DocLink slug="guild">길드</DocLink>원이면 누구나 하루 {fmtInt(GUILD_RUNS_PER_DAY)}번 공격할 수 있다.</LI>
-        <LI>전투력은 위의 월드보스 전투력과 같고, 그날 첫 공격 때 장착한 장비로 정해진다.</LI>
+        <LI><DocLink slug="guild">길드</DocLink>원이면 누구나 보스마다 {fmtInt(GUILD_RUNS_PER_BOSS)}번 공격할 수 있다.</LI>
+        <LI>전투력은 위의 월드보스 전투력과 같고, 공격을 시작할 때 장착한 장비로 정해진다.</LI>
         <LI>머리마다 부위별 추천 장비가 {fmtInt(GUILD_REC_PER_SLOT)}개씩 있다. 그 머리를 칠 때 추천 장비를 장착한 부위는 +{bpPct(GUILD_REC_BONUS * 10_000)}다.</LI>
       </UL>
 
@@ -250,7 +250,7 @@ export default function Doc() {
       <UL>
         <LI>공격 {fmtInt(GUILD_BASE_HITS)}번을 친 뒤 급류를 최대 {fmtInt(GUILD_EXTRA_MAX)}번 더 칠 수 있다. 칠 때마다 계속할지 멈출지 고른다.</LI>
         <LI>급류에 실패하면 반격을 맞아 그때까지 쌓은 급류 피해를 잃는다. 앞의 공격 {fmtInt(GUILD_BASE_HITS)}번 피해는 남는다.</LI>
-        <LI>중간에 나가도 이어서 칠 수 있다. 자정이나 마감이 되면 그때까지 쌓은 피해가 확정된다.</LI>
+        <LI>중간에 나가도 이어서 칠 수 있다. 마감 때 끝내지 못한 공격은 그때까지 쌓은 피해가 확정된다.</LI>
       </UL>
 
       <H2 id="karnas-heads">다섯 머리</H2>

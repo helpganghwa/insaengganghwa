@@ -28,7 +28,7 @@ import {
   GUILD_BASE_HITS,
   GUILD_EXTRA_MAX,
   GUILD_PARTS,
-  GUILD_RUNS_PER_DAY,
+  GUILD_RUNS_PER_BOSS,
   type GuildRecSet,
   guildPiecePower,
   guildPool,
@@ -107,10 +107,10 @@ export function guildPowerOf(eq: { key: string; slot: string; level: number; tra
   );
 }
 
-/** 오늘(KST) 이 보스에 남은 공격. */
-export async function attacksLeftToday(tx: Tx | typeof db, userId: string, bossId: string, day: string = kstDateString()): Promise<number> {
-  const [r] = (await tx.execute(sql`select count(*)::int as n from world_boss_guild_hits where boss_id = ${bossId}::bigint and user_id = ${userId}::uuid and kst_date = ${day}::date`)) as unknown as { n: number }[];
-  return Math.max(0, GUILD_RUNS_PER_DAY - Number(r?.n ?? 0));
+/** 이 보스에서 쓴 공격 수(진행 중 포함). 남은 공격 = GUILD_RUNS_PER_BOSS − 이 값. */
+export async function attacksUsed(tx: Tx | typeof db, userId: string, bossId: string): Promise<number> {
+  const [r] = (await tx.execute(sql`select count(*)::int as n from world_boss_guild_hits where boss_id = ${bossId}::bigint and user_id = ${userId}::uuid`)) as unknown as { n: number }[];
+  return Number(r?.n ?? 0);
 }
 
 /** 확정된 피해를 순위표(공격을 시작한 길드)와 서버 누적에 더한다. requireActive면 정산이 끝난 보스에는 넣지 않고 실패시킨다. */
@@ -134,34 +134,23 @@ async function credit(tx: Tx, bossId: string, serverId: number, part: GuildPart,
 }
 
 /**
- * 끝나지 않은 공격을 확정한다 — 쌓인 급류(pending)를 확정 피해로 옮긴다.
- * mode 'stale' = 지난 날짜의 공격(자정 확정, 잠긴 행은 건너뜀) · 'all' = 보스 정산 때 전부(오늘 공격 포함).
+ * 끝나지 않은 공격을 확정한다 — 쌓인 급류(pending)를 확정 피해로 옮긴다. 보스 정산 때 전부(ended 'settle').
+ * 자정 확정은 없다(12-04: 공격 기회가 날짜가 아니라 보스마다 2번) — 하다 나온 공격은 마감까지 이어 칠 수 있다.
  */
-export async function finalizeGuildRuns(tx: Tx, bossId: string, serverId: number, mode: 'stale' | 'all', day: string = kstDateString()): Promise<number> {
+export async function finalizeGuildRuns(tx: Tx, bossId: string, serverId: number): Promise<number> {
   const rows = (await tx.execute(sql`
     select h.id::text as id, h.part, h.guild_id::text as gid, h.pending::text as pending
       from world_boss_guild_hits h
-     where h.boss_id = ${bossId}::bigint and h.status <> 'done' ${mode === 'stale' ? sql`and h.kst_date < ${day}::date` : sql``}
+     where h.boss_id = ${bossId}::bigint and h.status <> 'done'
      order by h.id
-     for update ${mode === 'stale' ? sql`skip locked` : sql``}`)) as unknown as { id: string; part: GuildPart; gid: string | null; pending: string }[];
+     for update`)) as unknown as { id: string; part: GuildPart; gid: string | null; pending: string }[];
   for (const r of rows) {
     await credit(tx, bossId, serverId, r.part, r.gid, Number(r.pending), false);
     await tx.execute(sql`
-      update world_boss_guild_hits set score = score + pending, pending = 0, status = 'done', ended = ${mode === 'all' ? 'settle' : 'midnight'}, updated_at = now()
+      update world_boss_guild_hits set score = score + pending, pending = 0, status = 'done', ended = 'settle', updated_at = now()
        where id = ${r.id}::bigint`);
   }
   return rows.length;
-}
-
-/** 지난 날짜에 끝나지 않은 공격이 있으면 확정(읽기 화면에서 부른다 — 없으면 색인 한 번만 본다). */
-export async function finalizeStaleIfAny(bossId: string, serverId: number): Promise<void> {
-  const day = kstDateString();
-  const [r] = (await db.execute(sql`select exists (select 1 from world_boss_guild_hits where boss_id = ${bossId}::bigint and status <> 'done' and kst_date < ${day}::date) as any`)) as unknown as { any: boolean }[];
-  if (!r?.any) return;
-  await db.transaction(async (tx) => {
-    await tx.execute(sql`set local lock_timeout = '3s'`);
-    await finalizeGuildRuns(tx, bossId, serverId, 'stale', day);
-  });
 }
 
 /**
@@ -200,19 +189,17 @@ export async function guildStep(
     if (!boss.has_char) throw new WorldBossError('NO_CHARACTER');
     if (!boss.open) throw new WorldBossError('BOSS_NOT_ACTIVE');
 
-    // ② 어제 끝나지 않은 공격은 자정에 확정된 것으로(내 것 포함, 다른 사람이 잡고 있는 행은 다음 기회에).
-    await finalizeGuildRuns(tx, bossId, serverId, 'stale', day);
-
-    const [row] = (await tx.execute(sql`
+    // ② 진행 중인 공격(한 사람에 하나, 0259 부분 유일) — 없으면 방금 끝난 공격(두 번 누름·재전송이면 그 상태를 돌려준다).
+    const [open] = (await tx.execute(sql`
       select ${RUN_COLS} from world_boss_guild_hits h
-       where h.boss_id = ${bossId}::bigint and h.user_id = ${userId}::uuid and h.kst_date = ${day}::date for update`)) as unknown as RunRow[];
+       where h.boss_id = ${bossId}::bigint and h.user_id = ${userId}::uuid and h.status <> 'done' for update`)) as unknown as RunRow[];
+    const used = await attacksUsed(tx, userId, bossId);
 
-    // ③ 오늘 첫 타 — 공격을 연다.
-    if (!row) {
-      if (action !== 'hit' || step !== 0) throw new WorldBossError('BAD_REQUEST');
+    // ③ 새 공격 — 첫 타가 공격 기회를 하나 쓴다(보스마다 GUILD_RUNS_PER_BOSS번).
+    if (!open && action === 'hit' && step === 0) {
       if (!isGuildPart(part)) throw new WorldBossError('BAD_REQUEST');
       if (!boss.gid) throw new WorldBossError('NO_GUILD');
-      if ((await attacksLeftToday(tx, userId, bossId, day)) <= 0) throw new WorldBossError('NO_RUNS');
+      if (used >= GUILD_RUNS_PER_BOSS) throw new WorldBossError('NO_RUNS');
       const [g] = (await tx.execute(sql`
         select
           (select json_build_object('snap', up.equipment_snapshot, 'isDefault', coalesce((up.options->>'isDefault')::boolean, false))
@@ -228,16 +215,23 @@ export async function guildStep(
       if (power <= 0) throw new WorldBossError('NO_EQUIPMENT');
       const h = rollGuildBaseHit(power, rand);
       const [ins] = (await tx.execute(sql`
-        insert into world_boss_guild_hits (boss_id, user_id, server_id, guild_id, part, kst_date, power, score, hits, idem_key, status, step)
-        values (${bossId}::bigint, ${userId}::uuid, ${serverId}, ${boss.gid}::bigint, ${part}, ${day}::date, ${power}, ${h.d}, ${JSON.stringify([h])}::text::jsonb, gen_random_uuid(), 'base', 1)
-        on conflict (boss_id, user_id, kst_date) do nothing
+        insert into world_boss_guild_hits (boss_id, user_id, server_id, guild_id, part, kst_date, run_no, power, score, hits, idem_key, status, step)
+        values (${bossId}::bigint, ${userId}::uuid, ${serverId}, ${boss.gid}::bigint, ${part}, ${day}::date, ${used + 1}, ${power}, ${h.d}, ${JSON.stringify([h])}::text::jsonb, gen_random_uuid(), 'base', 1)
+        on conflict do nothing
         returning id::text as id`)) as unknown as { id: string }[];
-      if (!ins) throw new WorldBossError('NO_RUNS'); // 같은 날 다른 탭에서 먼저 열었다
+      if (!ins) throw new WorldBossError('NO_RUNS'); // 다른 탭에서 먼저 열었다(사용자 잠금 뒤라 드물다)
       await credit(tx, bossId, serverId, part, boss.gid, h.d, true);
       const [fresh] = (await tx.execute(sql`select ${RUN_COLS} from world_boss_guild_hits h where h.id = ${ins.id}::bigint`)) as unknown as RunRow[];
       return { run: runStateOf(fresh!), stale: false };
     }
 
+    const latest = open
+      ? null
+      : ((await tx.execute(sql`
+          select ${RUN_COLS} from world_boss_guild_hits h
+           where h.boss_id = ${bossId}::bigint and h.user_id = ${userId}::uuid order by h.run_no desc limit 1`)) as unknown as RunRow[]);
+    const row = open ?? latest?.[0];
+    if (!row) throw new WorldBossError('BAD_REQUEST');
     const run = runStateOf(row);
     if (run.step !== step) return { run, stale: true };
     if (run.status === 'done') return { run, stale: true };
@@ -281,8 +275,8 @@ export async function guildStep(
   });
 }
 
-/** 오늘 내 공격(없으면 null). */
-export async function todayRunOf(userId: string, bossId: string, day: string = kstDateString()): Promise<GuildRunState | null> {
-  const [r] = (await db.execute(sql`select ${RUN_COLS} from world_boss_guild_hits h where h.boss_id = ${bossId}::bigint and h.user_id = ${userId}::uuid and h.kst_date = ${day}::date`)) as unknown as RunRow[];
+/** 진행 중인 내 공격(없으면 null) — 하다 나왔으면 '이어서 공격'. */
+export async function openRunOf(userId: string, bossId: string): Promise<GuildRunState | null> {
+  const [r] = (await db.execute(sql`select ${RUN_COLS} from world_boss_guild_hits h where h.boss_id = ${bossId}::bigint and h.user_id = ${userId}::uuid and h.status <> 'done'`)) as unknown as RunRow[];
   return r ? runStateOf(r) : null;
 }

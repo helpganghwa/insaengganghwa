@@ -253,9 +253,10 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
   const [meOpt, setMeOpt] = useState<{ base: Me; v: Me } | null>(null);
   const d = detail;
   const me = meOpt && detail.me && meOpt.base === detail.me ? meOpt.v : detail.me;
-  const today = me?.today ?? null;
+  // 진행 중인 공격(하다 나왔으면) — 보스마다 2번, 날짜 무관(12-04).
+  const today = me?.current ?? null;
   const active = d.status === 'active';
-  // 처음엔 아무 머리도 고르지 않는다(실수로 공격하지 않게) — 오늘 공격을 하다 나왔으면 그 머리.
+  // 처음엔 아무 머리도 고르지 않는다(실수로 공격하지 않게) — 공격을 하다 나왔으면 그 머리.
   const [sel, setSel] = useState<GuildPart | null>(today && today.status !== 'done' ? today.part : null);
   const [sheet, setSheet] = useState<'reward' | 'parts' | 'records' | 'gear' | 'avatar' | null>(null);
   const [gearSlot, setGearSlot] = useState<WeakSlot>('weapon');
@@ -334,9 +335,9 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
   let cta: React.ReactNode;
   if (!active) cta = <PrimaryButton disabled>{d.status === 'settling' ? '정산 중' : '쟁탈 종료'}</PrimaryButton>;
   else if (!me) cta = <PrimaryButton disabled>로그인이 필요해요</PrimaryButton>;
-  else if (today?.status === 'done') cta = <PrimaryButton disabled>오늘 공격을 마쳤어요</PrimaryButton>;
   else if (today) cta = <PrimaryButton onClick={() => setView('battle')}>{`이어서 공격 · ${GUILD_PART_LABEL[today.part].name}`}</PrimaryButton>;
   else if (!me.guildId) cta = <PrimaryButton disabled>길드에 가입하면 공격할 수 있어요</PrimaryButton>;
+  else if (me.attacksLeft <= 0) cta = <PrimaryButton disabled>공격 기회를 모두 썼어요</PrimaryButton>;
   else if (!sel) cta = <PrimaryButton disabled>공격할 머리를 골라 주세요</PrimaryButton>;
   else cta = <PrimaryButton onClick={() => setView('prep')}>{`${GUILD_PART_LABEL[sel].name} 공격`}</PrimaryButton>;
 
@@ -357,13 +358,12 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
             {sel ? (
               <>
                 <PartPanel d={d} sel={sel} onAll={() => setSel(null)} />
-                <GuildRunsList rows={d.guildRuns.filter((r) => r.part === sel)} today={today?.kstDate ?? kstToday()} />
+                <GuildRunsList rows={d.guildRuns.filter((r) => r.part === sel)} today={kstToday()} />
               </>
             ) : (
               <>
                 {d.status === 'left' ? <EndedCard d={d} /> : null}
-                <HeadList d={d} fx={fx} onPick={pick} />
-                <RankingTablet d={d} />
+                <HeadList d={d} onPick={pick} />
               </>
             )}
           </div>
@@ -730,74 +730,47 @@ function GuildRunsList({ rows, today }: { rows: GuildRunRow[]; today: string }) 
 }
 
 /** 머리 고르기 전 — 다섯 머리 한눈에(페이즈·1등 길드·우리 순위·우리 피해). 누르면 그 머리를 고른다. */
-/** 머리 그림 칸 — 전신 그림에서 그 머리 영역(누르는 다각형의 경계 상자)만 잘라 보인다(12-04: 한 글자 표기 대신). */
-function HeadThumb({ sprite, part }: { sprite: string; part: GuildPart }) {
-  const xs = HIT[part].map(([x]) => x);
-  const ys = HIT[part].map(([, y]) => y);
-  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const S = 30;
-  const k = S / Math.max(x1 - x0, y1 - y0);
-  const cx = (x0 + x1) / 2;
-  const cy = (y0 + y1) / 2;
-  return (
-    <span
-      aria-hidden
-      className="mx-auto block h-[30px] w-[30px] rounded-md border border-teal-300/25 bg-slate-950/70"
-      style={{ backgroundImage: `url(${sprite})`, backgroundRepeat: 'no-repeat', backgroundSize: `${BOSS * k}px ${BOSS * k}px`, backgroundPosition: `${S / 2 - cx * k}px ${S / 2 - cy * k}px`, ...PIX }}
-    />
-  );
-}
-
-function HeadList({ d, fx, onPick }: { d: GuildBossDetail; fx: HydraFx; onPick: (p: GuildPart) => void }) {
+function HeadList({ d, onPick }: { d: GuildBossDetail; onPick: (p: GuildPart) => void }) {
   const gid = d.me?.guildId ?? null;
+  // 머리 고르기 전 — 머리마다 1~3위 길드만(12-04 사용자: 머리 그림 칸·우리 순위 따로 표시·통합 순위 삭제).
   return (
     <Tablet className="!px-0 !pb-0">
       <div className="flex items-baseline px-3">
-        <span className="wbg-engr text-[12.5px] font-bold">머리</span>
+        <span className="wbg-engr text-[12.5px] font-bold">머리별 순위</span>
       </div>
       <ul className="mt-2 border-t border-slate-800/80">
         {d.parts.map((v) => {
-          const top = !d.fogged && v.standings[0]?.rank === 1 ? v.standings[0] : null;
-          const mine = gid ? v.standings.find((s) => s.guildId === gid) : undefined;
-          const g = top ? d.guilds[top.guildId] : undefined;
-          const runs = d.guildRuns.filter((r) => r.part === v.part).length;
-          const mineText = d.fogged ? (mine ? '우리 ?등' : '') : mine ? (mine.rank ? `우리 ${mine.rank}등` : '우리 순위 밖') : '';
+          const top3 = d.fogged ? [] : v.standings.filter((x) => x.rank != null && x.rank <= 3);
           return (
-            <AvatarRow
-              key={v.part}
-              rank={null}
-              placeLabel={<HeadThumb sprite={fx.sprite} part={v.part} />}
-              me={!!top && top.guildId === gid}
-              avatar={null}
-              faceBox={null}
-              emblem={top ? (d.guilds[top.guildId] ?? null) : null}
-              onClick={() => onPick(v.part)}
-              name={
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <b className="shrink-0 text-[12.5px] font-extrabold text-slate-50 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">{GUILD_PART_LABEL[v.part].name}</b>
-                  <span className={`${NUM.className} shrink-0 text-[11px] text-teal-300`}>P{v.stage + 1}</span>
+            <li key={v.part} className="border-b border-slate-800/70 last:border-b-0">
+              <button type="button" onClick={() => onPick(v.part)} className="block w-full px-3 py-2 text-left active:bg-white/5">
+                <span className="flex items-center gap-1.5">
+                  <b className="text-[12.5px] font-extrabold text-slate-50">{GUILD_PART_LABEL[v.part].name}</b>
+                  <span className={`${NUM.className} text-[11px] text-teal-300`}>P{v.stage + 1}</span>
+                  <span className="ml-auto text-[10px] text-slate-500">
+                    누적 <b className={`${NUM.className} text-[11.5px] text-slate-300`}>{man(v.total)}</b>
+                  </span>
+                  <span className="text-[14px] text-slate-600">›</span>
                 </span>
-              }
-              sub={
-                <span className="flex min-w-0 items-center gap-1">
-                  <span className="shrink-0">1등</span>
-                  {d.fogged ? (
-                    <span>???</span>
-                  ) : top ? (
-                    <GuildBadge emblemUrl={g?.emblemUrl ?? null} emblemColor={g?.emblemColor ?? null} name={g?.name ?? ''} size={11} className="min-w-0 truncate" />
-                  ) : (
-                    <span>없음</span>
-                  )}
-                  {mineText ? <span className="shrink-0 text-emerald-200">· {mineText}</span> : null}
-                </span>
-              }
-              right={
-                <>
-                  <div className={`${NUM.className} text-[13px] text-slate-50`}>{mine ? man(mine.damage) : '-'}</div>
-                  {runs ? <div className="text-[9.5px] text-slate-400">우리 {runs}회</div> : null}
-                </>
-              }
-            />
+                {d.fogged ? (
+                  <span className="mt-1 block text-[11px] text-slate-400">물안개로 순위가 가려졌어요</span>
+                ) : top3.length === 0 ? (
+                  <span className="mt-1 block text-[11px] text-slate-500">아직 공격한 길드가 없어요</span>
+                ) : (
+                  <span className="mt-1 flex flex-col gap-0.5">
+                    {top3.map((x) => (
+                      <span key={x.guildId} className="flex items-center gap-2">
+                        <span className={`w-3.5 shrink-0 text-center ${NUM.className} text-[11.5px] ${rowAccent(x.rank, x.guildId === gid)}`}>{x.rank}</span>
+                        <span className="min-w-0 flex-1">
+                          <GuildName g={d.guilds[x.guildId]} id={x.guildId} me={x.guildId === gid} />
+                        </span>
+                        <span className={`${NUM.className} shrink-0 text-[12px] text-slate-100`}>{man(x.damage)}</span>
+                      </span>
+                    ))}
+                  </span>
+                )}
+              </button>
+            </li>
           );
         })}
       </ul>
@@ -805,71 +778,6 @@ function HeadList({ d, fx, onPick }: { d: GuildBossDetail; fx: HydraFx; onPick: 
   );
 }
 
-function RankingTablet({ d }: { d: GuildBossDetail }) {
-  const gid = d.me?.guildId ?? null;
-  const myDamage = gid ? d.parts.reduce((a, p) => a + (p.standings.find((s) => s.guildId === gid)?.damage ?? 0), 0) : 0;
-  return (
-    <Tablet className="!px-0 !pb-0">
-      <div className="flex items-baseline px-3">
-        <span className="wbg-engr text-[12.5px] font-bold">{d.status === 'left' ? '최종 순위' : '길드 순위'}</span>
-        {d.status === 'settling' ? <span className="ml-auto text-[10px] text-slate-400">정산 중</span> : null}
-      </div>
-      {d.fogged ? (
-        <div className="mx-3 mt-2 rounded-lg border border-slate-400/25 bg-gradient-to-r from-slate-400/15 to-transparent px-3 py-2">
-          <b className="text-[13px] font-black text-slate-50">물안개</b>
-          <span className="ml-2 text-[10.5px] text-slate-300">마감 뒤에 걷혀요</span>
-        </div>
-      ) : null}
-      <ul className="mt-2 border-t border-slate-800/80">
-        {d.fogged ? (
-          <>
-            {gid && myDamage > 0 ? (
-              <AvatarRow
-                rank={null}
-                placeLabel="?"
-                me
-                avatar={null}
-                faceBox={null}
-                emblem={d.guilds[gid] ?? null}
-                name={<GuildName g={d.guilds[gid]} id={gid} me />}
-                sub={`길드원 ${d.rowInfo[gid]?.members ?? 0}명 참여`}
-                right={<span className={`${NUM.className} text-[13px] text-slate-50`}>{man(myDamage)}</span>}
-              />
-            ) : null}
-            {d.hiddenGuilds > (gid && myDamage > 0 ? 1 : 0) ? <FogRows count={d.hiddenGuilds - (gid && myDamage > 0 ? 1 : 0)} /> : null}
-          </>
-        ) : d.ranking.length === 0 ? (
-          <li className="flex h-[44px] items-center justify-center text-[11.5px] text-slate-500">아직 순위가 없어요</li>
-        ) : (
-          d.ranking.map((r) => {
-            const info = d.rowInfo[r.guildId];
-            return (
-              <AvatarRow
-                key={r.guildId}
-                rank={r.rank}
-                placeLabel={String(r.rank)}
-                me={r.guildId === gid}
-                avatar={null}
-                faceBox={null}
-                emblem={d.guilds[r.guildId] ?? null}
-                name={<GuildName g={d.guilds[r.guildId]} id={r.guildId} me={r.guildId === gid} />}
-                sub={[r.firsts > 0 ? `머리 1등 ${r.firsts}곳` : null, info ? `길드원 ${info.members}명 참여` : null].filter(Boolean).join(' · ')}
-                right={
-                  <>
-                    <div className={`${NUM.className} text-[13px] text-slate-50`}>💎{n(r.diamond)}</div>
-                    <div className="text-[10px] text-slate-300">📦{n(r.boxes)}</div>
-                  </>
-                }
-              />
-            );
-          })
-        )}
-      </ul>
-    </Tablet>
-  );
-}
-
-/** 끝난 뒤 — 우리 길드 결과. */
 function EndedCard({ d }: { d: GuildBossDetail }) {
   const gid = d.me?.guildId ?? null;
   const mine = gid ? d.ranking.find((r) => r.guildId === gid) : undefined;
@@ -1079,7 +987,7 @@ function Prep({ d, me, part, bgSrc, pending, onBack, onEquipBest, onSlot, onAvat
           </span>
         </div>
         <span className="absolute top-1/2 right-3 z-[2] -translate-y-1/2 rounded-full border border-amber-300/50 bg-slate-950/80 px-2.5 py-1 text-[11px] font-bold text-amber-100">
-          오늘 공격 {me.attacksLeftToday}번
+          남은 공격 {me.attacksLeft}번
         </span>
       </div>
       <div className="mx-3 mt-2.5 grid grid-cols-2 gap-1.5 text-center">
@@ -1175,7 +1083,7 @@ function Prep({ d, me, part, bgSrc, pending, onBack, onEquipBest, onSlot, onAvat
       </div>
       <FloatingBar>
         <SecondaryButton onClick={onParts}>머리 안내</SecondaryButton>
-        <PrimaryButton onClick={onGo} disabled={pending || power <= 0 || me.attacksLeftToday <= 0}>
+        <PrimaryButton onClick={onGo} disabled={pending || power <= 0 || me.attacksLeft <= 0}>
           {pending ? '준비 중' : power <= 0 ? '장비를 장착해 주세요' : '출발'}
         </PrimaryButton>
       </FloatingBar>
@@ -1465,7 +1373,7 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
             </div>
           </div>
           <div className="wbg-plate ml-auto px-2.5 py-1.5 text-right">
-            <div className="text-[10px] font-bold text-slate-400">{done ? (s?.ended === 'counter' ? '반격에 휩쓸림' : '오늘 공격 끝') : inPush ? '급류' : '공격'}</div>
+            <div className="text-[10px] font-bold text-slate-400">{done ? (s?.ended === 'counter' ? '반격에 휩쓸림' : '공격 끝') : inPush ? '급류' : '공격'}</div>
             <div className={`${NUM.className} text-[16px] leading-tight text-slate-50`}>{inPush ? `${extraHits(s!).length + (s?.ended === 'counter' ? 1 : 0)} / ${GUILD_EXTRA_MAX}` : `${baseN} / ${GUILD_BASE_HITS}`}</div>
             {!inPush ? (
               <div className="mt-1 flex justify-end gap-1">
@@ -1572,9 +1480,9 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
 function headTip(part: GuildPart, i: number): string {
   if (part === 'crown') return i % 3 === 2 ? '맥동 차례 · 이번 타 ×3.43' : `${i + 3 - (i % 3)}번째 타에서 맥동 ×3.43`;
   if (part === 'ice') return '25% 빗나감 · 맞으면 ×2.33';
-  if (part === 'bolt') return '한 방 ×2.85 · 확률이 빨리 떨어져요';
-  if (part === 'stone') return '완만한 확률 · 오래 버티기 좋아요';
-  return `갈수록 세짐 · 이번 타 ×${GUILD_EXTRA.wave.mult(i).toFixed(2)}`;
+  if (part === 'bolt') return '한 방 ×2.85 · 잘 안 맞아요';
+  if (part === 'stone') return '한 방 ×1.55 · 잘 맞아요';
+  return `칠수록 세져요 · 이번 타 ×${GUILD_EXTRA.wave.mult(i).toFixed(2)}`;
 }
 
 /** 나의 전투 — 공격 5타와 급류가 각각 얼마였는지. */
@@ -1645,15 +1553,7 @@ function RewardSheet({ d, onClose }: { d: GuildBossDetail; onClose: () => void }
 function PartsSheet({ onClose }: { onClose: () => void }) {
   return (
     <ModalShell onClose={onClose} label="머리 안내">
-      <ModalLayout title="머리 안내" subtitle="공격 5타 뒤 급류 추가 공격 — 머리마다 급류 성격이 달라요" footer={<ModalButton onClick={onClose}>닫기</ModalButton>} bodyPad="sm">
-        <div className="space-y-2 px-1 pb-1 text-[11px] leading-relaxed text-slate-300">
-          <p>
-            공격 {GUILD_BASE_HITS}타는 한 타씩 쳐서 바로 확정돼요. 그다음 급류를 최대 {GUILD_EXTRA_MAX}타까지 한 타씩 이어 갈 수 있어요. 급류로 쌓인 피해는 멈춰야 확정되고, 반격을 맞으면 쌓인 급류만 모두
-            잃어요.
-          </p>
-          <p>한 타마다 저장돼서 나갔다가 이어 칠 수 있어요. 자정이 지나면 그때까지 쌓인 급류까지 확정되고, 다음 날은 처음부터 쳐요.</p>
-          <p>머리마다 추천 장비가 있어요. 그 머리를 칠 때 추천 장비를 장착한 부위는 전투력 +{Math.round(GUILD_REC_BONUS * 100)}%예요.</p>
-        </div>
+      <ModalLayout title="머리 안내" footer={<ModalButton onClick={onClose}>닫기</ModalButton>} bodyPad="sm">
         <div className="divide-y divide-slate-800">
           {GUILD_PARTS.map((p) => (
             <div key={p} className="px-1 py-2">
@@ -1661,7 +1561,7 @@ function PartsSheet({ onClose }: { onClose: () => void }) {
                 <b className="w-[64px] shrink-0 text-[12.5px] text-slate-100">{GUILD_PART_LABEL[p].name}</b>
                 <span className="text-[11px] text-slate-300">{GUILD_PART_LABEL[p].desc}</span>
               </div>
-              <div className="mt-1 text-[10px] text-slate-500">급류 성공 {GUILD_EXTRA[p].p.map((x) => Math.round(x * 100)).join(' · ')}%</div>
+              <div className="mt-1 text-[10px] text-slate-500">성공 확률 {GUILD_EXTRA[p].p.map((x) => Math.round(x * 100)).join(' · ')}%</div>
             </div>
           ))}
         </div>

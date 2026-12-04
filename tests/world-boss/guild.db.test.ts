@@ -94,15 +94,13 @@ describe.skipIf(!T)('길드 쟁탈 월드보스 — 공격·정산(DB 통합)', 
     const [b] = await q<{ total: string }>(sql`select total_damage::text as total from world_bosses where id=${bossId}::bigint`);
     expect(Number(b!.total)).toBe(base + pend);
     const d = await getGuildBossDetail(bossId, S, T);
-    expect(d?.me).toMatchObject({ guildId: myGuild, attacksLeftToday: 0 });
-    expect(d?.me?.today).toMatchObject({ status: 'done', ended: 'stop' });
+    expect(d?.me).toMatchObject({ guildId: myGuild, attacksLeft: 1 }); // 보스마다 2번(12-04)
+    expect(d?.me?.current).toBeNull(); // 끝난 공격은 '진행 중'이 아니다
     expect(d?.guildRuns.find((g) => g.userId === T)).toMatchObject({ part: 'crown', baseDone: 5, extraDone: 1, banked: base + pend });
     expect(d?.parts.find((p) => p.part === 'crown')?.standings[0]).toMatchObject({ guildId: myGuild, rank: 1 });
   }, 30_000);
 
-  it('반격이면 쌓인 급류만 잃는다(공격 5타는 남음)', async () => {
-    // 위 공격을 어제로 옮겨 오늘 새로 친다.
-    await testDb.execute(sql`update world_boss_guild_hits set kst_date = kst_date - 1 where boss_id=${bossId}::bigint and user_id=${T}::uuid`);
+  it('같은 날 두 번째 공격 · 반격이면 쌓인 급류만 잃는다(공격 5타는 남음) · 세 번째는 막힌다', async () => {
     const before = await partDmg(myGuild, 'stone');
     let r = await step(T, 'hit', 'stone', 0);
     for (let n = 1; n < 5; n++) r = await step(T, 'hit', 'stone', n);
@@ -113,6 +111,10 @@ describe.skipIf(!T)('길드 쟁탈 월드보스 — 공격·정산(DB 통합)', 
     expect(r.run.extra.at(-1)).toEqual({ x: true, l: pend });
     expect(await partDmg(myGuild, 'stone')).toBe(before + r.run.banked);
     expect(r.run.banked).toBe(r.run.base.reduce((a, h) => a + h.d, 0));
+    const [rn] = await q<{ n: number }>(sql`select run_no as n from world_boss_guild_hits where id=${r.run.id}::bigint`);
+    expect(rn!.n).toBe(2);
+    expect(await code(step(T, 'hit', 'ice', 0))).toBe('NO_RUNS');
+    expect((await getGuildBossDetail(bossId, S, T))?.me?.attacksLeft).toBe(0);
   }, 30_000);
 
   it('잘못된 부위·원정대 액션은 막힌다, 카르나스는 서버당 하나', async () => {
@@ -124,16 +126,17 @@ describe.skipIf(!T)('길드 쟁탈 월드보스 — 공격·정산(DB 통합)', 
     expect(r).toMatchObject({ ok: false, code: 'GUILD_BUSY' });
   }, 20_000);
 
-  it('자정이 지나면 쌓인 급류까지 확정, 마감 3시간 전은 물안개', async () => {
+  it('하다 나온 공격은 날짜가 바뀌어도 이어 친다(자정 확정 없음), 마감 3시간 전은 물안개', async () => {
     if (!other) return;
     let r = await step(other.uid, 'hit', 'wave', 0);
     for (let n = 1; n < 5; n++) r = await step(other.uid, 'hit', 'wave', n);
     r = await step(other.uid, 'more', '', 5, () => 0.5);
     const total = r.run.banked + r.run.pending;
     await testDb.execute(sql`update world_boss_guild_hits set kst_date = kst_date - 1 where id=${r.run.id}::bigint`);
-    await getGuildBossDetail(bossId, S, T); // 읽기 화면이 확정
-    const [row] = await q<{ status: string; ended: string; score: string; pending: string }>(sql`select status, ended, score::text as score, pending::text as pending from world_boss_guild_hits where id=${r.run.id}::bigint`);
-    expect(row).toEqual({ status: 'done', ended: 'midnight', score: String(total), pending: '0' });
+    const od = await getGuildBossDetail(bossId, S, other.uid);
+    expect(od?.me?.current).toMatchObject({ id: r.run.id, status: 'push' }); // 어제 시작한 공격도 그대로 진행 중
+    r = await step(other.uid, 'stop', '', 6);
+    expect(r.run).toMatchObject({ status: 'done', ended: 'stop', banked: total, pending: 0 });
     expect(await partDmg(other.gid, 'wave')).toBe(total);
 
     await testDb.execute(sql`update world_bosses set leave_at = now() + interval '2 hours' where id=${bossId}::bigint`);

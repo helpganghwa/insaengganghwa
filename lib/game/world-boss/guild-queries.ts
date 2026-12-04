@@ -37,8 +37,8 @@ import { kstDateString } from '@/lib/kst';
 
 import { worldBossIsGuild } from './bosses';
 import { GUILD_FOG_MS } from './guild';
-import { type GuildPart, type GuildRunEnd, GUILD_PARTS, GUILD_RANK_WEIGHTS, guildRecOf, isCounter, guildPartPhase, guildPartValue, guildPool, guildScores, guildServerPhase, guildShares, rankPart } from './guild';
-import { attacksLeftToday, finalizeStaleIfAny, type GuildRunState, loadGuildBoard, todayRunOf } from './guild-server';
+import { type GuildPart, type GuildRunEnd, GUILD_PARTS, GUILD_RANK_WEIGHTS, GUILD_RUNS_PER_BOSS, guildRecOf, isCounter, guildPartPhase, guildPartValue, guildPool, guildScores, guildServerPhase, guildShares, rankPart } from './guild';
+import { attacksUsed, type GuildRunState, loadGuildBoard, openRunOf } from './guild-server';
 import { avatarKeysOf } from './best-loadout';
 import { bestLoadoutOf, loadoutsOf, type Loadout } from './loadout';
 import { WEAK_SLOTS, type WeakSlot } from './weak';
@@ -83,7 +83,8 @@ export type GuildBossDetail = {
   guilds: Record<string, GuildRef>;
   me: null | {
     guildId: string | null;
-    attacksLeftToday: number;
+    /** 이 보스에 남은 공격(보스마다 GUILD_RUNS_PER_BOSS번, 진행 중인 공격도 쓴 것으로 센다). */
+    attacksLeft: number;
     loadout: Loadout | null;
     /** 추천 장착 시 전투력(지금이 가장 세면 null) — 공격 준비 화면. */
     bestPower: number | null;
@@ -91,8 +92,8 @@ export type GuildBossDetail = {
     owned: GuildOwnedPiece[];
     /** 보유 아바타(공격 준비의 아바타 고르기). keys = 만들 때 입은 장비(기본 아바타는 null). */
     avatars: GuildAvatarOpt[];
-    /** 오늘 공격(시작 전이면 null) — 이어서 치기·나의 전투. */
-    today: GuildRunState | null;
+    /** 진행 중인 공격(없으면 null) — 이어서 치기. */
+    current: GuildRunState | null;
     history: { id: string; part: GuildPart; score: number; kstDate: string; ended: GuildRunEnd | null }[];
   };
   /** 우리 길드 공격 — 이 보스의 모든 날짜(내 줄 포함, 최근 200개). 화면이 머리별로 묶는다. */
@@ -111,8 +112,6 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
   // 예정 보스는 없는 보스와 같게(운영 소환 비노출).
   if (!b || b.status === 'scheduled' || !worldBossIsGuild(b.boss_code)) return null;
   const status: GuildBossDetail['status'] = b.status === 'left' ? 'left' : b.past ? 'settling' : 'active';
-  // 어제 끝나지 않은 공격은 자정에 확정 — 읽기 화면이 먼저 열리면 여기서 확정한다(없으면 색인 한 번).
-  if (status === 'active') await finalizeStaleIfAny(bossId, serverId);
   const fogged = status === 'active' && new Date(b.leave_at).getTime() - Date.now() <= GUILD_FOG_MS;
   const day = kstDateString();
 
@@ -199,10 +198,10 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
   let me: GuildBossDetail['me'] = null;
   let guildRuns: GuildRunRow[] = [];
   if (userId && my?.has_char) {
-    const [left, loadouts, today, mates, best, gearRows] = await Promise.all([
-      status === 'active' ? attacksLeftToday(db, userId, bossId, day) : Promise.resolve(0),
+    const [used, loadouts, current, mates, best, gearRows] = await Promise.all([
+      attacksUsed(db, userId, bossId),
       loadoutsOf(serverId, [userId], new Set()),
-      todayRunOf(userId, bossId, day),
+      status === 'active' ? openRunOf(userId, bossId) : Promise.resolve(null),
       my.gid
         ? (db.execute(sql`
             select h.id::text as id, h.kst_date::text as day, h.user_id::text as uid, c.nickname, h.part, h.status, h.ended, h.hits, h.extra, h.score::text as score, h.pending::text as pending,
@@ -231,7 +230,7 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
     const gear = gearRows[0];
     me = {
       guildId: my.gid,
-      attacksLeftToday: left,
+      attacksLeft: status === 'active' ? Math.max(0, GUILD_RUNS_PER_BOSS - used) : 0,
       bestPower: best && best.power > (loadouts.get(userId)?.power ?? 0) ? best.power : null,
       loadout: loadouts.get(userId) ?? null,
       owned: (gear?.owned ?? [])
@@ -239,7 +238,7 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
         .map((r) => ({ ueid: r.ueid, slot: r.slot as WeakSlot, code: r.code, name: r.name, level: Number(r.el), transcend: Number(r.tl), cp: Math.round(pieceCombatPower(Number(r.el), Number(r.tl))), src: spritePath(r.code), on: !!r.on_ }))
         .sort((a, b) => Number(b.on) - Number(a.on) || b.cp - a.cp),
       avatars: (gear?.avatars ?? []).map((a) => ({ id: a.id, south: a.south, isDefault: !!a.is_default, active: !!a.active, keys: a.is_default ? null : avatarKeysOf(a.snap) })),
-      today,
+      current,
       history: (my.hits ?? []).map((h) => ({ id: h.id, part: h.part, score: Number(h.score), kstDate: String(h.day).slice(0, 10), ended: h.ended })),
     };
     guildRuns = mates.map((m) => {

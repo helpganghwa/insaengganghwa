@@ -7,11 +7,11 @@ import { WEAK_SLOTS, type WeakSlot, parseWeak, piecePower } from './weak';
 export const GUILD_PARTS = ['crown', 'ice', 'bolt', 'stone', 'wave'] as const;
 export type GuildPart = (typeof GUILD_PARTS)[number];
 export const GUILD_PART_LABEL: Record<GuildPart, { name: string; short: string; react: string; desc: string }> = {
-  crown: { name: '왕관 머리', short: '왕관', react: '맥동', desc: '3·6·9번째 급류가 크게 들어가요' },
-  ice: { name: '서리 머리', short: '서리', react: '서리 바람', desc: '급류가 가끔 빗나가지만 맞으면 세요' },
-  bolt: { name: '번개 머리', short: '번개', react: '번개', desc: '급류 성공 확률이 낮고 한 방이 가장 세요' },
-  stone: { name: '바위 머리', short: '바위', react: '단단함', desc: '급류 성공 확률이 가장 높고 완만해요' },
-  wave: { name: '물결 머리', short: '물결', react: '밀물', desc: '급류가 갈수록 세져요' },
+  crown: { name: '왕관 머리', short: '왕관', react: '맥동', desc: '3·6·9번째 급류가 세게 들어가요' },
+  ice: { name: '서리 머리', short: '서리', react: '서리 바람', desc: '가끔 빗나가지만 맞으면 세요' },
+  bolt: { name: '번개 머리', short: '번개', react: '번개', desc: '잘 안 맞지만 한 방이 가장 세요' },
+  stone: { name: '바위 머리', short: '바위', react: '단단함', desc: '잘 맞는 대신 한 방이 약해요' },
+  wave: { name: '물결 머리', short: '물결', react: '밀물', desc: '칠수록 세져요' },
 };
 export function isGuildPart(v: unknown): v is GuildPart {
   return typeof v === 'string' && (GUILD_PARTS as readonly string[]).includes(v);
@@ -24,7 +24,8 @@ export const GUILD_SPREAD: readonly [number, number] = [0.8, 1.2];
 export const GUILD_CRIT_CHANCE = 0.1;
 export const GUILD_CRIT_MULT = 1.5;
 /** 하루(KST) 공격 1번 — 추가 구매 없음. */
-export const GUILD_RUNS_PER_DAY = 1;
+/** 보스 하나에 공격 기회(12-04 사용자: 날짜마다 1번 → 보스마다 2번, 날짜 무관). */
+export const GUILD_RUNS_PER_BOSS = 2;
 /** 물안개 — 마감 이 시간 전부터 다른 길드와 우리 길드 순위를 가린다(화면·위키가 같은 값). */
 export const GUILD_FOG_MS = 3 * 60 * 60 * 1000;
 
