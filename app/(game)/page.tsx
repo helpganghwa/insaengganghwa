@@ -40,7 +40,7 @@ import { ChuseokBanner } from './ChuseokBanner';
 import { HalloweenBanner } from './HalloweenBanner';
 import { WorldBossHomeBanners, type WorldBossHomeBannerData } from './WorldBossHomeBanner';
 import { WORLD_BOSS_BANNER_COOKIE, parseClosedBossIds } from '@/lib/game/world-boss/home-banner';
-import { worldBossName } from '@/lib/game/world-boss/bosses';
+import { worldBossGlow, worldBossName } from '@/lib/game/world-boss/bosses';
 import { WORLD_BOSS_LEFT_NOTE_MS } from '@/lib/game/guild/balance';
 import { CheckinPopupGate } from './CheckinPopup';
 import { RankingTop3Card } from './RankingTop3Card';
@@ -619,7 +619,7 @@ export default async function HomePage() {
                   kind={worldBossKindCode}
                   alt="월드보스"
                   className="absolute right-1 top-0.5 z-[1] h-8 w-8"
-                  style={{ filter: 'drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000) drop-shadow(0 0 4px rgba(249,115,22,0.9))' }}
+                  style={{ filter: `drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000) drop-shadow(0 0 4px ${worldBossGlow(worldBossKindCode)})` }}
                 />
               ) : null}
               {badge ? (

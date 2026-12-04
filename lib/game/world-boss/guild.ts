@@ -7,11 +7,11 @@ import { WEAK_SLOTS, type WeakSlot, parseWeak, piecePower } from './weak';
 export const GUILD_PARTS = ['crown', 'ice', 'bolt', 'stone', 'wave'] as const;
 export type GuildPart = (typeof GUILD_PARTS)[number];
 export const GUILD_PART_LABEL: Record<GuildPart, { name: string; short: string; react: string; desc: string }> = {
-  crown: { name: '왕관 머리', short: '왕관', react: '맥동', desc: '3·6·9번째 급류가 세게 들어가요' },
-  ice: { name: '서리 머리', short: '서리', react: '서리 바람', desc: '가끔 빗나가지만 맞으면 세요' },
-  bolt: { name: '번개 머리', short: '번개', react: '번개', desc: '잘 안 맞지만 한 방이 가장 세요' },
-  stone: { name: '바위 머리', short: '바위', react: '단단함', desc: '잘 맞는 대신 한 방이 약해요' },
-  wave: { name: '물결 머리', short: '물결', react: '밀물', desc: '칠수록 세져요' },
+  crown: { name: '왕관 머리', short: '왕관', react: '치명타', desc: '3·6·9번째 급류에서 치명타 발동' },
+  ice: { name: '서리 머리', short: '서리', react: '서리 바람', desc: '강한 공격이 가능하지만 가끔 빗나감' },
+  bolt: { name: '번개 머리', short: '번개', react: '번개', desc: '한 방이 가장 강하지만 성공 확률이 낮음' },
+  stone: { name: '바위 머리', short: '바위', react: '단단함', desc: '성공 확률이 높지만 한 방이 약함' },
+  wave: { name: '물결 머리', short: '물결', react: '밀물', desc: '칠수록 한 방이 점점 강해짐' },
 };
 export function isGuildPart(v: unknown): v is GuildPart {
   return typeof v === 'string' && (GUILD_PARTS as readonly string[]).includes(v);

@@ -10,6 +10,8 @@ export { GUILD_FOG_MS } from './guild';
 export type GuildRunRow = {
   id: string;
   kstDate: string;
+  /** 이 보스에서 그 길드원의 몇 번째 공격인지(0259 run_no) — 목록 왼쪽 표기. */
+  runNo: number;
   userId: string;
   /** 내 줄. */
   me: boolean;
@@ -206,12 +208,12 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
       status === 'active' ? openRunOf(userId, bossId) : Promise.resolve(null),
       my.gid
         ? (db.execute(sql`
-            select h.id::text as id, h.kst_date::text as day, h.user_id::text as uid, c.nickname, h.part, h.status, h.ended, h.hits, h.extra, h.score::text as score, h.pending::text as pending,
+            select h.id::text as id, h.kst_date::text as day, h.run_no as run_no, h.user_id::text as uid, c.nickname, h.part, h.status, h.ended, h.hits, h.extra, h.score::text as score, h.pending::text as pending,
                    up.rotations->>'south' as avatar, up.options->'faceBox' as fb
               from world_boss_guild_hits h join characters c on c.user_id = h.user_id and c.server_id = h.server_id
               left join user_profiles up on up.id = c.active_profile_id
              where h.boss_id = ${bossId}::bigint and h.guild_id = ${my.gid}::bigint
-             order by h.kst_date desc, (h.score + h.pending) desc limit 200`) as unknown as Promise<{ id: string; day: string; uid: string; nickname: string | null; part: GuildPart; status: GuildRunState['status']; ended: GuildRunEnd | null; hits: unknown[]; extra: ({ x: true; l?: number } | { d: number; c: boolean; r: string | null })[]; score: string; pending: string; avatar: string | null; fb: unknown }[]>)
+             order by h.kst_date desc, (h.score + h.pending) desc limit 200`) as unknown as Promise<{ id: string; day: string; run_no: number; uid: string; nickname: string | null; part: GuildPart; status: GuildRunState['status']; ended: GuildRunEnd | null; hits: unknown[]; extra: ({ x: true; l?: number } | { d: number; c: boolean; r: string | null })[]; score: string; pending: string; avatar: string | null; fb: unknown }[]>)
         : Promise.resolve([]),
       // 오늘 공격을 아직 시작하지 않았을 때만 의미 있다(전투력은 첫 타 때 정해진다).
       status === 'active' ? bestLoadoutOf(serverId, userId, new Set()) : Promise.resolve(null),
@@ -247,7 +249,7 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
       const ex = m.extra ?? [];
       const ctr = ex.find((h) => isCounter(h as never)) as { l?: number } | undefined;
       return {
-        id: m.id, kstDate: String(m.day).slice(0, 10), userId: m.uid, me: m.uid === userId, nickname: m.nickname ?? '', part: m.part, status: m.status, ended: m.ended, baseDone: (m.hits ?? []).length,
+        id: m.id, kstDate: String(m.day).slice(0, 10), runNo: Number(m.run_no) || 1, userId: m.uid, me: m.uid === userId, nickname: m.nickname ?? '', part: m.part, status: m.status, ended: m.ended, baseDone: (m.hits ?? []).length,
         extraDone: ex.filter((h) => !isCounter(h as never)).length, banked: Number(m.score), pending: Number(m.pending), lost: Number(ctr?.l ?? 0),
         avatar: m.avatar, faceBox: parseFaceBox(m.fb),
       };

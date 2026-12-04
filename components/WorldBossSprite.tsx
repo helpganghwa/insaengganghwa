@@ -1,5 +1,5 @@
 import { assetUrl } from '@/lib/asset-versions';
-import { worldBossAnimUrl, worldBossEmberUrl } from '@/lib/game/world-boss/bosses';
+import { worldBossAnimUrl, worldBossEmberUrl, worldBossGlow } from '@/lib/game/world-boss/bosses';
 
 /**
  * 월드보스 그림 — 대기 애니(9프레임 띠 왕복) + 프레임별 불씨 맥동 + 숨쉬기. 모두 CSS라 훅이 없다.
@@ -29,7 +29,7 @@ export function WorldBossSprite({
   const emberUrl = worldBossEmberUrl(kind);
   const ember = emberUrl ? `url(${assetUrl(emberUrl)})` : null;
   return (
-    <div role={alt ? 'img' : undefined} aria-label={alt || undefined} aria-hidden={alt ? undefined : true} className={`wbs ${pos}${className}`} style={style}>
+    <div role={alt ? 'img' : undefined} aria-label={alt || undefined} aria-hidden={alt ? undefined : true} className={`wbs ${pos}${className}`} style={{ ['--wbs-glow' as string]: worldBossGlow(kind), ...style } as React.CSSProperties}>
       <div className="wbs-breath">
         <div key={attack ?? 'idle'} className={`wbs-lunge ${attack != null ? 'wbs-atk' : ''}`}>
           <div className="wbs-strip" style={{ backgroundImage: strip }} />

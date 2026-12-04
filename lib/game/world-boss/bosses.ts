@@ -183,3 +183,9 @@ export function worldBossEmberUrl(code?: string | null): string | null {
 export function worldBossBgEmberUrl(code?: string | null): string | null {
   return worldBossKind(code).bgEmber;
 }
+
+/** 보스 그림 후광 색(세계지도 카드 등) — 보스마다 고유 색(12-04 사용자: 불사조 주황이 모든 보스에 붙던 것). */
+const GLOW: Record<WorldBossKind['accent'], string> = { orange: 'rgba(249,115,22,0.9)', violet: 'rgba(167,139,250,0.95)', emerald: 'rgba(52,211,153,0.9)' };
+export function worldBossGlow(code?: string | null): string {
+  return GLOW[worldBossKind(code).accent];
+}

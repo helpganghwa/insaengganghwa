@@ -361,7 +361,7 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
             {sel ? (
               <>
                 <PartPanel d={d} sel={sel} onAll={() => setSel(null)} />
-                <GuildRunsList rows={d.guildRuns.filter((r) => r.part === sel)} today={kstToday()} />
+                <GuildRunsList rows={d.guildRuns.filter((r) => r.part === sel)} />
               </>
             ) : (
               <>
@@ -482,11 +482,8 @@ function PartPanel({ d, sel, onAll }: { d: GuildBossDetail; sel: GuildPart; onAl
   const v = d.parts.find((p) => p.part === sel)!;
   const gid = d.me?.guildId ?? null;
   const c = HEAD_COLOR[sel];
-  const ranked = v.standings.filter((s) => s.rank != null);
   const max = Math.max(1, ...v.standings.map((s) => s.damage));
-  // 다음 빈 자리 보상 — 10위 안에 빈 자리가 있으면 '여기 들면 얼마'를 한 줄로(12-04 정돈).
   const [recOpen, setRecOpen] = useState(false);
-  const nextFree = !d.fogged && d.status !== 'left' && ranked.length < v.prize.length ? ranked.length : -1;
   return (
     <div className="px-3">
       <div className="overflow-hidden rounded-xl border bg-[#17191e]" style={headCardStyle(sel)}>
@@ -541,14 +538,6 @@ function PartPanel({ d, sel, onAll }: { d: GuildBossDetail; sel: GuildPart; onAl
             <ul className="overflow-hidden rounded-lg">
               <FogRows count={v.hidden} />
             </ul>
-          ) : null}
-          {nextFree >= 0 ? (
-            <span className="flex h-[30px] items-center justify-between rounded-lg border border-dashed border-slate-700 px-2.5 text-[11px] text-slate-400">
-              <span>{nextFree + 1}위에 들면</span>
-              <b className="text-slate-200">
-                💎{n(v.prize[nextFree]!.diamond)} 📦{n(v.prize[nextFree]!.boxes)}
-              </b>
-            </span>
           ) : null}
         </div>
       </div>
@@ -667,12 +656,9 @@ function statusText(r: GuildRunRow): string {
   return endText(r.ended, r.extraDone);
 }
 
-/** KST 오늘(YYYY-MM-DD) — 표시용. */
-const kstToday = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
-const mdOf = (day: string) => `${Number(day.slice(5, 7))}.${day.slice(8, 10)}`;
 
 /** 우리 길드 공격 — 고른 머리 하나, 이 보스의 모든 날짜(12-03 사용자). */
-function GuildRunsList({ rows, today }: { rows: GuildRunRow[]; today: string }) {
+function GuildRunsList({ rows }: { rows: GuildRunRow[] }) {
   const total = rows.reduce((a, r) => a + r.banked + r.pending, 0);
   return (
     <Tablet className="!px-0 !pb-0">
@@ -692,7 +678,7 @@ function GuildRunsList({ rows, today }: { rows: GuildRunRow[]; today: string }) 
             <AvatarRow
               key={r.id}
               rank={null}
-              placeLabel={r.kstDate === today ? '오늘' : mdOf(r.kstDate)}
+              placeLabel={r.runNo === 1 ? '첫 번째' : r.runNo === 2 ? '두 번째' : `${r.runNo}번째`}
               placeSmall
               me={r.me}
               avatar={r.avatar}
@@ -1013,23 +999,15 @@ function Prep({ d, me, part, bgSrc, onBack, onEquipBest, onSlot, onAvatar, onPar
             <b style={{ color: HEAD_COLOR[part] }}>{GUILD_PART_LABEL[part].name}</b> · {v.stage}페이즈
           </span>
         </div>
-        <span className="absolute top-1/2 right-3 z-[2] -translate-y-1/2 rounded-full border border-amber-300/50 bg-slate-950/80 px-2.5 py-1 text-[11px] font-bold text-amber-100">
-          남은 공격 {me.attacksLeft}번
-        </span>
-      </div>
-      <div className="mx-3 mt-2.5 grid grid-cols-2 gap-1.5 text-center">
-        <div className="rounded-lg bg-slate-900 py-1.5">
-          <div className="text-[10px] text-slate-500">공격 한 타</div>
-          <b className={`${NUM.className} text-[15px] text-slate-100`}>{power > 0 ? `약 ${man(Math.round(power * 1.05))}` : '-'}</b>
-        </div>
-        <div className="rounded-lg bg-slate-900 py-1.5">
-          <div className="text-[10px] text-slate-500">이 머리 1등 보상</div>
-          <b className={`${NUM.className} text-[15px] text-amber-100`}>
-            💎{n(v.prize[0]?.diamond ?? 0)} <span className="text-[13px] text-slate-200">📦{n(v.prize[0]?.boxes ?? 0)}</span>
-          </b>
+        {/* 머리 안내는 아래 버튼 줄에서 상단 배너로(12-04 사용자) — 첫 화면의 안내 알약과 같은 모양. */}
+        <div className="absolute top-1/2 right-3 z-[2] flex -translate-y-1/2 flex-col items-end gap-1">
+          <button type="button" onClick={onParts} className="rounded-full border border-emerald-400/50 bg-slate-950/80 px-2 py-0.5 text-[10.5px] font-bold text-emerald-50">
+            머리 안내
+          </button>
+          <span className="rounded-full border border-amber-300/50 bg-slate-950/80 px-2 py-0.5 text-[10.5px] font-bold text-amber-100">남은 공격 {me.attacksLeft}번</span>
         </div>
       </div>
-      <div className="mx-3 mt-2">
+      <div className="mx-3 mt-2.5">
         {/* 이 머리 추천 장비(12-04) — 장착하면 그 부위 +100%. 가진 것만 밝게, 장착 중은 테두리. */}
         <div className="mb-2 rounded-lg border border-teal-400/25 bg-teal-950/20 px-2.5 py-2">
           <div className="mb-1.5 flex items-baseline justify-between">
@@ -1111,7 +1089,6 @@ function Prep({ d, me, part, bgSrc, onBack, onEquipBest, onSlot, onAvatar, onPar
         </div>
       </div>
       <FloatingBar>
-        <SecondaryButton onClick={onParts}>머리 안내</SecondaryButton>
         <PrimaryButton onClick={onGo} disabled={power <= 0 || me.attacksLeft <= 0}>
           {power <= 0 ? '장비를 장착해 주세요' : '출발'}
         </PrimaryButton>
@@ -1264,7 +1241,7 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
       flashHead();
       spray(h.c ? 22 : 14, ['#ecfeff', '#a7f3d0', '#5eead4'], h.c ? 1.3 : 1, true);
       kick(inRef.current, h.c ? 'wbg-shake' : 'wbg-punch');
-      pop(man(h.d), h.c ? '#fde68a' : '#f8fafc', { sub: h.c ? '치명' : undefined, size: h.c ? 34 : 28 });
+      pop(man(h.d), h.c ? '#fde68a' : '#f8fafc', { sub: h.c ? '치명타' : undefined, size: h.c ? 34 : 28 });
       if (next.status === 'push' && prev?.status !== 'push')
         setTimeout(() => {
           pop('급류', '#a5f3fc', { size: 26, dy: -70 });
@@ -1306,7 +1283,7 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
         spray(big ? 30 : 18, big ? ['#fef9c3', '#fde68a', '#a5f3fc'] : ['#ecfeff', '#67e8f9', '#22d3ee'], big ? 1.4 : 1, true);
         if (part === 'bolt' || pulse) kick(flashRef.current, 'on');
         kick(inRef.current, big ? 'wbg-shake' : 'wbg-punch');
-        pop(man(h.d), h.c || pulse ? '#fde68a' : '#a5f3fc', { sub: [pulse ? GUILD_PART_LABEL[part].react : '', h.c ? '치명' : ''].filter(Boolean).join(' · ') || undefined, size: Math.min(42, 26 + m * 3.5) });
+        pop(man(h.d), h.c || pulse ? '#fde68a' : '#a5f3fc', { sub: [...new Set([pulse ? GUILD_PART_LABEL[part].react : '', h.c ? '치명타' : ''])].filter(Boolean).join(' · ') || undefined, size: Math.min(42, 26 + m * 3.5) });
       }
       if (next.status === 'done' && next.ended === 'max') setTimeout(() => bankFx(next.banked - (prev?.banked ?? 0), true), 450);
       return;
@@ -1499,8 +1476,8 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
                   : wash
                     ? 'bg-red-950/50 text-red-300/80 line-through'
                     : h.c || h.r === 'pulse'
-                      ? 'bg-amber-400/20 text-amber-100 ring-1 ring-amber-300/60'
-                      : 'bg-cyan-500/20 text-cyan-50 ring-1 ring-cyan-300/50';
+                      ? 'wbg-rush gold text-amber-50 ring-1 ring-amber-300/70'
+                      : 'wbg-rush text-cyan-50 ring-1 ring-cyan-300/60';
             return (
               <span key={i} className={`flex h-[34px] flex-col items-center justify-center rounded-md text-[11px] leading-tight font-extrabold tabular-nums transition-colors ${cls}`} style={next ? { borderColor: c } : undefined}>
                 {!h ? (next ? `${Math.round(e.p[k]! * 100)}%` : i + 1) : isCounter(h) ? '반격' : h.r === 'miss' ? '빗나감' : man(h.d)}
@@ -1530,7 +1507,7 @@ function Battle({ d, part, initial, bgSrc, fx, onExit }: { d: GuildBossDetail; p
               <div className="min-w-0 flex-1">
                 <div className="text-[11px] font-bold text-slate-400">{k + 1}번째 급류 · 한 방 약</div>
                 <div className="font-mono text-[18px] font-black text-slate-50">{man(s.power * e.mult(k) * (1 - e.miss))}</div>
-                <div className="text-[10.5px] text-slate-400">실패하면 반격 · 쌓인 급류를 잃어요</div>
+                <div className="text-[10.5px] text-slate-400">반격 당하면 쌓인 급류 데미지를 잃어요</div>
               </div>
             </div>
             <div className="flex h-14 gap-2">
@@ -1602,11 +1579,11 @@ function RollNum({ value, className, style }: { value: number; className?: strin
 }
 
 function headTip(part: GuildPart, i: number): string {
-  if (part === 'crown') return i % 3 === 2 ? '맥동 차례 · 이번 타 ×3.43' : `${i + 3 - (i % 3)}번째 타에서 맥동 ×3.43`;
-  if (part === 'ice') return '25% 빗나감 · 맞으면 ×2.33';
-  if (part === 'bolt') return '한 방 ×2.85 · 잘 안 맞아요';
-  if (part === 'stone') return '한 방 ×1.55 · 잘 맞아요';
-  return `칠수록 세져요 · 이번 타 ×${GUILD_EXTRA.wave.mult(i).toFixed(2)}`;
+  if (part === 'crown') return i % 3 === 2 ? '이번 급류에서 치명타 발동 · ×3.43' : `${i + 3 - (i % 3)}번째 급류에서 치명타 발동 · ×3.43`;
+  if (part === 'ice') return '맞으면 ×2.33 · 25%는 빗나감';
+  if (part === 'bolt') return '한 방 ×2.85 · 성공 확률이 낮음';
+  if (part === 'stone') return '한 방 ×1.55 · 성공 확률이 높음';
+  return `칠수록 강해짐 · 이번 급류 ×${GUILD_EXTRA.wave.mult(i).toFixed(2)}`;
 }
 
 /** 나의 전투 — 공격 5타와 급류가 각각 얼마였는지. */

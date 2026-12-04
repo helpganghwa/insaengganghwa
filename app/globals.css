@@ -531,7 +531,7 @@ html.ig-modal-open [data-app-shell] .animate-pulse, html.ig-modal-open [data-app
   .wbs-paused .wbs-breath, .wbs-paused .wbs-strip, .wbs-paused .wbs-pulse, .wbs-paused .wbb-ember, .wbs-paused .wbb-shaft { animation-play-state: paused; }
   .wbs-strip { background-size: 900% 100%; background-repeat: no-repeat; image-rendering: pixelated; animation: wbs-pp 1.17s steps(9, jump-none) infinite alternate; }
   .wbs-pulse { animation: wbs-emb 1.9s ease-in-out 0.4s infinite; }
-  .wbs-ember { mix-blend-mode: screen; filter: drop-shadow(0 0 3px #ff8a2a); }
+  .wbs-ember { mix-blend-mode: screen; filter: drop-shadow(0 0 3px var(--wbs-glow, #ff8a2a)); } /* 보스마다 후광 색(12-04 사용자) */
   .wbs-atk { animation: wbs-lunge 0.9s cubic-bezier(0.3, 0, 0.2, 1); }
   .wbs-atk .wbs-pulse { animation: wbs-flare 0.9s ease-out; }
   .wbb-ember { mix-blend-mode: screen; filter: drop-shadow(0 0 2px #ff7a1a); animation: wbs-emb 2.6s ease-in-out infinite; }
@@ -691,7 +691,13 @@ html.ig-modal-open [data-app-shell] .animate-pulse, html.ig-modal-open [data-app
 @keyframes wbg-brace { 40% { transform: scale(.975) translateY(3px); } }
 .wbg-nextcell { animation: wbg-nc 1s ease-in-out infinite; }
 @keyframes wbg-nc { 50% { opacity: .55; } }
-@media (prefers-reduced-motion: reduce) { .wbg-idle, .wbg-mask, .wbg-outline, .wbg-ripple, .wbg-pop, .wbg-fx::before, .wbg-fx::after, .wbg-rays, .wbg-mist, .wbg-ripples i, .wbg-cell.on::after, .wbg-cell.next, .wbg-hpop, .wbg-punch, .wbg-shake, .wbg-lunge, .wbg-brace, .wbg-nextcell, .wbg-redv.on, .wbg-wflash.on, .wbg-live { animation: none; } }
+/* 급류 칸(12-04 사용자: 급류 느낌) — 물살 띠가 아래로 흐르고 위에 물보라 반짝임. 글씨는 띠 위에(z). */
+.wbg-rush { position: relative; overflow: hidden; isolation: isolate; background: linear-gradient(180deg, #0e7490, #0891b2 55%, #155e75); box-shadow: 0 0 10px rgba(34, 211, 238, .4); text-shadow: 0 1px 2px rgba(8, 51, 68, .9); }
+.wbg-rush::before { content: ''; position: absolute; inset: -40% 0; z-index: -1; background: repeating-linear-gradient(170deg, rgba(236, 254, 255, .0) 0 6px, rgba(236, 254, 255, .28) 6px 8px, rgba(236, 254, 255, 0) 8px 15px); animation: wbg-rushflow .7s linear infinite; }
+.wbg-rush::after { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(60% 40% at 50% 0%, rgba(236, 254, 255, .45), transparent 70%); }
+.wbg-rush.gold { background: linear-gradient(180deg, #b45309, #d97706 55%, #92400e); box-shadow: 0 0 12px rgba(251, 191, 36, .5); text-shadow: 0 1px 2px rgba(69, 26, 3, .9); }
+@keyframes wbg-rushflow { to { transform: translateY(15px); } }
+@media (prefers-reduced-motion: reduce) { .wbg-idle, .wbg-mask, .wbg-outline, .wbg-ripple, .wbg-pop, .wbg-fx::before, .wbg-fx::after, .wbg-rays, .wbg-mist, .wbg-ripples i, .wbg-cell.on::after, .wbg-cell.next, .wbg-hpop, .wbg-punch, .wbg-shake, .wbg-lunge, .wbg-brace, .wbg-nextcell, .wbg-rush::before, .wbg-redv.on, .wbg-wflash.on, .wbg-live { animation: none; } }
 
 /* 채팅 답장 인용 이동(0254) — 원래 메시지 행이 잠깐 노랗게 2번. ChatDock onJump이 붙였다 뗀다. */
 @keyframes chat-reply-flash {
