@@ -1,5 +1,5 @@
 /**
- * 길드 쟁탈 월드보스(다섯 머리 히드라) 그림 1단계 — 정면 보스 3장 + 배경 2장(Pixellab v2 REST, PIXELLAB_API_KEY_2).
+ * 길드 토벌 월드보스(다섯 머리 히드라) 그림 1단계 — 정면 보스 3장 + 배경 2장(Pixellab v2 REST, PIXELLAB_API_KEY_2).
  *   bun --env-file=.env.local scripts/gen-guild-boss-art.ts [--only=boss,bg] [--tag=r1] [--force]
  * 대표 색 = 비취(옥빛 녹색) + 앤티크 금(12-01 사용자: 기존 보스와 다른 색 — 불사조 주황·여왕 보라 회피). 주문문은 외형만.
  */

@@ -21,7 +21,7 @@ export function WorldBossZoneCard(
 ) {
   const left = props.mode === 'left';
   // 보스 종류별 색 묶음 — 불사조 주황, 거미 여왕(개인 보스, 0253) 보라+은빛. 개인 보스는 전리품·특성 줄이 없다(문구·페이즈 표기는 불사조와 같다, 11-13 사용자).
-  // 길드 쟁탈 보스(0257)는 비취 — 전리품 줄 없음(길드 세금은 마감 때 순위로 나뉜다), 페이즈는 서버 페이즈.
+  // 길드 토벌 보스(0257)는 비취 — 전리품 줄 없음(길드 세금은 마감 때 순위로 나뉜다), 페이즈는 서버 페이즈.
   const guild = worldBossIsGuild(props.bossCode);
   const solo = worldBossIsSolo(props.bossCode) || guild;
   const C = guild
@@ -61,7 +61,7 @@ export function WorldBossZoneCard(
       <div className="absolute inset-y-2 left-[88px] right-2 z-[2] flex min-w-0 flex-col justify-between whitespace-nowrap">
         <span className="flex min-w-0 items-center gap-1">
           <span className={`shrink-0 rounded-[4px] px-1 text-[8.5px] font-extrabold leading-[1.5] ${left ? 'bg-zinc-700 text-zinc-300' : C.badge}`}>
-            {left ? (guild ? '쟁탈 종료' : '원정 종료') : guild ? '길드 쟁탈' : '월드보스'}
+            {left ? (guild ? '토벌 종료' : '원정 종료') : guild ? '길드 토벌' : '월드보스'}
           </span>
           <b className={`min-w-0 truncate text-[12px] [text-shadow:0_1px_2px_#000] ${left ? 'text-zinc-200' : 'text-stone-100'}`}>{props.name}</b>
           {/* 특성 이름 — 카드 우측 상단(10-11 사용자: 이모지 대신 이름만). 상세에서 효과를 본다. */}

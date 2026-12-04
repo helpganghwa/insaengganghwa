@@ -125,8 +125,8 @@ async function settleOne(serverId: number, id: string): Promise<SettledBoss | nu
         return { id, zoneId: b.zone_id, zoneName: b.zone_name, region: b.region, bossCode: b.boss_code, stage: Number(b.stage), lootDiamond: 0, lootBoxes: 0, guildId: null, guildName: null, disbanded: 0 } satisfies SettledBoss;
       }
       if (worldBossIsGuild(b.boss_code)) {
-        // 길드 쟁탈 보스(0257) — 부위 순위 점수 비율로 서버 페이즈 × 💎1,500 📦150을 길드 세금에. 개인 보상·원정대 없음.
-        const r = await settleGuildBoss(tx, { serverId, bossId: b.id, bossName: worldBossName(b.boss_code), leavePolite: worldBossKind(b.boss_code).lines.leave.pastPolite });
+        // 길드 토벌 보스(0257) — 부위 순위 점수 비율로 서버 페이즈 × 💎1,500 📦150을 길드 세금에. 개인 보상·원정대 없음.
+        const r = await settleGuildBoss(tx, { serverId, bossId: b.id, bossName: worldBossName(b.boss_code), zoneName: b.zone_name, leavePolite: worldBossKind(b.boss_code).lines.leave.pastPolite });
         await tx.execute(sql`update world_bosses set status = 'left', stage = greatest(stage, ${r.serverPhase}), settled_guild_id = ${r.topGuildId}::bigint, settled_at = now() where id = ${id}::bigint`);
         const [tg] = r.topGuildId ? ((await tx.execute(sql`select name from guilds where id = ${r.topGuildId}::bigint`)) as unknown as { name: string }[]) : [];
         return { id, zoneId: b.zone_id, zoneName: b.zone_name, region: b.region, bossCode: b.boss_code, stage: r.serverPhase, lootDiamond: r.diamond, lootBoxes: r.boxes, guildId: r.topGuildId, guildName: tg?.name ?? null, disbanded: 0 } satisfies SettledBoss;

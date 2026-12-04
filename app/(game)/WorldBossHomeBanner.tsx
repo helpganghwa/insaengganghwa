@@ -92,7 +92,7 @@ export function WorldBossHomeBanners({ list }: { list: WorldBossHomeBannerData[]
 export function WorldBossHomeBanner({ b }: { b: WorldBossHomeBannerData }) {
   // 개인 보스(0253) — 보라·은빛, 원정대·전리품·주인 길드 줄은 없다(문구는 불사조와 같게, 11-13 사용자).
   const solo = worldBossIsSolo(b.bossCode);
-  // 길드 쟁탈 보스(0257) — 비취·금, 구역 주인 줄 없음(점령과 무관). 종료 배너의 길드 = 종합 1위.
+  // 길드 토벌 보스(0257) — 비취·금, 구역 주인 줄 없음(점령과 무관). 종료 배너의 길드 = 종합 1위.
   const guild = worldBossIsGuild(b.bossCode);
   // 서버가 쿠키로 걸러 주므로 여기 오면 '보임'이 기본. 닫는 순간만 쿠키를 다시 읽어 즉시 사라진다(효과 안 setState 없이 외부 스토어).
   const closed = useSyncExternalStore(subscribe, () => isClosed(b.id), () => false);
@@ -124,7 +124,7 @@ export function WorldBossHomeBanner({ b }: { b: WorldBossHomeBannerData }) {
         {/* 종료 띠는 구역 카드처럼 흑백·정지(wbs-paused). */}
         <WorldBossSprite kind={b.bossCode} alt={b.name} className={`absolute left-1 top-1/2 z-[1] h-[68px] w-[68px] -translate-y-1/2 ${b.ended ? 'opacity-80 grayscale wbs-paused' : ''}`} />
         <span className="relative z-10 min-w-0 flex-1 leading-tight">
-          <i className={`mb-0.5 inline-block rounded-[3px] px-1.5 text-[8.5px] font-black not-italic text-white ${b.ended ? 'bg-zinc-700 text-zinc-200' : guild ? 'bg-emerald-700' : solo ? 'bg-violet-700' : 'bg-orange-700'}`}>{b.ended ? (guild ? '쟁탈 종료' : '원정 종료') : guild ? '길드 쟁탈' : '월드보스 출현'}</i>
+          <i className={`mb-0.5 inline-block rounded-[3px] px-1.5 text-[8.5px] font-black not-italic text-white ${b.ended ? 'bg-zinc-700 text-zinc-200' : guild ? 'bg-emerald-700' : solo ? 'bg-violet-700' : 'bg-orange-700'}`}>{b.ended ? (guild ? '토벌 종료' : '원정 종료') : guild ? '길드 토벌' : '월드보스 출현'}</i>
           <b className="flex min-w-0 items-center gap-1 text-[12.5px] text-white [text-shadow:0_1px_2px_#000]">
             {/* 구역 이름은 지역색(세계지도·집행관 태그와 같은 REGION_COLOR, 10-11 사용자). 주인 길드는 문양과 함께(🛡 이모지였던 자리, 10-11 사용자). */}
             <span className="shrink-0" style={{ color: REGION_COLOR[b.region] ?? '#fcd34d' }}>{b.zone}</span>

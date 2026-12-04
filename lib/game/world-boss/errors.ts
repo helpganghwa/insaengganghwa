@@ -24,7 +24,7 @@ export type WorldBossErrorCode =
   | 'NO_RUNS'
   | 'NO_POWER'
   | 'BAD_REQUEST'
-  // 길드 쟁탈 월드보스(0257)
+  // 길드 토벌 월드보스(0257)
   | 'NOT_GUILD_BOSS'
   | 'NO_GUILD'
   | 'NO_EQUIPMENT';

@@ -46,7 +46,7 @@ async function lockTimeout(tx: Tx): Promise<void> {
 async function lockActiveBoss(tx: Tx, bossId: string, mode: 'update' | 'share' = 'update', requireActive = true): Promise<BossRow> {
   await lockTimeout(tx);
   // 개인 보스(0253)는 잠그기 전에 거른다 — 원정대 액션을 개인 보스 id로 반복해 불러 보스 행을 FOR UPDATE로 잡으면 거주자들의 도전(KEY SHARE)이 멈춘다(11-14 검수).
-  // 길드 쟁탈 보스(0257)도 원정대가 없다 — 같은 이유로 잠그기 전에 거른다.
+  // 길드 토벌 보스(0257)도 원정대가 없다 — 같은 이유로 잠그기 전에 거른다.
   const [pre] = (await tx.execute(sql`select (pool is not null) as solo, boss_code::text as code from world_bosses where id = ${bossId}::bigint`)) as unknown as { solo: boolean; code: string }[];
   if (pre?.solo || worldBossIsGuild(pre?.code)) throw new WorldBossError('NOT_FOUND');
   const lock = mode === 'share' ? sql`for share of b` : sql`for update of b`;

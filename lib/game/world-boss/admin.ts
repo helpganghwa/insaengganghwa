@@ -119,13 +119,13 @@ export async function spawnWorldBossByAdmin(input: {
   const spawnAt = input.spawnAt ?? new Date(now.getTime() - 1000);
   if (input.spawnAt && input.spawnAt.getTime() < now.getTime() - 60_000) return { ok: false, code: 'PAST' };
   if (spawnAt.getTime() > now.getTime() + WORLD_BOSS_SCHEDULE_MAX_MS) return { ok: false, code: 'TOO_FAR' };
-  // 머무는 시간은 종류별(길드 쟁탈 보스 24시간, 12-01) — 없으면 공통 48시간.
+  // 머무는 시간은 종류별(길드 토벌 보스 24시간, 12-01) — 없으면 공통 48시간.
   const stayMs = worldBossKind(input.bossCode ?? DEFAULT_WORLD_BOSS_KIND).stayMs ?? WORLD_BOSS_STAY_MS;
   const guild = worldBossIsGuild(input.bossCode);
   const leaveAt = new Date(spawnAt.getTime() + stayMs);
   // 떠나는 시각이 점령전 자정 공개 창(23:50~00:10 KST)에 걸리면 정산 크론(5분 틱)이 공개 뒤에 돌아 새 주인이 전리품을 받을 수 있다(10-11 감사) — 확인을 거쳐야 소환.
   const kstMin = ((leaveAt.getTime() + 9 * HOUR) % (24 * HOUR)) / 60000;
-  // 길드 쟁탈 보스는 구역 주인과 무관해 이 확인이 필요 없다.
+  // 길드 토벌 보스는 구역 주인과 무관해 이 확인이 필요 없다.
   if (!guild && (kstMin >= 23 * 60 + 50 || kstMin < 10) && !input.allowNearMidnight) return { ok: false, code: 'NEAR_MIDNIGHT', leaveAt: leaveAt.toISOString() };
 
   const result = await db.transaction(async (tx): Promise<SpawnResult> => {
@@ -149,7 +149,7 @@ export async function spawnWorldBossByAdmin(input: {
       const soloLive = (await tx.execute(sql`select 1 as x from world_bosses where server_id = ${input.serverId} and pool is not null and status in ('scheduled', 'active') limit 1`)) as unknown as unknown[];
       if (soloLive.length > 0) return { ok: false, code: 'SOLO_BUSY' };
     }
-    // 길드 쟁탈 보스(0257)도 서버에 한 번에 하나(출현 중·예정 포함) — 날짜마다 1번 공격·부위 순위가 한 마리 기준.
+    // 길드 토벌 보스(0257)도 서버에 한 번에 하나(출현 중·예정 포함) — 날짜마다 1번 공격·부위 순위가 한 마리 기준.
     if (guild) {
       const guildLive = (await tx.execute(sql`select 1 as x from world_bosses where server_id = ${input.serverId} and boss_code = ${input.bossCode} and status in ('scheduled', 'active') limit 1`)) as unknown as unknown[];
       if (guildLive.length > 0) return { ok: false, code: 'GUILD_BUSY' };
@@ -164,9 +164,9 @@ export async function spawnWorldBossByAdmin(input: {
     // 특성(0~2개)과 약점 묶음은 소환 때 고정(§3) — 약점 수는 특성을 따른다.
     // 개인 보스(0253)는 특성·약점 대신 부위별 요구 장비(탑 규칙, 부위당 TOWER_POOL_PER_SLOT개)를 뽑는다.
     const solo = worldBossIsSolo(input.bossCode);
-    // 길드 쟁탈 보스는 특성·약점·요구 장비가 없다.
+    // 길드 토벌 보스는 특성·약점·요구 장비가 없다.
     const traits = solo || guild ? [] : drawWorldBossTraits(cryptoRand);
-    // 길드 쟁탈 보스(12-04): 약점 대신 머리마다 추천 장비 묶음 하나씩(GUILD_PARTS 순서 5묶음, 부위별 GUILD_REC_PER_SLOT개) — weak 칼럼에 함께 둔다.
+    // 길드 토벌 보스(12-04): 약점 대신 머리마다 추천 장비 묶음 하나씩(GUILD_PARTS 순서 5묶음, 부위별 GUILD_REC_PER_SLOT개) — weak 칼럼에 함께 둔다.
     const weak = solo
       ? []
       : guild

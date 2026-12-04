@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * 길드 쟁탈 월드보스(오두룡 카르나스, 0257·0258) 화면.
+ * 길드 토벌 월드보스(오두룡 카르나스, 0257·0258) 화면.
  * - 첫 화면(시안 v3 + 12-03 시안 PYfgr3Md): 보스 몸 위에서 머리 다섯을 직접 눌러 고른다. 오늘의 공격 · 고른 머리(급류 확률 곡선·순위별 보상·순위)
  *   · 우리 길드 공격(머리별·모든 날짜) · 길드 순위. 순위 줄은 여왕 순위 줄처럼 오른쪽 배경에 아바타(길드 줄은 가장 많이 넣은 길드원).
  *   마감 3시간 전부터 물안개 — 서버가 다른 길드 순위를 빼고 내려보내고, 화면은 그 자리를 흐르는 안개로 덮는다.
@@ -336,7 +336,7 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
 
   const battlePart: GuildPart | null = today && today.status !== 'done' ? today.part : sel;
   let cta: React.ReactNode;
-  if (!active) cta = <PrimaryButton disabled>{d.status === 'settling' ? '정산 중' : '쟁탈 종료'}</PrimaryButton>;
+  if (!active) cta = <PrimaryButton disabled>{d.status === 'settling' ? '정산 중' : '토벌 종료'}</PrimaryButton>;
   else if (!me) cta = <PrimaryButton disabled>로그인이 필요해요</PrimaryButton>;
   else if (today) cta = <PrimaryButton onClick={() => setView('battle')}>{`이어서 공격 · ${GUILD_PART_LABEL[today.part].name}`}</PrimaryButton>;
   else if (!me.guildId) cta = <PrimaryButton disabled>길드에 가입하면 공격할 수 있어요</PrimaryButton>;
@@ -416,7 +416,7 @@ function BoardTop({ d, bossName, onReward, onParts, onRecords }: { d: GuildBossD
       <BackFab fallback="/guild/map" className="absolute top-3 left-3 z-10" />
       <div className="pointer-events-none absolute top-3 right-[92px] left-[52px] z-[7] flex flex-col">
         <span className="flex items-center gap-1.5">
-          <span className={`rounded-[4px] px-1 text-[9px] leading-[1.5] font-extrabold ${active ? 'bg-emerald-700/90 text-emerald-50' : 'bg-slate-700 text-slate-200'}`}>{active ? '길드 쟁탈' : '쟁탈 종료'}</span>
+          <span className={`rounded-[4px] px-1 text-[9px] leading-[1.5] font-extrabold ${active ? 'bg-emerald-700/90 text-emerald-50' : 'bg-slate-700 text-slate-200'}`}>{active ? '길드 토벌' : '토벌 종료'}</span>
           <h1 className="truncate text-[17px] font-extrabold text-slate-100 [text-shadow:0_1px_3px_#000]">{bossName}</h1>
         </span>
         <span className="text-[11px] text-slate-300 [text-shadow:0_1px_2px_#000]">{d.zoneName}</span>
@@ -442,7 +442,7 @@ function BoardTop({ d, bossName, onReward, onParts, onRecords }: { d: GuildBossD
           </b>
         </span>
         <span className={`text-[10.5px] [text-shadow:0_1px_2px_#000] ${d.fogged ? 'font-bold text-slate-100' : 'text-slate-300'}`}>
-          {active ? remain(new Date(d.leaveAt).getTime() - now) : d.status === 'settling' ? '정산 중' : '쟁탈 종료'}
+          {active ? remain(new Date(d.leaveAt).getTime() - now) : d.status === 'settling' ? '정산 중' : '토벌 종료'}
         </span>
       </div>
     </>
@@ -703,18 +703,37 @@ function GuildRunsList({ rows }: { rows: GuildRunRow[] }) {
 /** 순위 한 줄(머리 목록·고른 머리 공용) — 머리 색 막대(1위 대비 피해) 위에 등수·문양·이름·피해·지금 기준 보상. */
 function RaceRow({ rank, place, g, me, damage, max, color, prize, dim = false }: { rank: number; place: string; g: GuildRef | undefined; me: boolean; damage: number; max: number; color: string; prize?: { diamond: number; boxes: number }; dim?: boolean }) {
   const alpha = rank === 1 ? '59' : rank === 2 ? '3d' : rank === 3 ? '2b' : '1f';
+  // 길드 문양을 아바타 순위 줄처럼 크게 배경으로(12-04 사용자: 길드명·문양 강조) — 이름 뒤에 깔고 오른쪽으로 갈수록 흐려진다.
   return (
-    <span className="relative flex h-[34px] items-center overflow-hidden rounded-lg bg-black/30">
+    <span className="relative flex h-[40px] items-center overflow-hidden rounded-lg bg-black/30">
       <span className="absolute inset-y-0 left-0 rounded-lg" style={{ width: `${Math.max(6, Math.round((damage / Math.max(1, max)) * 100))}%`, background: `${color}${alpha}` }} />
+      {g?.emblemUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={g.emblemUrl}
+          alt=""
+          aria-hidden
+          loading="lazy"
+          className="pointer-events-none absolute top-1/2 left-[24px] h-[64px] w-[64px] -translate-y-1/2 object-contain opacity-80"
+          style={{ ...PIX, WebkitMaskImage: 'linear-gradient(90deg,#000 45%,transparent 100%)', maskImage: 'linear-gradient(90deg,#000 45%,transparent 100%)' }}
+        />
+      ) : null}
       {me ? <span className="absolute inset-0 rounded-lg ring-1 ring-emerald-400/70 ring-inset" /> : null}
       <span className="relative flex w-full items-center gap-1.5 px-2">
-        <span className={`w-5 shrink-0 text-center ${rank <= 3 && !dim ? 'text-[14px]' : 'text-[12px] font-extrabold text-slate-400'}`}>{place}</span>
-        <GuildBadge emblemUrl={g?.emblemUrl ?? null} emblemColor={g?.emblemColor ?? null} size={20} />
-        <span className={`min-w-0 flex-1 truncate text-[13px] font-extrabold drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] ${me ? 'text-emerald-200' : 'text-white'}`}>{g?.name ?? '사라진 길드'}</span>
-        {me ? <span className="shrink-0 rounded bg-emerald-500/30 px-1 text-[9px] font-black text-emerald-100">우리</span> : null}
+        <span className={`w-5 shrink-0 text-center ${rank <= 3 && !dim ? 'text-[14px]' : 'text-[12px] font-extrabold text-slate-300'} drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]`}>{place}</span>
+        {/* 문양이 있으면 큰 배경 문양이 작은 문양 자리를 맡는다(겹쳐 보이지 않게) — 이름은 문양 오른쪽 절반 위에서 시작. */}
+        {g?.emblemUrl ? (
+          <span className="w-[46px] shrink-0" />
+        ) : (
+          <svg width={20} height={20} viewBox="0 0 16 16" aria-hidden className="shrink-0 opacity-70" style={{ color: g?.emblemColor ?? '#a5b4fc' }}>
+            <path d="M8 1.2 2.6 3.1v5.2c0 3 2.3 5.4 5.4 6.5 3.1-1.1 5.4-3.5 5.4-6.5V3.1L8 1.2Z" fill="currentColor" />
+          </svg>
+        )}
+        <span className={`min-w-0 flex-1 truncate text-[14.5px] font-black tracking-tight [text-shadow:0_1px_3px_#000,0_0_6px_rgba(0,0,0,.6)] ${me ? 'text-emerald-200' : 'text-white'}`}>{g?.name ?? '사라진 길드'}</span>
+        {me ? <span className="shrink-0 rounded bg-emerald-500/35 px-1 text-[9px] font-black text-emerald-50">우리</span> : null}
         <span className="shrink-0 text-[13px] font-extrabold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">{man(damage)}</span>
         {prize ? (
-          <span className="w-[86px] shrink-0 text-right text-[11px] leading-tight font-bold">
+          <span className="w-[86px] shrink-0 text-right text-[11px] leading-tight font-bold drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
             <span className="text-sky-200">💎{n(prize.diamond)}</span> <span className="text-amber-100">📦{n(prize.boxes)}</span>
           </span>
         ) : dim ? (
@@ -796,7 +815,7 @@ function EndedCard({ d }: { d: GuildBossDetail }) {
             종합 {mine.rank}위 · 💎{n(mine.diamond)} 📦{n(mine.boxes)}
           </div>
         ) : (
-          <div className="text-[13px] font-bold text-slate-300">이번 쟁탈에서는 순위에 들지 못했어요</div>
+          <div className="text-[13px] font-bold text-slate-300">이번 토벌에서는 순위에 들지 못했어요</div>
         )}
         {d.rowInfo[gid] ? <div className="text-[11px] text-slate-400">길드원 {d.rowInfo[gid]!.members}명이 함께했어요</div> : null}
       </div>

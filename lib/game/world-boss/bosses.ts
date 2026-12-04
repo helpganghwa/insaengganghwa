@@ -16,9 +16,9 @@ export type WorldBossKind = {
   name: string;
   /** 개인 보스(0253) — 원정대 대신 누구나 혼자 10타 도전(서버에 한 번에 하나), 최고 기록 순위(docs/WORLD-BOSS-SOLO.md). 소환 때 요구 장비(pool)를 뽑는다. */
   solo?: boolean;
-  /** 길드 쟁탈 보스(0257) — 길드원이 하루 한 번 부위 하나에 10타, 부위별 길드 순위로 길드 세금(docs/WORLD-BOSS-GUILD.md). 서버에 한 번에 하나. */
+  /** 길드 토벌 보스(0257) — 길드원이 하루 한 번 부위 하나에 10타, 부위별 길드 순위로 길드 세금(docs/WORLD-BOSS-GUILD.md). 서버에 한 번에 하나. */
   guild?: boolean;
-  /** 머무는 시간 — 없으면 공통 WORLD_BOSS_STAY_MS(48시간). 길드 쟁탈 보스는 24시간. */
+  /** 머무는 시간 — 없으면 공통 WORLD_BOSS_STAY_MS(48시간). 길드 토벌 보스는 24시간. */
   stayMs?: number;
   /** 화면 색 묶음 — 배지·숫자·테두리·바탕(Tailwind 색 이름). 불사조 orange, 거미 여왕 violet, 카르나스 emerald(비취). */
   accent: 'orange' | 'violet' | 'emerald';
@@ -108,7 +108,7 @@ export const SHADOW_QUEEN_FX = {
 } as const;
 
 
-/** 오두룡 카르나스(12-01) — 길드 쟁탈 보스. 물에서 솟은 다섯 머리 히드라, 폭포 협곡. 대표 색 비취 + 앤티크 금. */
+/** 오두룡 카르나스(12-01) — 길드 토벌 보스. 물에서 솟은 다섯 머리 히드라, 폭포 협곡. 대표 색 비취 + 앤티크 금. */
 const HYDRA_KARNAS: WorldBossKind = {
   code: 'hydra_karnas',
   name: '오두룡 카르나스',
@@ -121,7 +121,7 @@ const HYDRA_KARNAS: WorldBossKind = {
   bg: '/sprites/world-boss/hydra/bg.webp',
   bgEmber: null,
   lines: {
-    // 원정대 재생용 문장 — 길드 쟁탈 보스는 원정대가 없어 쓰이지 않지만 표의 모양을 맞춘다.
+    // 원정대 재생용 문장 — 길드 토벌 보스는 원정대가 없어 쓰이지 않지만 표의 모양을 맞춘다.
     attack: [(n, w) => `${n}, ${w}#{을} 휘두른다`],
     bareAttack: [(n) => `${n}#{이} 일격을 날린다`],
     strike: [(_, n) => `물결이 ${n}#{을} 덮쳤다. 쓰러짐`],

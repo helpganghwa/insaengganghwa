@@ -1,5 +1,5 @@
 /**
- * 오두룡 카르나스(길드 쟁탈 월드보스) 대기 애니 — key2 REST /v2/animate-with-text-v3 (여왕 대기 애니와 같은 방식:
+ * 오두룡 카르나스(길드 토벌 월드보스) 대기 애니 — key2 REST /v2/animate-with-text-v3 (여왕 대기 애니와 같은 방식:
  * 256px 첫 프레임 + frame_count 8 → 9장, no_background). 12-01 사용자 승인.
  *   bun --env-file=.env.local scripts/gen-guild-boss-anim.ts [--tag=a1] [--force]
  */

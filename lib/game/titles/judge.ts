@@ -297,7 +297,7 @@ export const SKIPPABLE_QUERIES: Readonly<Partial<Record<MetricQueryName, { feeds
     feeds: ['wb_first', 'wb_kind_shadow_queen', 'wbq_rank1', 'wbq_top10', 'wbq_8m', 'wbq_dodge3', 'wbq_crit4', 'wbq_30'],
     cols: ['wbq_runs', 'wbq_rank1', 'wbq_top10', 'wbq_best', 'wbq_dodge_max', 'wbq_crit_max'],
   },
-  // 오두룡 카르나스(길드 쟁탈 월드보스, 2026-12-04 14종) — 첫 토벌도 이 쿼리의 공격 수를 함께 읽는다.
+  // 오두룡 카르나스(길드 토벌 월드보스, 2026-12-04 14종) — 첫 토벌도 이 쿼리의 공격 수를 함께 읽는다.
   wbh: {
     feeds: ['wb_first', 'wb_kind_hydra_karnas', 'wbh_20', 'wbh_extra50', 'wbh_stop7', 'wbh_max', 'wbh_lostbig', 'wbh_counter10', 'wbh_five',
       'wbh_head_crown', 'wbh_head_ice', 'wbh_head_bolt', 'wbh_head_stone', 'wbh_head_wave', 'wbh_allheads'],
@@ -960,7 +960,7 @@ async function collectMetrics(
       console.warn('[titles] 그림자 거미 여왕 조회 실패 — 개인 월드보스 칭호 0으로 판정', (e as Error).message);
       return [];
     }),
-    // 오두룡 카르나스(길드 쟁탈 월드보스 0257·0258, 2026-12-04 14종) — 공격 행(하루 1행: 공격 5타 hits + 급류 extra)과 정산된 부위 순위에서 센다.
+    // 오두룡 카르나스(길드 토벌 월드보스 0257·0258, 2026-12-04 14종) — 공격 행(하루 1행: 공격 5타 hits + 급류 extra)과 정산된 부위 순위에서 센다.
     // 지금 캐릭터 생성 이후 공격만.
     //  - wbh_runs 공격 수(진행 중 포함 — 첫 타에 행이 생긴다) · wbh_parts 공격한 머리 종류 수
     //  - wbh_extra_ok 급류 성공 누적(extra 중 반격 표식 {x:true} 아닌 것 — 서리 빗나감도 성공 판정이라 센다)
@@ -1003,7 +1003,7 @@ async function collectMetrics(
              (select count(*) from hit_first where part = 'wave')::int as wbh_head_wave,
              (select count(distinct w.boss_id) from sweep w where exists (select 1 from mine m where m.boss_id = w.boss_id and m.guild_id = w.guild_id))::int as wbh_allheads
     `).catch((e: unknown) => {
-      console.warn('[titles] 오두룡 카르나스 조회 실패 — 길드 쟁탈 월드보스 칭호 0으로 판정', (e as Error).message);
+      console.warn('[titles] 오두룡 카르나스 조회 실패 — 길드 토벌 월드보스 칭호 0으로 판정', (e as Error).message);
       return [];
     }),
   ];
@@ -1168,7 +1168,7 @@ export const RULES: Record<string, (m: Metrics) => boolean> = {
   wbq_8m: (m) => m.wbq_best >= 8_000_000,
   wbq_dodge3: (m) => m.wbq_dodge_max >= 3,
   wbq_crit4: (m) => m.wbq_crit_max >= 4,
-  // 오두룡 카르나스(길드 쟁탈 월드보스, 2026-12-04 시안 SX5QpTSxttDEghF6DcfTLr 확정 14종)
+  // 오두룡 카르나스(길드 토벌 월드보스, 2026-12-04 시안 SX5QpTSxttDEghF6DcfTLr 확정 14종)
   wb_kind_hydra_karnas: (m) => m.wbh_runs >= 1,
   wbh_20: (m) => m.wbh_runs >= 20,
   wbh_extra50: (m) => m.wbh_extra_ok >= 50,

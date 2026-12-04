@@ -464,7 +464,7 @@ export async function worldBossesAtConquestReveal(serverId: number, kstDay: stri
        and b.leave_at > ((${kstDay}::date + 1)::timestamp) at time zone 'Asia/Seoul'`)) as unknown as {
     zone: string; boss_code: string; stage: number; ld: string; loot_boxes: number;
   }[];
-  // 구역 전리품이 주인을 따라가는 원정대 보스만 — 개인·길드 쟁탈 보스는 점령과 무관하다.
+  // 구역 전리품이 주인을 따라가는 원정대 보스만 — 개인·길드 토벌 보스는 점령과 무관하다.
   return rows
     .filter((r) => !worldBossIsSolo(r.boss_code) && !worldBossIsGuild(r.boss_code))
     .map((r) => ({ zone: r.zone, name: worldBossName(r.boss_code), stage: r.stage, lootDiamond: Number(r.ld), lootBoxes: r.loot_boxes }));

@@ -20,7 +20,7 @@ export const dynamic = 'force-dynamic';
 export default async function WorldBossPage({ params }: { params: Promise<{ bossId: string }> }) {
   const { bossId } = await params;
   const [userId, serverId] = await Promise.all([getSessionUserId(), getActiveServerId()]);
-  // 길드 쟁탈 보스(0257) — 부위 순위·길드 세금. 아니면 개인 보스 → 원정대 보스 순으로.
+  // 길드 토벌 보스(0257) — 부위 순위·길드 세금. 아니면 개인 보스 → 원정대 보스 순으로.
   const guild = await getGuildBossDetail(bossId, serverId, userId);
   if (guild) {
     const parts = ['crown', 'ice', 'bolt', 'stone', 'wave'] as const;

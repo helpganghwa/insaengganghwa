@@ -1,5 +1,5 @@
 /**
- * 길드 쟁탈 월드보스(오두룡 카르나스, docs/WORLD-BOSS-GUILD.md) 규칙 — 순수 모듈(서버·화면·테스트가 같이 쓴다).
+ * 길드 토벌 월드보스(오두룡 카르나스, docs/WORLD-BOSS-GUILD.md) 규칙 — 순수 모듈(서버·화면·테스트가 같이 쓴다).
  * 수치는 2026-12-01 사용자 확정(부위 1페이즈 체력·배율은 스테이징에서 조정).
  */
 import { WEAK_SLOTS, type WeakSlot, parseWeak, piecePower } from './weak';

@@ -168,8 +168,13 @@ describe.skipIf(!T)('길드 쟁탈 월드보스 — 공격·정산(DB 통합)', 
     const [t] = await q<{ d: string; b: number }>(sql`select tax_pool_diamond::text as d, tax_pool_boxes as b from guilds where id=${myGuild}::bigint`);
     expect(Number(t!.d) - Number(tax[myGuild]!.d)).toBe(res[0]!.diamond);
     expect(t!.b - tax[myGuild]!.b).toBe(res[0]!.boxes);
-    const [m] = await q<{ n: number }>(sql`select count(*)::int as n from mailbox where user_id=${T}::uuid and type='world_boss' and created_at >= ${t0.toISOString()}::timestamptz and title like '오두룡 카르나스%'`);
-    expect(m!.n).toBe(1);
+    const mails = await q<{ title: string; body: string }>(sql`select title, body from mailbox where user_id=${T}::uuid and type='world_boss' and created_at >= ${t0.toISOString()}::timestamptz and title like '오두룡 카르나스%'`);
+    expect(mails).toHaveLength(1);
+    // 우편(12-04 점검): 머리별 순위·참여 인원·📦 '개' 표기, '종합 N위'·세금 메뉴 안내 없음.
+    expect(mails[0]!.title).toBe('오두룡 카르나스 토벌 결과');
+    expect(mails[0]!.body).toMatch(/우리 길드 머리별 순위: .+ \d+위/);
+    expect(mails[0]!.body).toMatch(/길드 세금으로 💎[\d,]+, 📦[\d,]+개를 받았어요\.$/);
+    expect(mails[0]!.body).not.toMatch(/종합|길드 관리/);
     const d = await getGuildBossDetail(bossId, S, T);
     expect(d?.status).toBe('left');
     expect(d?.ranking[0]).toMatchObject({ guildId: myGuild, rank: 1 });
