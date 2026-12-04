@@ -116,9 +116,9 @@ export function worldEventMessage(e: WorldEventEntry, opts?: { link?: boolean })
             {hl(zone, C.orange)}에 {hl(boss, C.orange)}{josa(`${boss}#{이}`).slice(boss.length)} 나타났습니다
           </>
         ) : worldBossKind(typeof d.bossCode === 'string' ? d.bossCode : null).guild && (d.guildName as string | null) ? (
-          // 길드 토벌 보스(0257) — 전리품은 여러 길드가 나눠 받으므로 종합 1위 길드만 알린다.
+          // 길드 토벌 보스(0257) — 전리품은 여러 길드가 나눠 받으므로 가장 많이 받은 길드만 알린다(12-04 사용자: '종합 1위'는 화면에 없는 말).
           <>
-            {hl(boss, C.orange)}{josa(`${boss}#{이}`).slice(boss.length)} {leave.linking} {hb(d.guildName as string, C.guild)} 길드가 토벌 종합 1위에 올랐습니다
+            {hl(boss, C.orange)}{josa(`${boss}#{이}`).slice(boss.length)} {leave.linking} {hb(d.guildName as string, C.guild)} 길드가 가장 많은 보상을 받았습니다
           </>
         ) : (d.guildName as string | null) && (Number(d.lootDiamond ?? 0) > 0 || Number(d.lootBoxes ?? 0) > 0) ? (
           <>

@@ -92,7 +92,7 @@ export function WorldBossHomeBanners({ list }: { list: WorldBossHomeBannerData[]
 export function WorldBossHomeBanner({ b }: { b: WorldBossHomeBannerData }) {
   // 개인 보스(0253) — 보라·은빛, 원정대·전리품·주인 길드 줄은 없다(문구는 불사조와 같게, 11-13 사용자).
   const solo = worldBossIsSolo(b.bossCode);
-  // 길드 토벌 보스(0257) — 비취·금, 구역 주인 줄 없음(점령과 무관). 종료 배너의 길드 = 종합 1위.
+  // 길드 토벌 보스(0257) — 비취·금, 구역 주인 줄 없음(점령과 무관). 종료 배너의 길드 = 가장 많은 보상을 받은 길드.
   const guild = worldBossIsGuild(b.bossCode);
   // 서버가 쿠키로 걸러 주므로 여기 오면 '보임'이 기본. 닫는 순간만 쿠키를 다시 읽어 즉시 사라진다(효과 안 setState 없이 외부 스토어).
   const closed = useSyncExternalStore(subscribe, () => isClosed(b.id), () => false);
@@ -138,7 +138,7 @@ export function WorldBossHomeBanner({ b }: { b: WorldBossHomeBannerData }) {
           <small className="block truncate text-[10px] text-stone-300 [text-shadow:0_1px_2px_#000]">
             {guild
               ? b.ended
-                ? `종합 1위 · 보상 ${poolText(b.stage)} · ${b.hoursAgo >= 1 ? `${b.hoursAgo}시간 전` : '방금'}`
+                ? `최다 보상 · 총 ${poolText(b.stage)} · ${b.hoursAgo >= 1 ? `${b.hoursAgo}시간 전` : '방금'}`
                 : `누적 보상 ${poolText(b.stage)} · 마감까지 ${b.hoursLeft >= 1 ? `${b.hoursLeft}시간` : '1시간 미만'}`
               : solo
               ? b.ended

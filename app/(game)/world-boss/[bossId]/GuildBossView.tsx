@@ -176,8 +176,8 @@ function HydraStage({
               return (
                 <div
                   key={p}
-                  className={`pointer-events-none absolute z-[5] flex -translate-x-1/2 -translate-y-full items-center gap-[3px] whitespace-nowrap rounded-full border bg-slate-950/80 px-[5px] font-mono text-[9px] leading-[1.6] font-extrabold text-slate-100 transition-[opacity,transform] duration-200 ${
-                    on ? 'scale-[1.15] border-amber-200 opacity-100 shadow-[0_0_10px_rgba(253,230,138,.6)]' : sel ? 'border-amber-200/40 opacity-35' : 'border-amber-200/45'
+                  className={`pointer-events-none absolute z-[5] flex -translate-x-1/2 -translate-y-full items-center gap-[3px] whitespace-nowrap rounded-full border bg-slate-950/80 px-[5px] font-mono text-[9px] leading-[1.6] font-extrabold text-slate-100 transition-[color,transform] duration-200 ${
+                    on ? 'scale-[1.15] border-amber-200 shadow-[0_0_10px_rgba(253,230,138,.6)]' : sel ? 'border-amber-200/25 !text-slate-400' : 'border-amber-200/45'
                   }`}
                   style={{ left: x, top: y }}
                 >
@@ -619,7 +619,7 @@ function AvatarRow({
       tabIndex={onClick ? 0 : undefined}
     >
       {emblem?.emblemUrl ? (
-        <div className="pointer-events-none absolute inset-y-0 right-14 flex items-center opacity-50 [mask-image:linear-gradient(to_left,#000_55%,transparent)]">
+        <div className="pointer-events-none absolute inset-y-0 right-14 flex items-center">
           <GuildBadge emblemUrl={emblem.emblemUrl} emblemColor={emblem.emblemColor} size={46} />
         </div>
       ) : avatar ? (
@@ -714,8 +714,8 @@ function RaceRow({ rank, place, g, me, damage, max, color, prize, dim = false }:
           alt=""
           aria-hidden
           loading="lazy"
-          className="pointer-events-none absolute top-1/2 left-[24px] h-[64px] w-[64px] -translate-y-1/2 object-contain opacity-80"
-          style={{ ...PIX, WebkitMaskImage: 'linear-gradient(90deg,#000 45%,transparent 100%)', maskImage: 'linear-gradient(90deg,#000 45%,transparent 100%)' }}
+          className="pointer-events-none absolute top-1/2 left-[24px] h-[64px] w-[64px] -translate-y-1/2 object-contain drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]"
+          style={PIX}
         />
       ) : null}
       {me ? <span className="absolute inset-0 rounded-lg ring-1 ring-emerald-400/70 ring-inset" /> : null}
@@ -725,7 +725,7 @@ function RaceRow({ rank, place, g, me, damage, max, color, prize, dim = false }:
         {g?.emblemUrl ? (
           <span className="w-[46px] shrink-0" />
         ) : (
-          <svg width={20} height={20} viewBox="0 0 16 16" aria-hidden className="shrink-0 opacity-70" style={{ color: g?.emblemColor ?? '#a5b4fc' }}>
+          <svg width={20} height={20} viewBox="0 0 16 16" aria-hidden className="shrink-0" style={{ color: g?.emblemColor ?? '#a5b4fc' }}>
             <path d="M8 1.2 2.6 3.1v5.2c0 3 2.3 5.4 5.4 6.5 3.1-1.1 5.4-3.5 5.4-6.5V3.1L8 1.2Z" fill="currentColor" />
           </svg>
         )}
@@ -812,7 +812,7 @@ function EndedCard({ d }: { d: GuildBossDetail }) {
         <div className="text-[10.5px] font-bold text-slate-400">우리 길드 · {g?.name ?? ''}</div>
         {mine ? (
           <div className="text-[14px] font-extrabold text-slate-50">
-            종합 {mine.rank}위 · 💎{n(mine.diamond)} 📦{n(mine.boxes)}
+            받은 보상 💎{n(mine.diamond)} 📦{n(mine.boxes)}
           </div>
         ) : (
           <div className="text-[13px] font-bold text-slate-300">이번 토벌에서는 순위에 들지 못했어요</div>

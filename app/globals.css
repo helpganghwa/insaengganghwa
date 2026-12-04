@@ -598,7 +598,7 @@ html.ig-modal-open [data-app-shell] .animate-pulse, html.ig-modal-open [data-app
 .wb-zone-label.wb-solo::after { box-shadow: 0 0 7px 3px rgba(139, 92, 246, 0.9); }
 
 
-/* 길드 쟁탈 보스(오두룡 카르나스, 0257) — 시안 v3: 전신 무대·머리 마스크 선택·석판·물결·물방울·머리별 타격 효과. */
+/* 길드 토벌 보스(오두룡 카르나스, 0257) — 시안 v3: 전신 무대·머리 마스크 선택·석판·물결·물방울·머리별 타격 효과. */
 .wbg-idle { background-size: 900% 100%; background-repeat: no-repeat; background-position: 0 0; image-rendering: pixelated; animation: wbq-anim 1.6s steps(9, jump-none) infinite alternate; }
 /* 아래 물보라의 직선 가장자리를 수면처럼 흐린다. */
 .wbg-fade { -webkit-mask-image: linear-gradient(to bottom, #000 86%, transparent 99%); mask-image: linear-gradient(to bottom, #000 86%, transparent 99%); }
