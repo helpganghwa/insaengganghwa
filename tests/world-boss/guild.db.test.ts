@@ -113,7 +113,7 @@ describe.skipIf(!T)('길드 쟁탈 월드보스 — 공격·정산(DB 통합)', 
     expect(r.run.banked).toBe(r.run.base.reduce((a, h) => a + h.d, 0));
     const [rn] = await q<{ n: number }>(sql`select run_no as n from world_boss_guild_hits where id=${r.run.id}::bigint`);
     expect(rn!.n).toBe(2);
-    expect(await code(step(T, 'hit', 'ice', 0))).toBe('NO_RUNS');
+    expect(await code(step(T, 'hit', 'ice', 0))).toBe('NO_ATTACKS');
     expect((await getGuildBossDetail(bossId, S, T))?.me?.attacksLeft).toBe(0);
   }, 30_000);
 

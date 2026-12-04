@@ -31,7 +31,6 @@ export const GUILD_EXTRA_MAX = 10;
 export const GUILD_SPREAD: readonly [number, number] = [0.8, 1.2];
 export const GUILD_CRIT_CHANCE = 0.1;
 export const GUILD_CRIT_MULT = 1.5;
-/** 하루(KST) 공격 1번 — 추가 구매 없음. */
 /** 보스 하나에 공격 기회(12-04 사용자: 날짜마다 1번 → 보스마다 2번, 날짜 무관). */
 export const GUILD_RUNS_PER_BOSS = 2;
 /** 물안개 — 마감 이 시간 전부터 다른 길드와 우리 길드 순위를 가린다(화면·위키가 같은 값). */

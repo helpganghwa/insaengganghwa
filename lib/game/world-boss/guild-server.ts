@@ -4,11 +4,12 @@ import 'server-only';
  * 길드 토벌 월드보스(0257·0258, docs/WORLD-BOSS-GUILD.md) 서버 판정 — 급류 공격을 **한 타씩** 굴리고 저장한다.
  *
  * - 공격 1번 = 공격 5타(한 타씩, 바로 확정) + 급류 추가 공격 최대 10타(한 타씩 '한 번 더'·'멈추기', 반격이면 쌓인 급류를 잃음).
- * - 한 타마다 저장 — 중간에 나가도 그 자리부터 이어 친다. 자정(KST)이 지나면 그때까지 쌓인 급류까지 확정되고 다음 날은 처음부터.
+ * - 한 타마다 저장 — 중간에 나가도 그 자리부터 이어 친다. 날짜가 바뀌어도 이어 치고, 보스 마감 정산 때 쌓인 급류까지 확정된다.
  * - 참가: 그 서버에서 길드에 속한 길드원. 피해는 **공격을 시작한 길드**에 쌓인다.
- * - 횟수: KST 날짜마다 1번(추가 구매 없음) — (보스, 유저, 날짜) 유니크가 최종 방어선.
+ * - 횟수: 보스마다 GUILD_RUNS_PER_BOSS번(추가 구매 없음) — (보스, 유저, run_no) 유일·진행 중 하나(0259)가 최종 방어선.
  * - 힘: 기존(원정대) 월드보스와 같은 식(piecePower, 약점 없음), 첫 타 때 정해져 그 공격 내내 같다.
- * - 잠금: 유저별 권고 잠금(같은 사람의 연타 직렬화) → 보스 행 KEY SHARE(정산 FOR UPDATE와 줄 세우기) → 공격 행 FOR UPDATE.
+ * - 잠금: 유저별 권고 잠금(같은 사람의 연타 직렬화) → 보스 행 KEY SHARE(정산 FOR UPDATE와 줄 세우기)
+ *   → 공격 길드 행 KEY SHARE → 공격 행 FOR UPDATE. 길드 해산(길드 행 → 공격 행 cascade)과 같은 순서라 교착하지 않는다.
  * - 두 번 누름·재전송: 화면이 보낸 step(지금까지 처리한 타 수)이 저장된 step과 다르면 아무것도 굴리지 않고 지금 상태만 돌려준다.
  */
 import { sql } from 'drizzle-orm';
@@ -125,12 +126,14 @@ async function credit(tx: Tx, bossId: string, serverId: number, part: GuildPart,
   const [tot] = (await tx.execute(sql`
     update world_bosses set total_damage = total_damage + ${amount}::bigint
      where id = ${bossId}::bigint and server_id = ${serverId} ${requireActive ? sql`and status = 'active'` : sql``}
-    returning total_damage::text as total`)) as unknown as { total: string }[];
+    returning total_damage::text as total, stage`)) as unknown as { total: string; stage: number }[];
   if (!tot) {
     if (requireActive) throw new WorldBossError('BOSS_NOT_ACTIVE');
     return;
   }
-  await tx.execute(sql`update world_bosses set stage = greatest(stage, ${guildServerPhase(Number(tot.total))}) where id = ${bossId}::bigint`);
+  // 페이즈가 오를 때만 한 번 더 쓴다 — 모든 길드원이 한 타마다 같은 보스 행을 두 번 쓰지 않게(12-05 검수).
+  const phase = guildServerPhase(Number(tot.total));
+  if (phase > Number(tot.stage)) await tx.execute(sql`update world_bosses set stage = greatest(stage, ${phase}) where id = ${bossId}::bigint`);
 }
 
 /**
@@ -190,16 +193,22 @@ export async function guildStep(
     if (!boss.open) throw new WorldBossError('BOSS_NOT_ACTIVE');
 
     // ② 진행 중인 공격(한 사람에 하나, 0259 부분 유일) — 없으면 방금 끝난 공격(두 번 누름·재전송이면 그 상태를 돌려준다).
+    // 공격 행보다 그 공격의 길드 행을 먼저 잡는다(KEY SHARE) — 해산은 길드 행 → 공격 행(cascade) 순서라, 반대로 잡으면 교착한다(12-05 검수).
+    const [og] = (await tx.execute(sql`
+      select h.guild_id::text as gid from world_boss_guild_hits h
+       where h.boss_id = ${bossId}::bigint and h.user_id = ${userId}::uuid and h.status <> 'done'`)) as unknown as { gid: string | null }[];
+    const lockGid = og ? og.gid : boss.gid;
+    if (lockGid) await tx.execute(sql`select 1 from guilds where id = ${lockGid}::bigint for key share`);
     const [open] = (await tx.execute(sql`
       select ${RUN_COLS} from world_boss_guild_hits h
        where h.boss_id = ${bossId}::bigint and h.user_id = ${userId}::uuid and h.status <> 'done' for update`)) as unknown as RunRow[];
-    const used = await attacksUsed(tx, userId, bossId);
 
     // ③ 새 공격 — 첫 타가 공격 기회를 하나 쓴다(보스마다 GUILD_RUNS_PER_BOSS번).
     if (!open && action === 'hit' && step === 0) {
       if (!isGuildPart(part)) throw new WorldBossError('BAD_REQUEST');
       if (!boss.gid) throw new WorldBossError('NO_GUILD');
-      if (used >= GUILD_RUNS_PER_BOSS) throw new WorldBossError('NO_RUNS');
+      const used = await attacksUsed(tx, userId, bossId);
+      if (used >= GUILD_RUNS_PER_BOSS) throw new WorldBossError('NO_ATTACKS');
       const [g] = (await tx.execute(sql`
         select
           (select json_build_object('snap', up.equipment_snapshot, 'isDefault', coalesce((up.options->>'isDefault')::boolean, false))
@@ -219,7 +228,7 @@ export async function guildStep(
         values (${bossId}::bigint, ${userId}::uuid, ${serverId}, ${boss.gid}::bigint, ${part}, ${day}::date, ${used + 1}, ${power}, ${h.d}, ${JSON.stringify([h])}::text::jsonb, gen_random_uuid(), 'base', 1)
         on conflict do nothing
         returning id::text as id`)) as unknown as { id: string }[];
-      if (!ins) throw new WorldBossError('NO_RUNS'); // 다른 탭에서 먼저 열었다(사용자 잠금 뒤라 드물다)
+      if (!ins) throw new WorldBossError('NO_ATTACKS'); // 다른 탭에서 먼저 열었다(사용자 잠금 뒤라 드물다)
       await credit(tx, bossId, serverId, part, boss.gid, h.d, true);
       const [fresh] = (await tx.execute(sql`select ${RUN_COLS} from world_boss_guild_hits h where h.id = ${ins.id}::bigint`)) as unknown as RunRow[];
       return { run: runStateOf(fresh!), stale: false };

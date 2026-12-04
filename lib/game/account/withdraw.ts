@@ -48,6 +48,9 @@ export const WITHDRAW_PRESERVED: Record<string, string> = {
   world_boss_parties: '원정대 기록 — 대장이 탈퇴해도 다른 원정대원의 전투 기록·보상 근거(레이드와 같은 원칙). 모집 중이던 것은 탈퇴 훅이 해산 처리, 표시는 "탈퇴한 대장장이"',
   world_boss_party_members: '원정대 참가·피해 기록 — 보스 누적 피해·원정대 보상의 원천. PII 없음',
   world_boss_solo_runs: '개인 월드보스 도전 기록(0253) — 보스 누적 피해(공동 페이즈)의 원천. PII 없음. 재가입 캐릭터의 집계는 캐릭터 생성 이후 판만 센다',
+  world_boss_guild_hits: '길드 토벌 공격 기록(0257~0259) — 길드원 공격 목록·정산 확정의 원천. PII 없음. 순위표에 들어간 피해의 근거라 남긴다 — 탈퇴 뒤엔 캐릭터가 없어 공격 목록(characters 조인)에서 빠지고, 칭호 집계는 캐릭터 생성 이후 공격만 센다',
+  world_boss_guild_parts: '길드 토벌 머리별 길드 피해(0257) — 길드 축 순위표, 유저 축 없음(해산 때 FK cascade)',
+  world_boss_guild_results: '길드 토벌 정산 결과(0257) — 길드 축 기록, 유저 축 없음',
   world_boss_weak_reveals: '약점 공개 기록 — 보스별 공개 상태의 원천(0230). finder_user_id·닉네임은 탈퇴 때 비운다(함수 내 update)',
   // 아래 둘은 이 브랜치 스키마에 없는 스테이징 전용 표(다른 브랜치 마이그레이션) — 그 기능을 머지할 때 삭제/보존을 다시 분류한다(10-11 3차 감사에서 탈퇴 분류 테스트가 스테이징 표 목록으로 돌아 걸렸다).
   familiars: '패밀리어 P1(0188, feat/familiar) — 스테이징 전용, 머지 때 재분류',

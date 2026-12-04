@@ -39,14 +39,13 @@ import { sql } from 'drizzle-orm';
 
 import { type FaceBox, parseFaceBox } from '@/components/faceCrop';
 import { db } from '@/lib/db/client';
-import { kstDateString } from '@/lib/kst';
 
 import { worldBossIsGuild } from './bosses';
 import { GUILD_FOG_MS } from './guild';
 import { type GuildExtraHit, type GuildHit, type GuildPart, type GuildRunEnd, GUILD_PARTS, GUILD_RANK_WEIGHTS, GUILD_RUNS_PER_BOSS, guildRecOf, isCounter, guildPartPhase, guildPartValue, guildPool, guildScores, guildServerPhase, guildShares, rankPart } from './guild';
 import { attacksUsed, type GuildRunState, loadGuildBoard, openRunOf } from './guild-server';
 import { avatarKeysOf } from './best-loadout';
-import { bestLoadoutOf, loadoutsOf, type Loadout } from './loadout';
+import { type Loadout } from './loadout';
 import { WEAK_SLOTS, type WeakSlot } from './weak';
 import { pieceCombatPower } from '@/lib/game/balance';
 import { spritePath } from '@/lib/game/equipment/sprite-manifest';
@@ -119,7 +118,6 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
   if (!b || b.status === 'scheduled' || !worldBossIsGuild(b.boss_code)) return null;
   const status: GuildBossDetail['status'] = b.status === 'left' ? 'left' : b.past ? 'settling' : 'active';
   const fogged = status === 'active' && new Date(b.leave_at).getTime() - Date.now() <= GUILD_FOG_MS;
-  const day = kstDateString();
 
   const [board, resultRows, myRows] = await Promise.all([
     loadGuildBoard(db, bossId),
@@ -209,9 +207,9 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
   let me: GuildBossDetail['me'] = null;
   let guildRuns: GuildRunRow[] = [];
   if (userId && my?.has_char) {
-    const [used, loadouts, current, mates, best, gearRows] = await Promise.all([
+    // 전투력·최선 조합은 화면이 고른 머리의 추천 장비까지 넣어 직접 계산한다(meWith) — 여기서 따로 구하지 않는다(12-05 검수: 쓰이지 않는 쿼리 3~4번).
+    const [used, current, mates, gearRows] = await Promise.all([
       attacksUsed(db, userId, bossId),
-      loadoutsOf(serverId, [userId], new Set()),
       status === 'active' ? openRunOf(userId, bossId) : Promise.resolve(null),
       my.gid
         ? (db.execute(sql`
@@ -223,8 +221,6 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
              where h.boss_id = ${bossId}::bigint and h.guild_id = ${my.gid}::bigint
              order by h.created_at desc, h.id desc limit 200`) as unknown as Promise<{ id: string; day: string; run_no: number; uid: string; nickname: string | null; part: GuildPart; status: GuildRunState['status']; ended: GuildRunEnd | null; hits: GuildHit[]; extra: GuildExtraHit[]; score: string; pending: string; power: string; step: number; at_ms: string; avatar: string | null; fb: unknown }[]>)
         : Promise.resolve([]),
-      // 오늘 공격을 아직 시작하지 않았을 때만 의미 있다(전투력은 첫 타 때 정해진다).
-      status === 'active' ? bestLoadoutOf(serverId, userId, new Set()) : Promise.resolve(null),
       status === 'active'
         ? (db.execute(sql`
             select coalesce((select json_agg(o) from (
@@ -243,8 +239,8 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
     me = {
       guildId: my.gid,
       attacksLeft: status === 'active' ? Math.max(0, GUILD_RUNS_PER_BOSS - used) : 0,
-      bestPower: best && best.power > (loadouts.get(userId)?.power ?? 0) ? best.power : null,
-      loadout: loadouts.get(userId) ?? null,
+      bestPower: null,
+      loadout: null,
       owned: (gear?.owned ?? [])
         .filter((r) => r.slot === 'weapon' || r.slot === 'armor' || r.slot === 'accessory')
         .map((r) => ({ ueid: r.ueid, slot: r.slot as WeakSlot, code: r.code, name: r.name, level: Number(r.el), transcend: Number(r.tl), cp: Math.round(pieceCombatPower(Number(r.el), Number(r.tl))), src: spritePath(r.code), on: !!r.on_ }))

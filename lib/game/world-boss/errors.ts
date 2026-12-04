@@ -27,7 +27,8 @@ export type WorldBossErrorCode =
   // 길드 토벌 월드보스(0257)
   | 'NOT_GUILD_BOSS'
   | 'NO_GUILD'
-  | 'NO_EQUIPMENT';
+  | 'NO_EQUIPMENT'
+  | 'NO_ATTACKS';
 
 export class WorldBossError extends Error {
   constructor(public readonly code: WorldBossErrorCode) {
