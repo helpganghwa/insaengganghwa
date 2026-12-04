@@ -488,7 +488,6 @@ function PartPanel({ d, sel, onAll }: { d: GuildBossDetail; sel: GuildPart; onAl
     <div className="px-3">
       <div className="overflow-hidden rounded-xl border bg-[#17191e]" style={headCardStyle(sel)}>
         <HeadHead
-          d={d}
           v={v}
           right={
             <button type="button" onClick={onAll} className="shrink-0 rounded-full border border-slate-600 bg-black/30 px-2 py-0.5 text-[10.5px] font-bold text-slate-200">
@@ -727,31 +726,22 @@ function RaceRow({ rank, place, g, me, damage, max, color, prize, dim = false }:
 }
 
 /** 머리 카드 머리말 — 이름·페이즈·누적, 설명·다음 페이즈 막대(머리 목록·고른 머리 공용). */
-function HeadHead({ d, v, right }: { d: GuildBossDetail; v: GuildBossDetail['parts'][number]; right: React.ReactNode }) {
-  const c = HEAD_COLOR[v.part];
-  const pct = d.status === 'left' ? 100 : Math.min(100, Math.round((v.into / Math.max(1, v.need)) * 100));
+function HeadHead({ v, right }: { v: GuildBossDetail['parts'][number]; right: React.ReactNode }) {
+  // 설명·다음 페이즈까지 남은 양은 빼고 이름·페이즈·누적만(12-04 사용자: 깔끔하게). 머리 설명은 머리 안내·전투 화면에.
   return (
-    <>
-      <span className="flex items-center gap-1.5 px-3 pt-2.5">
-        <b className="text-[14.5px] font-extrabold" style={{ color: c }}>
-          {GUILD_PART_LABEL[v.part].name}
-        </b>
-        <span className="rounded-md bg-white/[.07] px-1.5 py-px text-[11px] font-bold text-slate-100">{v.stage}페이즈</span>
-        <span className="ml-auto text-[11px] text-slate-400">
-          누적 <b className="text-[12px] text-slate-100">{man(v.total)}</b>
-        </span>
-        {right}
+    <span className="flex items-center gap-1.5 px-3 pt-2.5">
+      <b className="text-[14.5px] font-extrabold" style={{ color: HEAD_COLOR[v.part] }}>
+        {GUILD_PART_LABEL[v.part].name}
+      </b>
+      <span className="rounded-md bg-white/[.07] px-1.5 py-px text-[11px] font-bold text-slate-100">{v.stage}페이즈</span>
+      <span className="ml-auto text-[11px] text-slate-400">
+        누적 <b className="text-[12px] text-slate-100">{man(v.total)}</b>
       </span>
-      <span className="mt-0.5 flex items-center gap-2 px-3">
-        <span className="min-w-0 flex-1 truncate text-[11px] text-slate-400">{GUILD_PART_LABEL[v.part].desc}</span>
-        <span className="shrink-0 text-[10px] text-slate-500">{d.status === 'left' ? '최종' : `다음까지 ${man(Math.max(0, v.need - v.into))}`}</span>
-        <span className="h-1 w-14 shrink-0 overflow-hidden rounded-full bg-black/50" aria-hidden>
-          <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: c }} />
-        </span>
-      </span>
-    </>
+      {right}
+    </span>
   );
 }
+
 const headCardStyle = (part: GuildPart) => ({ borderColor: `${HEAD_COLOR[part]}40`, backgroundImage: `linear-gradient(135deg, ${HEAD_COLOR[part]}1f, transparent 45%)` });
 
 function HeadList({ d, onPick }: { d: GuildBossDetail; onPick: (p: GuildPart) => void }) {
@@ -770,7 +760,7 @@ function HeadList({ d, onPick }: { d: GuildBossDetail; onPick: (p: GuildPart) =>
           return (
             <li key={v.part}>
               <button type="button" onClick={() => onPick(v.part)} className="block w-full overflow-hidden rounded-xl border bg-[#17191e] text-left active:scale-[.99]" style={headCardStyle(v.part)}>
-                <HeadHead d={d} v={v} right={<span className="text-[15px] leading-none text-slate-500">›</span>} />
+                <HeadHead v={v} right={<span className="text-[15px] leading-none text-slate-500">›</span>} />
                 <span className="mt-2 flex flex-col gap-1 px-2 pb-2.5">
                   {d.fogged ? (
                     <span className="px-1 py-1.5 text-[12px] text-slate-400">물안개로 순위가 가려졌어요</span>
