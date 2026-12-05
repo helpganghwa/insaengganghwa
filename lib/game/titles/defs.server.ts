@@ -6208,6 +6208,186 @@ export const TITLE_SECRETS: TitleSecret[] = [
   }
  },
  {
+  code: "peak300_halloween_smith_scarf",
+  cat: "아이템 발동",
+  cond: "장인의 두건을 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "halloween_smith_scarf"
+   ],
+   min: 300
+  }
+ },
+ {
+  code: "peak300_kingdom_falcon_cane_sword",
+  cat: "아이템 발동",
+  cond: "매 머리 지팡이검을 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "kingdom_falcon_cane_sword"
+   ],
+   min: 300
+  }
+ },
+ {
+  code: "peak300_halloween_vamp_parasol",
+  cat: "아이템 발동",
+  cond: "레이스 박쥐 양산을 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "halloween_vamp_parasol"
+   ],
+   min: 300
+  }
+ },
+ {
+  code: "peak300_halloween_vamp_tophat",
+  cat: "아이템 발동",
+  cond: "박쥐 미니 실크햇을 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "halloween_vamp_tophat"
+   ],
+   min: 300
+  }
+ },
+ {
+  code: "peak300_chuseok_jade_hanbok",
+  cat: "아이템 발동",
+  cond: "금박 꽃단 한복을 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "chuseok_jade_hanbok"
+   ],
+   min: 300
+  }
+ },
+ {
+  code: "peak300_commander_feather_epaulets",
+  cat: "아이템 발동",
+  cond: "푸른 깃 견장을 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "commander_feather_epaulets"
+   ],
+   min: 300
+  }
+ },
+ {
+  code: "peak300_swamp_antler_bow",
+  cat: "아이템 발동",
+  cond: "사슴뿔 활을 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "swamp_antler_bow"
+   ],
+   min: 300
+  }
+ },
+ {
+  code: "peak300_chuseok_bok_pouch",
+  cat: "아이템 발동",
+  cond: "복주머니를 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "chuseok_bok_pouch"
+   ],
+   min: 300
+  }
+ },
+ {
+  code: "peak300_marsh_bogwarden_chest",
+  cat: "아이템 발동",
+  cond: "늪빛 흉갑을 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "marsh_bogwarden_chest"
+   ],
+   min: 300
+  }
+ },
+ {
+  code: "peak300_halloween_smith_apron",
+  cat: "아이템 발동",
+  cond: "장인의 앞치마를 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "halloween_smith_apron"
+   ],
+   min: 300
+  }
+ },
+ {
+  code: "peak300_oni_slayer_odachi",
+  cat: "아이템 발동",
+  cond: "귀참의 대태도를 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "oni_slayer_odachi"
+   ],
+   min: 300
+  }
+ },
+ {
+  code: "peak300_kingdom_goldknight_plate",
+  cat: "아이템 발동",
+  cond: "적금 갑주를 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "kingdom_goldknight_plate"
+   ],
+   min: 300
+  }
+ },
+ {
+  code: "peak300_marsh_frog_jar",
+  cat: "아이템 발동",
+  cond: "반딧불 충전기를 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "marsh_frog_jar"
+   ],
+   min: 300
+  }
+ },
+ {
+  code: "peak300_marsh_frog_hood",
+  cat: "아이템 발동",
+  cond: "개구리 탈 망토를 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "marsh_frog_hood"
+   ],
+   min: 300
+  }
+ },
+ {
+  code: "peak300_temple_frost_odachi",
+  cat: "아이템 발동",
+  cond: "눈꽃 대도를 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "temple_frost_odachi"
+   ],
+   min: 300
+  }
+ },
+ {
   code: "chron_10",
   cat: "점령전",
   cond: "점령전 연대기 본문에 이름이 10번 오름",

@@ -6788,6 +6788,171 @@ export const TITLE_DEFS: TitleDef[] = [
   }
  },
  {
+  code: "peak300_halloween_smith_scarf",
+  kind: "permanent",
+  label: "대장간의 멋쟁이",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "emberflow",
+   glow: true
+  }
+ },
+ {
+  code: "peak300_kingdom_falcon_cane_sword",
+  kind: "permanent",
+  label: "지팡이 속 칼날",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "bladesilver",
+   glow: true
+  }
+ },
+ {
+  code: "peak300_halloween_vamp_parasol",
+  kind: "permanent",
+  label: "달밤의 산책자",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "moonlight",
+   glow: true
+  }
+ },
+ {
+  code: "peak300_halloween_vamp_tophat",
+  kind: "permanent",
+  label: "비스듬한 백작",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "bloodpulse",
+   glow: true
+  }
+ },
+ {
+  code: "peak300_chuseok_jade_hanbok",
+  kind: "permanent",
+  label: "만개한 금박꽃",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "peony",
+   glow: true
+  }
+ },
+ {
+  code: "peak300_commander_feather_epaulets",
+  kind: "permanent",
+  label: "하늘 군단 원수",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "azureflow",
+   glow: true
+  }
+ },
+ {
+  code: "peak300_swamp_antler_bow",
+  kind: "permanent",
+  label: "열두 갈래 뿔",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "verdantflow",
+   glow: true
+  }
+ },
+ {
+  code: "peak300_chuseok_bok_pouch",
+  kind: "permanent",
+  label: "보이지 않는 복",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "goldleaf",
+   glow: true
+  }
+ },
+ {
+  code: "peak300_marsh_bogwarden_chest",
+  kind: "permanent",
+  label: "늪을 건넌 자",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "verdigris",
+   glow: true
+  }
+ },
+ {
+  code: "peak300_halloween_smith_apron",
+  kind: "permanent",
+  label: "불 앞의 세월",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "forgeshine",
+   glow: true
+  }
+ },
+ {
+  code: "peak300_oni_slayer_odachi",
+  kind: "permanent",
+  label: "웃는 도깨비",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "blazecrimson",
+   glow: true
+  }
+ },
+ {
+  code: "peak300_kingdom_goldknight_plate",
+  kind: "permanent",
+  label: "물러섬 없는 자",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "royalflow",
+   glow: true
+  }
+ },
+ {
+  code: "peak300_marsh_frog_jar",
+  kind: "permanent",
+  label: "잠들지 않는 빛",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "nightstar",
+   glow: true
+  }
+ },
+ {
+  code: "peak300_marsh_frog_hood",
+  kind: "permanent",
+  label: "개구리 대행진",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "verdantstatic",
+   glow: true
+  }
+ },
+ {
+  code: "peak300_temple_frost_odachi",
+  kind: "permanent",
+  label: "눈꽃 검객",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "frostedge",
+   glow: true
+  }
+ },
+ {
   code: "chron_10",
   kind: "permanent",
   label: "낯익은 이름",

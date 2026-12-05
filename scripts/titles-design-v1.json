@@ -682,6 +682,51 @@
     "peak300_hw_cape": {
       "fx": "abyssglow"
     },
+    "peak300_halloween_smith_scarf": {
+      "fx": "emberflow"
+    },
+    "peak300_kingdom_falcon_cane_sword": {
+      "fx": "bladesilver"
+    },
+    "peak300_halloween_vamp_parasol": {
+      "fx": "moonlight"
+    },
+    "peak300_halloween_vamp_tophat": {
+      "fx": "bloodpulse"
+    },
+    "peak300_chuseok_jade_hanbok": {
+      "fx": "peony"
+    },
+    "peak300_commander_feather_epaulets": {
+      "fx": "azureflow"
+    },
+    "peak300_swamp_antler_bow": {
+      "fx": "verdantflow"
+    },
+    "peak300_chuseok_bok_pouch": {
+      "fx": "goldleaf"
+    },
+    "peak300_marsh_bogwarden_chest": {
+      "fx": "verdigris"
+    },
+    "peak300_halloween_smith_apron": {
+      "fx": "forgeshine"
+    },
+    "peak300_oni_slayer_odachi": {
+      "fx": "blazecrimson"
+    },
+    "peak300_kingdom_goldknight_plate": {
+      "fx": "royalflow"
+    },
+    "peak300_marsh_frog_jar": {
+      "fx": "nightstar"
+    },
+    "peak300_marsh_frog_hood": {
+      "fx": "verdantstatic"
+    },
+    "peak300_temple_frost_odachi": {
+      "fx": "frostedge"
+    },
     "chron_10": {
       "color": "#d8c39b"
     },
