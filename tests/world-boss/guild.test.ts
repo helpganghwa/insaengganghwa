@@ -159,10 +159,15 @@ describe('보상', () => {
 
 describe('머리별 추천 장비(12-04)', () => {
   it('추천 장비는 그 부위 +100%, 아바타 장비와 합산', () => {
-    expect(guildPiecePower(1_000, false, false, false)).toBe(1_000);
-    expect(guildPiecePower(1_000, false, false, true)).toBe(2_000);
-    expect(guildPiecePower(1_000, true, true, false)).toBe(1_500);
-    expect(guildPiecePower(1_000, true, true, true)).toBe(2_500);
+    expect(guildPiecePower(1_000, false, false, false, false)).toBe(1_000);
+    expect(guildPiecePower(1_000, false, false, true, false)).toBe(2_000);
+    expect(guildPiecePower(1_000, true, true, false, false)).toBe(1_500);
+    expect(guildPiecePower(1_000, true, true, true, false)).toBe(2_500);
+  });
+  it('아바타 +50%는 아바타가 입은 장비일 때만(12-05), 옛 보스는 추천 장비로 갈아입어도 유지', () => {
+    expect(guildPiecePower(1_000, false, true, true, false)).toBe(2_000);
+    expect(guildPiecePower(1_000, false, true, true, true)).toBe(2_500);
+    expect(guildPiecePower(1_000, false, true, false, true)).toBe(1_000);
   });
   it('보스 행 weak의 머리 순서 묶음에서 그 머리 추천 장비를 읽는다, 옛 행은 빈 묶음', () => {
     const weak = GUILD_PARTS.map((p, i) => ({ weapon: [`w${i}`], armor: [`a${i}`], accessory: [`c${i}`] }));

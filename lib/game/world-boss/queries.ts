@@ -14,6 +14,7 @@ import { WORLD_BOSS_LEFT_NOTE_MS, WORLD_BOSS_WEAK_BONUS, parseWorldBossTraits, w
 
 import { worldBossIsGuild, worldBossIsSolo, worldBossName } from './bosses';
 import { bestLoadoutOf, knownWeakOf, loadoutsOf, piecePower } from './loadout';
+import { avatarBonusOn } from './weak';
 import { parseWeak } from './weak';
 import type { WorldBossMapBoss, WorldBossMapLeft, WorldBossMapState } from './map-types';
 import type { WorldBossDetail, WorldBossInvitable, WorldBossInviteIn, WorldBossMe, WorldBossMyParty, WorldBossPartyCard, WorldBossPerson } from './view-types';
@@ -117,7 +118,7 @@ async function namesOn(serverId: number, userIds: string[]): Promise<Map<string,
 }
 
 /** 사람들(원정대원·신청자) — 닉네임·공개 코드·길드·월드보스 전투력(장착 3개 + 보너스). 한 화면에 20명 남짓이라 즉석 계산. */
-async function peopleOn(serverId: number, userIds: string[], known: ReadonlySet<string>, weakBonus: number = WORLD_BOSS_WEAK_BONUS): Promise<Map<string, WorldBossPerson>> {
+async function peopleOn(serverId: number, userIds: string[], known: ReadonlySet<string>, legacy: boolean, weakBonus: number = WORLD_BOSS_WEAK_BONUS): Promise<Map<string, WorldBossPerson>> {
   const out = new Map<string, WorldBossPerson>();
   if (userIds.length === 0) return out;
   const ids = [...new Set(userIds)];
@@ -129,7 +130,7 @@ async function peopleOn(serverId: number, userIds: string[], known: ReadonlySet<
         left join guild_members gm on gm.user_id = c.user_id and gm.server_id = c.server_id
         left join guilds g on g.id = gm.guild_id
        where c.server_id = ${serverId} and c.user_id = any(${`{${ids.join(',')}}`}::uuid[])`) as unknown as Promise<{ uid: string; nickname: string; code: string | null; gname: string | null; gurl: string | null; gcolor: string | null }[]>,
-    loadoutsOf(serverId, ids, known, weakBonus),
+    loadoutsOf(serverId, ids, known, legacy, weakBonus),
     profilesByIds(ids, serverId).catch(() => []), // 앞 둘과 무관 — 같이 기다린다(10-11 감사)
   ]);
   const faces = new Map(faceRows.map((f) => [f.userId, f] as const));
@@ -141,7 +142,7 @@ async function peopleOn(serverId: number, userIds: string[], known: ReadonlySet<
       combat: l?.power ?? 0, weakCount: l?.weakCount ?? 0, avatarCount: l?.avatarCount ?? 0,
       avatarSrc: f?.profileSouth ?? null, faceBox: f?.faceBox ?? null,
       // 부위 전투력 = 보너스까지 더한 값(loadout.power와 같은 식), 칸 색은 아바타(약점 장비면 유지)·약점.
-      pieces: (l?.pieces ?? []).map((p) => ({ slot: p.slot, src: p.src, cp: Math.round(piecePower(p.cp, p.av, !!l?.hasAvatar, p.weak, weakBonus)), av: p.av || (!!l?.hasAvatar && p.weak), weak: p.weak })),
+      pieces: (l?.pieces ?? []).map((p) => ({ slot: p.slot, src: p.src, cp: Math.round(piecePower(p.cp, p.av, !!l?.hasAvatar, p.weak, legacy, weakBonus)), av: avatarBonusOn(p.av, !!l?.hasAvatar, p.weak, legacy), weak: p.weak })),
     });
   }
   return out;
@@ -154,7 +155,7 @@ export async function getWorldBossDetail(bossId: string, serverId: number, userI
   const [[b], partyRows, weakKnown, mineRows] = await Promise.all([
     db.execute(sql`
     select b.id::text as id, b.server_id, b.zone_id, z.name as zone_name, b.region, b.boss_code, b.status, b.spawn_at, b.leave_at,
-           b.total_damage::text as total, b.stage, b.loot_diamond::text as ld, b.loot_boxes, b.traits, b.weak,
+           b.total_damage::text as total, b.stage, b.loot_diamond::text as ld, b.loot_boxes, b.traits, b.weak, b.avatar_strict,
            z.owner_guild_id::text as owner_id, og.name as owner_name, og.emblem_url as owner_emblem, og.emblem_color as owner_color,
            sg.name as settled_name, sg.emblem_url as settled_emblem, sg.emblem_color as settled_color
       from world_bosses b join zones z on z.id = b.zone_id
@@ -162,7 +163,7 @@ export async function getWorldBossDetail(bossId: string, serverId: number, userI
       left join guilds sg on sg.id = b.settled_guild_id
      where b.id = ${bossId}::bigint`) as unknown as Promise<{
       id: string; server_id: number; zone_id: number; zone_name: string; region: string; boss_code: string; status: 'scheduled' | 'active' | 'left';
-      spawn_at: Date | string; leave_at: Date | string; total: string; stage: number; ld: string; loot_boxes: number; traits: unknown; weak: unknown;
+      spawn_at: Date | string; leave_at: Date | string; total: string; stage: number; ld: string; loot_boxes: number; traits: unknown; weak: unknown; avatar_strict: boolean;
       owner_id: string | null; owner_name: string | null; owner_emblem: string | null; owner_color: string | null;
       settled_name: string | null; settled_emblem: string | null; settled_color: string | null;
     }[]>,
@@ -227,6 +228,8 @@ export async function getWorldBossDetail(bossId: string, serverId: number, userI
   // 특성 — 약점 보너스(치명 약점)는 전투력 계산 전부에, 약점 수(넓어진·치명)는 '밝혀짐 N/M'에.
   const traitCodes = parseWorldBossTraits(b.traits);
   const weakBonus = worldBossWeakBonus(traitCodes);
+  // 아바타 보너스 규칙은 소환 때 정해진다 — 12-05 이전에 소환된 보스는 약점 장비로 갈아입어도 유지(옛 규칙).
+  const avatarLegacy = !b.avatar_strict;
 
   let me: WorldBossMe | null = null;
   let myParty: WorldBossMyParty | null = null;
@@ -256,10 +259,10 @@ export async function getWorldBossDetail(bossId: string, serverId: number, userI
   const nameIds = new Set<string>();
   for (const p of partyRows) if (p.status !== 'recruiting') for (const r of rosterOf(p)) if (!peopleIds.has(r.uid)) nameIds.add(r.uid);
   const [people, names, lo, best] = await Promise.all([
-    peopleOn(serverId, [...peopleIds], known, weakBonus),
+    peopleOn(serverId, [...peopleIds], known, avatarLegacy, weakBonus),
     namesOn(serverId, [...nameIds]),
-    wantMe && userId ? loadoutsOf(serverId, [userId], known, weakBonus) : Promise.resolve(null),
-    wantMe && userId ? bestLoadoutOf(serverId, userId, known, weakBonus) : Promise.resolve(null),
+    wantMe && userId ? loadoutsOf(serverId, [userId], known, avatarLegacy, weakBonus) : Promise.resolve(null),
+    wantMe && userId ? bestLoadoutOf(serverId, userId, known, avatarLegacy, weakBonus) : Promise.resolve(null),
   ]);
 
   // 원정대 명단(10-10 사용자: 목록에서 누가 있는지 보이게) — 모집 중은 전투력(공개된 약점 기준), 완료는 그 전투의 피해. userId는 내리지 않는다(10-11 결정 ②).
@@ -323,7 +326,7 @@ export async function getWorldBossDetail(bossId: string, serverId: number, userI
     // 정산 전(settling)엔 지금 주인이 곧 받을 길드 — 화면은 이 값을 '들어갈 예정'으로 보여 준다.
     settledGuildName: settling ? b.owner_name : b.settled_name, settledGuildEmblem: settling ? (b.owner_name ? { url: b.owner_emblem, color: b.owner_color } : null) : b.settled_name ? { url: b.settled_emblem, color: b.settled_color } : null,
     parties, departedTotal, me, myParty,
-    weakKnown, weakTotal, weakBonus, mine,
+    weakKnown, weakTotal, weakBonus, avatarLegacy, mine,
     traits: traitCodes.map((c) => { const t = worldBossTraitDef(c)!; return { code: c, name: t.name, effect: t.effect, group: t.group }; }),
   };
 }
@@ -476,8 +479,8 @@ export async function worldBossesAtConquestReveal(serverId: number, kstDay: stri
  */
 export async function getWorldBossInvitable(serverId: number, userId: string, partyId: string): Promise<WorldBossInvitable[]> {
   const [party] = (await db.execute(sql`
-    select p.boss_id::text as boss_id, b.traits, b.stage from world_boss_parties p join world_bosses b on b.id = p.boss_id
-     where p.id = ${partyId}::bigint and p.server_id = ${serverId} and p.leader_user_id = ${userId}::uuid`)) as unknown as { boss_id: string; traits: unknown; stage: number }[];
+    select p.boss_id::text as boss_id, b.traits, b.stage, b.avatar_strict from world_boss_parties p join world_bosses b on b.id = p.boss_id
+     where p.id = ${partyId}::bigint and p.server_id = ${serverId} and p.leader_user_id = ${userId}::uuid`)) as unknown as { boss_id: string; traits: unknown; stage: number; avatar_strict: boolean }[];
   if (!party) return [];
   const traits = parseWorldBossTraits(party.traits);
   const [friendIds, guildRows, weakRows] = await Promise.all([
@@ -493,7 +496,7 @@ export async function getWorldBossInvitable(serverId: number, userId: string, pa
   if (ids.length === 0) return [];
   const known = new Set(weakRows.map((w) => w.code));
   const [people, taken, invited, faces] = await Promise.all([
-    peopleOn(serverId, ids, known, worldBossWeakBonus(traits)),
+    peopleOn(serverId, ids, known, !party.avatar_strict, worldBossWeakBonus(traits)),
     db.execute(sql`
       select m.user_id::text as uid, p.status from world_boss_party_members m join world_boss_parties p on p.id = m.party_id
        where m.boss_id = ${party.boss_id}::bigint and m.user_id = any(${`{${ids.join(',')}}`}::uuid[])`) as unknown as Promise<{ uid: string; status: string }[]>,

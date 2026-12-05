@@ -73,6 +73,8 @@ export type GuildBossDetail = {
   status: 'active' | 'settling' | 'left';
   spawnAt: string;
   leaveAt: string;
+  /** 옛 아바타 규칙으로 소환된 보스(12-05 이전) — 추천 장비로 갈아입어도 아바타 보너스 유지. 새 보스는 같은 장비일 때만. */
+  avatarLegacy: boolean;
   serverTotal: number;
   serverPhase: number;
   pool: { diamond: number; boxes: number };
@@ -111,9 +113,9 @@ export type GuildAvatarOpt = { id: string; south: string | null; isDefault: bool
 export async function getGuildBossDetail(bossId: string, serverId: number, userId: string | null): Promise<GuildBossDetail | null> {
   if (!/^\d{1,18}$/.test(bossId)) return null;
   const [b] = (await db.execute(sql`
-    select b.id::text as id, b.boss_code::text as boss_code, b.status, b.spawn_at, b.leave_at, (b.leave_at <= now()) as past, z.name as zone_name, b.weak
+    select b.id::text as id, b.boss_code::text as boss_code, b.status, b.spawn_at, b.leave_at, (b.leave_at <= now()) as past, z.name as zone_name, b.weak, b.avatar_strict
       from world_bosses b join zones z on z.id = b.zone_id
-     where b.id = ${bossId}::bigint and b.server_id = ${serverId}`)) as unknown as { id: string; boss_code: string; status: string; spawn_at: string | Date; leave_at: string | Date; past: boolean; zone_name: string; weak: unknown }[];
+     where b.id = ${bossId}::bigint and b.server_id = ${serverId}`)) as unknown as { id: string; boss_code: string; status: string; spawn_at: string | Date; leave_at: string | Date; past: boolean; zone_name: string; weak: unknown; avatar_strict: boolean }[];
   // 예정 보스는 없는 보스와 같게(운영 소환 비노출).
   if (!b || b.status === 'scheduled' || !worldBossIsGuild(b.boss_code)) return null;
   const status: GuildBossDetail['status'] = b.status === 'left' ? 'left' : b.past ? 'settling' : 'active';
@@ -270,6 +272,7 @@ export async function getGuildBossDetail(bossId: string, serverId: number, userI
     zoneName: b.zone_name,
     status,
     spawnAt: new Date(b.spawn_at).toISOString(),
+    avatarLegacy: !b.avatar_strict,
     leaveAt: new Date(b.leave_at).toISOString(),
     serverTotal,
     serverPhase,

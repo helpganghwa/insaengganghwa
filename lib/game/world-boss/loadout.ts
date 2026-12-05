@@ -8,8 +8,8 @@ import { WORLD_BOSS_WEAK_BONUS } from '@/lib/game/guild/balance';
 import { spritePath } from '@/lib/game/equipment/sprite-manifest';
 
 import { type BestAvatar, type BestPiece, avatarKeysOf, pickBestLoadout, pickBestLoadoutBy } from './best-loadout';
-import { WEAK_SLOTS, type WeakSlot, piecePower } from './weak';
-import { GUILD_REC_BONUS } from './guild';
+import { WEAK_SLOTS, type WeakSlot, avatarBonusOn, piecePower } from './weak';
+import { guildPiecePower } from './guild';
 
 /**
  * 월드보스 장착 상태(docs/WORLD-BOSS.md §3) — 화면용 읽기. 전투 판정은 출발 트랜잭션(party.ts)이 따로 한다.
@@ -39,7 +39,7 @@ export async function knownWeakOf(bossId: string): Promise<KnownWeak[]> {
 }
 
 /** 사람들의 장착 상태(장착 3개 + 대표 아바타) — 공개된 약점 기준 전투력. */
-export async function loadoutsOf(serverId: number, userIds: string[], known: ReadonlySet<string>, weakBonus: number = WORLD_BOSS_WEAK_BONUS): Promise<Map<string, Loadout>> {
+export async function loadoutsOf(serverId: number, userIds: string[], known: ReadonlySet<string>, legacy: boolean, weakBonus: number = WORLD_BOSS_WEAK_BONUS): Promise<Map<string, Loadout>> {
   const out = new Map<string, Loadout>();
   const ids = [...new Set(userIds)].filter((x) => /^[0-9a-f-]{36}$/i.test(x));
   if (ids.length === 0) return out;
@@ -64,14 +64,14 @@ export async function loadoutsOf(serverId: number, userIds: string[], known: Rea
       .filter((r) => isSlot(r.slot))
       .map((r) => ({ ueid: r.ueid, slot: r.slot as WeakSlot, code: r.code, name: r.name, cp: Math.round(pieceCombatPower(Number(r.el), Number(r.tl))), level: Number(r.el), transcend: Number(r.tl), src: spritePath(r.code), av: !!snap && snap[`${r.slot}Key`] === r.code, weak: known.has(r.code) }))
       .sort((a, b) => WEAK_SLOTS.indexOf(a.slot) - WEAK_SLOTS.indexOf(b.slot));
-    const power = Math.round(pieces.reduce((s, p) => s + piecePower(p.cp, p.av, !!snap, p.weak, weakBonus), 0));
+    const power = Math.round(pieces.reduce((s, p) => s + piecePower(p.cp, p.av, !!snap, p.weak, legacy, weakBonus), 0));
     const avatarGear: AvatarGear[] = snap
       ? WEAK_SLOTS.flatMap((slot) => {
           const code = snap[`${slot}Key`];
           return typeof code === 'string' ? [{ slot, code, src: spritePath(code), on: pieces.some((p) => p.slot === slot && p.code === code) }] : [];
         })
       : [];
-    out.set(uid, { pieces, hasAvatar: !!snap, avatarGear, power, weakCount: pieces.filter((p) => p.weak).length, avatarCount: pieces.filter((p) => p.av || (!!snap && p.weak)).length });
+    out.set(uid, { pieces, hasAvatar: !!snap, avatarGear, power, weakCount: pieces.filter((p) => p.weak).length, avatarCount: pieces.filter((p) => avatarBonusOn(p.av, !!snap, p.weak, legacy)).length });
   }
   return out;
 }
@@ -94,6 +94,8 @@ export async function bestLoadoutOf(
   serverId: number,
   userId: string,
   known: ReadonlySet<string>,
+  /** 이 보스가 옛 아바타 규칙으로 소환됐는가(world_bosses.avatar_strict = false). 개인 보스는 탑 규칙이라 무관. */
+  legacy: boolean,
   weakBonus: number = WORLD_BOSS_WEAK_BONUS,
   /** 개인 보스(0253) — 탑 규칙으로 값을 매기고 활성 장비만 후보(요구 장비 풀 = allowed). */
   solo?: { allowed: ReadonlySet<string> },
@@ -121,7 +123,7 @@ export async function bestLoadoutOf(
   const cands: BestAvatar[] = customs.some((a) => a.active) ? customs : [{ id: null, keys: null, active: true }, ...customs];
   const plan = solo
     ? pickBestLoadoutBy(pieces, cands, (p, avMatch) => (solo.allowed.has(p.code) ? p.cp * (avMatch ? TOWER_AVATAR_MULT : 1) : 0))
-    : pickBestLoadout(pieces, cands, known, weakBonus);
+    : pickBestLoadout(pieces, cands, known, weakBonus, legacy);
   if (!plan.changed) return null;
   const keys = plan.avatar.keys;
   const byUeid = new Map(rows.map((r) => [r.ueid, r] as const));
@@ -162,6 +164,8 @@ export async function soloLoadoutForAvatar(
   allowed: ReadonlySet<string> | null,
   /** 길드 보스(allowed null)일 때 고른 머리의 추천 장비(12-04, +GUILD_REC_BONUS). */
   rec: ReadonlySet<string> = new Set(),
+  /** 길드 보스가 옛 아바타 규칙으로 소환됐는가(world_bosses.avatar_strict = false). */
+  legacy = false,
 ): Promise<{ ueids: string[]; activate: boolean } | null> {
   const [rows, [av]] = await Promise.all([
     db.execute(sql`
@@ -178,7 +182,7 @@ export async function soloLoadoutForAvatar(
   const keys = av.is_default ? null : avatarKeysOf(av.snap);
   const plan = allowed
     ? pickBestLoadoutBy(pieces, [{ id: profileId, keys, active: !!av.active }], (p, avMatch) => (allowed.has(p.code) ? p.cp * (avMatch ? TOWER_AVATAR_MULT : 1) : 0))
-    : pickBestLoadoutBy(pieces, [{ id: profileId, keys, active: !!av.active }], (p, avMatch, hasAvatar) => piecePower(p.cp, avMatch, hasAvatar, rec.has(p.code), GUILD_REC_BONUS));
+    : pickBestLoadoutBy(pieces, [{ id: profileId, keys, active: !!av.active }], (p, avMatch, hasAvatar) => guildPiecePower(p.cp, avMatch, hasAvatar, rec.has(p.code), legacy));
   const ueids = WEAK_SLOTS.flatMap((slot) => {
     const p = plan.picks[slot];
     return p && !p.on && plan.power > 0 && (!allowed || allowed.has(p.code)) ? [p.ueid] : [];

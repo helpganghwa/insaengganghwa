@@ -135,7 +135,7 @@ export default function Doc() {
       <Tbl
         head={['보너스', '조건', '크기']}
         rows={[
-          ['아바타', '대표 아바타를 만들 때 입었던 장비와 같은 장비를 그 부위에 장착. 대표 아바타가 있으면 약점 장비로 바꿔 낀 부위도 유지', `+${bpPct(WORLD_BOSS_AVATAR_BONUS * 10_000)}`],
+          ['아바타', '대표 아바타를 만들 때 입었던 장비와 같은 장비를 그 부위에 장착', `+${bpPct(WORLD_BOSS_AVATAR_BONUS * 10_000)}`],
           ['약점', '보스의 약점 장비를 장착', `+${bpPct(WORLD_BOSS_WEAK_BONUS * 10_000)} (치명 약점 특성이면 +${bpPct(WORLD_BOSS_TRAIT.fatalWeakBonus * 10_000)})`],
         ]}
         firstColNowrap

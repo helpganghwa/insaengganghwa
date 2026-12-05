@@ -333,7 +333,7 @@ export async function departParty(input: { leaderUserId: string; serverId: numbe
     // 잠금 순서: 보스 → 원정대. 보스를 먼저 잠가 같은 보스의 동시 출발이 단계 계산에서 직렬화되게.
     const [pre] = (await tx.execute(sql`select boss_id::text as b from world_boss_parties where id = ${input.partyId}::bigint`)) as unknown as { b: string }[];
     if (!pre) throw new WorldBossError('NOT_FOUND');
-    const bossLocked = (await tx.execute(sql`select id::text as id, status, leave_at, (leave_at > now()) as alive, region::text as region, boss_code::text as boss_code, zone_id, total_damage::text as total_damage, weak, traits from world_bosses where id = ${pre.b}::bigint for update`)) as unknown as { id: string; status: string; leave_at: string; alive: boolean; region: string; boss_code: string; zone_id: number; total_damage: string; weak: unknown; traits: unknown }[];
+    const bossLocked = (await tx.execute(sql`select id::text as id, status, leave_at, (leave_at > now()) as alive, region::text as region, boss_code::text as boss_code, zone_id, total_damage::text as total_damage, weak, traits, avatar_strict from world_bosses where id = ${pre.b}::bigint for update`)) as unknown as { id: string; status: string; leave_at: string; alive: boolean; region: string; boss_code: string; zone_id: number; total_damage: string; weak: unknown; traits: unknown; avatar_strict: boolean }[];
     const party = await lockParty(tx, input.partyId);
     if (party.server_id !== input.serverId) throw new WorldBossError('NOT_FOUND');
     if (party.leader !== input.leaderUserId) throw new WorldBossError('NOT_LEADER');
@@ -390,7 +390,7 @@ export async function departParty(input: { leaderUserId: string; serverId: numbe
     // 특성(소환 때 고정) — 약점 수·보너스, 구성 배율, 꽝 확률, 전리품 배율이 여기서 갈린다(docs/WORLD-BOSS.md §3.5).
     const traits = parseWorldBossTraits(b.traits);
     const weak = await ensureBossWeak(tx, b.id, b.weak, worldBossWeakPerSlot(traits));
-    const sim = simulateWorldBoss(units, `worldboss:${party.id}:${randomUUID()}`, { startDamage: Number(b.total_damage), weak, traits });
+    const sim = simulateWorldBoss(units, `worldboss:${party.id}:${randomUUID()}`, { startDamage: Number(b.total_damage), weak, traits, avatarLegacy: !b.avatar_strict });
 
     // 보스 누적 피해 → 단계·전리품(절대값으로 다시 계산 — 증분 누적의 어긋남 방지).
     const [tot] = (await tx.execute(sql`

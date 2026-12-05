@@ -38,13 +38,16 @@ export function parseWeak(v: unknown): WorldBossWeakSet[] {
 /** 슬롯 비트(재생 기록용): 무기 1 · 방어구 2 · 장신구 4. */
 export const SLOT_BIT: Record<WeakSlot, number> = { weapon: 1, armor: 2, accessory: 4 };
 
-/** 그 부위에 아바타 보너스가 붙는가 — 커스텀 아바타면 약점 장비로 갈아입은 부위도 유지(simulate와 같은 규칙). */
-export function avatarBonusOn(avatarMatch: boolean, hasAvatar: boolean, weak: boolean): boolean {
-  return avatarMatch || (hasAvatar && weak);
+/**
+ * 그 부위에 아바타 보너스가 붙는가 — 대표 아바타가 입은 장비와 같은 장비일 때만(12-05 사용자, 탑·개인 보스와 같은 규칙).
+ * legacy = 이 규칙 전에 소환된 보스(world_bosses.avatar_strict = false): 커스텀 아바타면 약점·추천 장비로 갈아입은 부위도 유지 — 떠 있는 보스의 형평성 때문에 그대로 둔다.
+ */
+export function avatarBonusOn(avatarMatch: boolean, hasAvatar: boolean, weak: boolean, legacy: boolean): boolean {
+  return avatarMatch || (legacy && hasAvatar && weak);
 }
 
 /** 부위 하나의 월드보스 전투력(보너스 포함). weakBonus = 보스 특성(치명 약점이면 2.0). 서버(loadout)·화면(WeakPanel)이 같은 식을 쓴다. */
-export function piecePower(cp: number, avatarMatch: boolean, hasAvatar: boolean, weak: boolean, weakBonus: number = WORLD_BOSS_WEAK_BONUS): number {
-  const av = avatarBonusOn(avatarMatch, hasAvatar, weak);
+export function piecePower(cp: number, avatarMatch: boolean, hasAvatar: boolean, weak: boolean, legacy: boolean, weakBonus: number = WORLD_BOSS_WEAK_BONUS): number {
+  const av = avatarBonusOn(avatarMatch, hasAvatar, weak, legacy);
   return cp * (1 + (av ? WORLD_BOSS_AVATAR_BONUS : 0) + (weak ? weakBonus : 0));
 }

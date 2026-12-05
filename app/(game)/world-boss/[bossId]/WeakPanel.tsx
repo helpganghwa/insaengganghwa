@@ -27,13 +27,13 @@ function ItemImg({ src, alt = '', className = 'h-8 w-8' }: { src: string | null;
 const pct = (x: number) => `+${Math.round(x * 100)}%`;
 
 /** 그 부위에 아바타 보너스가 붙는가 — 서버와 같은 순수 함수(weak.ts). */
-const avatarOn = (p: LoadoutPiece, hasAvatar: boolean) => avatarBonusOn(p.av, hasAvatar, p.weak);
+const avatarOn = (p: LoadoutPiece, hasAvatar: boolean, legacy: boolean) => avatarBonusOn(p.av, hasAvatar, p.weak, legacy);
 
 /** 부위 한 줄 — 탑의 '내 장비' 줄: 왼쪽 2px 띠 · 그림 칸 · 이름+강화 · 칩 · 오른쪽 부위 전투력. */
-function GearRow({ slot, p, hasAvatar, weakBonus }: { slot: WeakSlot; p: LoadoutPiece | undefined; hasAvatar: boolean; weakBonus: number }) {
-  const av = !!p && avatarOn(p, hasAvatar);
+function GearRow({ slot, p, hasAvatar, weakBonus, legacy }: { slot: WeakSlot; p: LoadoutPiece | undefined; hasAvatar: boolean; weakBonus: number; legacy: boolean }) {
+  const av = !!p && avatarOn(p, hasAvatar, legacy);
   const weak = !!p?.weak;
-  const power = p ? Math.round(piecePower(p.cp, p.av, hasAvatar, weak, weakBonus)) : 0;
+  const power = p ? Math.round(piecePower(p.cp, p.av, hasAvatar, weak, legacy, weakBonus)) : 0;
   return (
     <div
       className={`-mx-3 flex items-center gap-2.5 border-l-2 py-1.5 pl-2.5 pr-3 ${
@@ -88,6 +88,7 @@ export function WeakPanel({
   weakKnown,
   weakTotal,
   weakBonus = WORLD_BOSS_WEAK_BONUS,
+  avatarLegacy,
   mine,
   avatarSrc,
   onEquipBest,
@@ -95,6 +96,8 @@ export function WeakPanel({
   weakKnown: KnownWeak[];
   weakTotal: number;
   weakBonus?: number;
+  /** 옛 아바타 규칙으로 소환된 보스(약점 장비로 갈아입어도 아바타 보너스 유지). */
+  avatarLegacy: boolean;
   mine: WorldBossDetail['mine'];
   /** 대표 아바타 정면 전신(활성 프로필). 없으면 null → 👤. */
   avatarSrc: string | null;
@@ -108,7 +111,7 @@ export function WeakPanel({
     let base = 0, av = 0, weak = 0;
     for (const p of pieces) {
       base += p.cp;
-      if (avatarOn(p, hasAvatar)) av += p.cp * WORLD_BOSS_AVATAR_BONUS;
+      if (avatarOn(p, hasAvatar, avatarLegacy)) av += p.cp * WORLD_BOSS_AVATAR_BONUS;
       if (p.weak) weak += p.cp * weakBonus;
     }
     return { base: Math.round(base), av: Math.round(av), weak: Math.round(weak) };
@@ -149,7 +152,7 @@ export function WeakPanel({
             )}
           </div>
           {WEAK_SLOTS.map((slot) => (
-            <GearRow key={slot} slot={slot} p={mine.loadout.pieces.find((x) => x.slot === slot)} hasAvatar={mine.loadout.hasAvatar} weakBonus={weakBonus} />
+            <GearRow key={slot} slot={slot} p={mine.loadout.pieces.find((x) => x.slot === slot)} hasAvatar={mine.loadout.hasAvatar} weakBonus={weakBonus} legacy={avatarLegacy} />
           ))}
           {/* 아바타 줄 — 탑과 같이: '아바타' · 작은 전신 · 만들 때 입은 장비 3칸(지금 장착과 같으면 보라 빛 + 딱지, 아니면 흐리게). */}
           <div className="flex items-center gap-2 py-1.5 text-[12px]">
@@ -178,7 +181,7 @@ export function WeakPanel({
             ) : (
               <span className="text-[10.5px] text-stone-500">만들 때 입은 장비 없음</span>
             )}
-            <span className="ml-auto text-[10.5px] text-stone-500">{mine.loadout.hasAvatar ? `같은 장비·약점 장비면 ${pct(WORLD_BOSS_AVATAR_BONUS)}` : `대표 아바타를 만들면 ${pct(WORLD_BOSS_AVATAR_BONUS)}`}</span>
+            <span className="ml-auto text-[10.5px] text-stone-500">{mine.loadout.hasAvatar ? `${avatarLegacy ? '같은 장비·약점 장비면' : '같은 장비면'} ${pct(WORLD_BOSS_AVATAR_BONUS)}` : `대표 아바타를 만들면 ${pct(WORLD_BOSS_AVATAR_BONUS)}`}</span>
           </div>
           {/* 합 — 부위 전투력을 그대로 더한 값 = 월드보스에서 싸우는 전투력(공개된 약점 기준). */}
           <div className="mt-1 flex items-baseline justify-between border-t border-dashed border-stone-700 pt-2">

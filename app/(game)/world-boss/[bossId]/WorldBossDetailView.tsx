@@ -169,7 +169,7 @@ function applyPatch(s: WorldBossDetail, p: Patch): WorldBossDetail {
       return {
         ...s,
         mine: {
-          loadout: { ...mine.loadout, pieces, power: best.power, hasAvatar, avatarGear, weakCount: pieces.filter((x) => x.weak).length, avatarCount: pieces.filter((x) => x.av || (hasAvatar && x.weak)).length },
+          loadout: { ...mine.loadout, pieces, power: best.power, hasAvatar, avatarGear, weakCount: pieces.filter((x) => x.weak).length, avatarCount: pieces.filter((x) => x.av || (s.avatarLegacy && hasAvatar && x.weak)).length },
           best: null,
         },
         me: me?.person ? { ...me, person: { ...me.person, combat: me.person.combat + delta, ...face } } : me,
@@ -446,6 +446,7 @@ export function WorldBossDetailView({
           weakKnown={d.weakKnown}
           weakTotal={d.weakTotal}
           weakBonus={d.weakBonus}
+          avatarLegacy={d.avatarLegacy}
           mine={d.mine}
           // me.person은 참가 전과 모집 중 내 원정대에서 채워진다(낙관 그리기용) — 참가 중이면 내 원정대 명단의 내 항목에서(10-11 사용자: 👤 노출 버그).
           avatarSrc={me?.person?.avatarSrc ?? mp?.members.find((x) => x.userId === me?.userId)?.avatarSrc ?? null}

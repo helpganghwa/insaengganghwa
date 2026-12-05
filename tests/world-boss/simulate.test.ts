@@ -90,13 +90,20 @@ describe('월드보스 시뮬 — 라운드제·보스 한 방(순수)', () => {
     expect(simulateWorldBoss(us, 'worldboss:drops').finale.events).toEqual(r.finale.events);
   });
 
-  it('아바타 +50%·약점 +100%는 더하고, 약점 장비로 갈아입은 부위도 커스텀 아바타면 아바타 보너스를 유지한다', () => {
+  it('아바타 +50%·약점 +100%는 더하고, 아바타 보너스는 아바타가 입은 장비일 때만(12-05)', () => {
     const base: WorldBossUnit = { userId: 'a', nickname: 'a', items: [{ slot: 'weapon', code: 'w', cp: 1000, av: false }], hasAvatar: false, guildId: null, guildName: null };
-    const ratio = (u: WorldBossUnit, weak = pool({})) => simulateWorldBoss([u], 'x', { startDamage: 0, weak }).totalDamage / simulateWorldBoss([base], 'x').totalDamage;
+    const ratio = (u: WorldBossUnit, weak = pool({}), avatarLegacy = false) => simulateWorldBoss([u], 'x', { startDamage: 0, weak, avatarLegacy }).totalDamage / simulateWorldBoss([base], 'x').totalDamage;
     expect(ratio({ ...base, items: [{ ...base.items[0]!, av: true }], hasAvatar: true })).toBeCloseTo(1.5, 2);
     expect(ratio(base, pool({ weapon: ['w'] }))).toBeCloseTo(2, 2); // 기본 아바타 + 약점
-    expect(ratio({ ...base, hasAvatar: true }, pool({ weapon: ['w'] }))).toBeCloseTo(2.5, 2); // 아바타 장비는 아니지만 약점이라 유지
+    expect(ratio({ ...base, hasAvatar: true }, pool({ weapon: ['w'] }))).toBeCloseTo(2, 2); // 아바타 장비가 아니면 약점이어도 아바타 보너스 없음
     expect(ratio({ ...base, items: [{ ...base.items[0]!, av: true }], hasAvatar: true }, pool({ weapon: ['w'] }))).toBeCloseTo(2.5, 2);
+  });
+
+  it('옛 규칙 보스(avatarLegacy): 약점 장비로 갈아입은 부위도 커스텀 아바타면 아바타 보너스를 유지한다', () => {
+    const base: WorldBossUnit = { userId: 'a', nickname: 'a', items: [{ slot: 'weapon', code: 'w', cp: 1000, av: false }], hasAvatar: false, guildId: null, guildName: null };
+    const ratio = (u: WorldBossUnit, weak = pool({})) => simulateWorldBoss([u], 'x', { startDamage: 0, weak, avatarLegacy: true }).totalDamage / simulateWorldBoss([base], 'x').totalDamage;
+    expect(ratio({ ...base, hasAvatar: true }, pool({ weapon: ['w'] }))).toBeCloseTo(2.5, 2);
+    expect(ratio(base, pool({ weapon: ['w'] }))).toBeCloseTo(2, 2); // 기본 아바타는 옛 규칙이어도 없음
   });
 
   it('장착 장비가 없으면 피해 0이지만 공격 보상은 뽑고, 난수 흐름은 같다', () => {

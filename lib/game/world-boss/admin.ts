@@ -178,11 +178,11 @@ export async function spawnWorldBossByAdmin(input: {
     const pool = solo ? drawPool((await loadCatalogBySlot(tx)) as { weapon: string[]; armor: string[]; accessory: string[] }, () => Math.floor(cryptoRand() * 10000), TOWER_POOL_PER_SLOT) : null;
     if (pool && (pool.weapon.length === 0 || pool.armor.length === 0 || pool.accessory.length === 0)) throw new Error('world boss solo pool empty');
     const [ins] = (await tx.execute(sql`
-      insert into world_bosses (server_id, zone_id, region, boss_code, kst_day, spawn_at, leave_at, status, spawn_owner_guild_id, weak, traits, pool)
+      insert into world_bosses (server_id, zone_id, region, boss_code, kst_day, spawn_at, leave_at, status, spawn_owner_guild_id, weak, traits, pool, avatar_strict)
       values (${input.serverId}, ${zone.id}, ${zone.region}, ${input.bossCode ?? DEFAULT_WORLD_BOSS_KIND}, ${kstDateString(spawnAt)}::date,
               ${input.spawnAt ? sql`${spawnAt.toISOString()}::timestamptz` : sql`now()`},
               ${input.spawnAt ? sql`${leaveAt.toISOString()}::timestamptz` : sql`now() + ${stayMs} * interval '1 millisecond'`}, 'scheduled',
-              ${zone.owner}::bigint, ${JSON.stringify(weak)}::jsonb, ${JSON.stringify(traits)}::jsonb, ${pool ? JSON.stringify(pool) : null}::jsonb)
+              ${zone.owner}::bigint, ${JSON.stringify(weak)}::jsonb, ${JSON.stringify(traits)}::jsonb, ${pool ? JSON.stringify(pool) : null}::jsonb, true)
       returning id::text as id, spawn_at, leave_at`)) as unknown as { id: string; spawn_at: string | Date; leave_at: string | Date }[]; // 즉시 소환은 DB 시계(now())로 — 앱 시계가 빠르면 바로 이어지는 출현 처리가 못 집었다(10-11 재검사)
     await tx.insert(adminActions).values({
       adminUserId: input.adminUserId,

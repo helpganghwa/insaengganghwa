@@ -36,8 +36,8 @@ export function avatarKeysOf(snap: unknown): Partial<Record<WeakSlot, string>> |
  * 후보 아바타마다 부위별 가장 센 장비를 고르고 합이 가장 큰 조합을 돌려준다.
  * avatars가 비면 '아바타 없음' 한 가지로 계산한다. 후보에는 지금 대표(active)가 반드시 하나 들어 있어야 "바꾸지 않음"을 알 수 있다.
  */
-export function pickBestLoadout(pieces: readonly BestPiece[], avatars: readonly BestAvatar[], known: ReadonlySet<string>, weakBonus: number): BestPlan {
-  return pickBestLoadoutBy(pieces, avatars, (p, avMatch, hasAvatar) => piecePower(p.cp, avMatch, hasAvatar, known.has(p.code), weakBonus));
+export function pickBestLoadout(pieces: readonly BestPiece[], avatars: readonly BestAvatar[], known: ReadonlySet<string>, weakBonus: number, legacy: boolean): BestPlan {
+  return pickBestLoadoutBy(pieces, avatars, (p, avMatch, hasAvatar) => piecePower(p.cp, avMatch, hasAvatar, known.has(p.code), legacy, weakBonus));
 }
 
 /** 값 매기는 규칙만 바꿔 쓰는 판 — 개인 보스(0253)는 탑 규칙(요구 장비 ×1, 아바타에도 쓰인 요구 장비 ×2, 그 밖 ×0). */

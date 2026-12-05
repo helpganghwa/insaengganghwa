@@ -23,7 +23,7 @@ import { GUILD_BASE_HITS, GUILD_EXTRA, GUILD_EXTRA_MAX, GUILD_PARTS, GUILD_PART_
   GUILD_FOG_MS, GUILD_PART_LORE, GUILD_POOL_PER_PHASE, GUILD_RANK_WEIGHTS, GUILD_REC_BONUS, guildPiecePower, type GuildExtraHit, type GuildHit, type GuildPart, guildPartPhase, isCounter } from '@/lib/game/world-boss/guild';
 import type { GuildRunState } from '@/lib/game/world-boss/guild-server';
 import type { GuildAvatarOpt, GuildBossDetail, GuildOwnedPiece, GuildRef, GuildRunRow } from '@/lib/game/world-boss/guild-queries';
-import { WEAK_SLOTS, type WeakSlot } from '@/lib/game/world-boss/weak';
+import { WEAK_SLOTS, type WeakSlot, avatarBonusOn } from '@/lib/game/world-boss/weak';
 import { assetUrl } from '@/lib/asset-versions';
 import { modalHistory } from '@/lib/ui/modal-history';
 
@@ -340,7 +340,7 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
       }
     });
   }
-  const rec = recSetOf(sel ? d.parts.find((x) => x.part === sel) : undefined);
+  const rec = recSetOf(sel ? d.parts.find((x) => x.part === sel) : undefined, d.avatarLegacy);
   function equipBest() {
     if (!me || !sel) return;
     const b = bestOverall(me, rec);
@@ -961,14 +961,16 @@ function EndedCard({ d }: { d: GuildBossDetail }) {
 
 type Picks = Partial<Record<WeakSlot, GuildOwnedPiece>>;
 type AvKeys = GuildAvatarOpt['keys'];
-/** 고른 머리의 추천 장비 코드(12-04) — 비었으면 보너스 없음. */
-type Rec = ReadonlySet<string>;
-const NO_REC: Rec = new Set();
-function recSetOf(v: GuildBossDetail['parts'][number] | undefined): Rec {
-  return v ? new Set(WEAK_SLOTS.flatMap((sl) => v.rec[sl].map((x) => x.code))) : NO_REC;
+/** 고른 머리의 추천 장비 코드(12-04, 비었으면 보너스 없음) + 이 보스의 아바타 규칙(옛 보스면 추천 장비도 아바타 보너스 유지). */
+type Rec = { has: (code: string) => boolean; legacy: boolean };
+function recSetOf(v: GuildBossDetail['parts'][number] | undefined, legacy: boolean): Rec {
+  const codes = new Set(v ? WEAK_SLOTS.flatMap((sl) => v.rec[sl].map((x) => x.code)) : []);
+  return { has: (c) => codes.has(c), legacy };
 }
 /** 카르나스 부위 전투력 — 서버 guildPowerOf와 같은 식(아바타 +50%, 그 머리 추천 장비 +100%). */
-const scoreOf = (p: GuildOwnedPiece, keys: AvKeys, rec: Rec) => guildPiecePower(p.cp, !!keys && keys[p.slot] === p.code, !!keys, rec.has(p.code));
+const scoreOf = (p: GuildOwnedPiece, keys: AvKeys, rec: Rec) => guildPiecePower(p.cp, !!keys && keys[p.slot] === p.code, !!keys, rec.has(p.code), rec.legacy);
+/** 그 부위에 아바타 +50%가 붙는가 — 표시도 계산(scoreOf)과 같은 규칙으로. */
+const avOf = (keys: AvKeys, slot: WeakSlot, code: string, rec: Rec) => avatarBonusOn(!!keys && keys[slot] === code, !!keys, rec.has(code), rec.legacy);
 function equippedPicks(me: Me): Picks {
   const out: Picks = {};
   for (const p of me.owned) if (p.on) out[p.slot] = p;
@@ -1011,7 +1013,7 @@ function meWith(me: Me, picks: Picks, avatarId: string | null, rec: Rec): Me {
   const owned = me.owned.map((p) => ({ ...p, on: on.has(p.ueid) }));
   const pieces = WEAK_SLOTS.flatMap((slot) => {
     const p = picks[slot];
-    return p ? [{ ueid: p.ueid, slot, code: p.code, name: p.name, cp: p.cp, level: p.level, transcend: p.transcend, src: p.src, av: !!keys && keys[slot] === p.code, weak: rec.has(p.code) }] : [];
+    return p ? [{ ueid: p.ueid, slot, code: p.code, name: p.name, cp: p.cp, level: p.level, transcend: p.transcend, src: p.src, av: avOf(keys, slot, p.code, rec), weak: rec.has(p.code) }] : [];
   });
   const power = Math.round(WEAK_SLOTS.reduce((s, slot) => s + (picks[slot] ? scoreOf(picks[slot]!, keys, rec) : 0), 0));
   const avatarGear = keys ? WEAK_SLOTS.flatMap((slot) => (keys[slot] ? [{ slot, code: keys[slot]!, src: null, on: picks[slot]?.code === keys[slot] }] : [])) : [];
@@ -1026,7 +1028,7 @@ function GearSheet({ me, rec, slot, onSlot, onEquip, onClose }: { me: Me; rec: R
   const keys = me.avatars.find((a) => a.active)?.keys ?? null;
   const rows = me.owned
     .filter((x) => x.slot === slot)
-    .map((p) => ({ p, v: Math.round(scoreOf(p, keys, rec)), av: !!keys && keys[slot] === p.code, rc: rec.has(p.code) }))
+    .map((p) => ({ p, v: Math.round(scoreOf(p, keys, rec)), av: avOf(keys, slot, p.code, rec), rc: rec.has(p.code) }))
     .sort((a, b) => Number(b.p.on) - Number(a.p.on) || b.v - a.v);
   return (
     <ModalShell onClose={onClose} label="장비">
@@ -1119,7 +1121,7 @@ function Prep({ d, me, part, bgSrc, onBack, onEquipBest, onSlot, onAvatar, onPar
   const cur = me.avatars.find((a) => a.active) ?? null;
   const keys = cur?.keys ?? null;
   const v = d.parts.find((x) => x.part === part)!;
-  const rec = recSetOf(v);
+  const rec = recSetOf(v, d.avatarLegacy);
   // 전투력은 이 머리 기준(추천 장비 +100%)으로 화면에서 다시 센다 — 서버가 첫 타 때 같은 식(guildPowerOf)으로 정한다.
   const picks = equippedPicks(me);
   const power = Math.round(WEAK_SLOTS.reduce((a, sl) => a + (picks[sl] ? scoreOf(picks[sl]!, keys, rec) : 0), 0));
@@ -1176,7 +1178,7 @@ function Prep({ d, me, part, bgSrc, onBack, onEquipBest, onSlot, onAvatar, onPar
         <div className="mb-1 text-[11.5px] font-bold text-slate-300">내 장비 <span className="font-normal text-slate-500">· 눌러서 바꾸기</span></div>
         {WEAK_SLOTS.map((slot) => {
           const own = picks[slot];
-          const pc = own ? { ...own, av: !!keys && keys[slot] === own.code, rc: rec.has(own.code) } : undefined;
+          const pc = own ? { ...own, av: avOf(keys, slot, own.code, rec), rc: rec.has(own.code) } : undefined;
           const score = own ? Math.round(scoreOf(own, keys, rec)) : 0;
           return (
             <button

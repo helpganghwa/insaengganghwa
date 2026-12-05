@@ -225,7 +225,7 @@ export async function equipBestAction(bossId: string) {
   if (!isId(bossId)) return err('BOSS_NOT_FOUND');
   try {
     const [[b], knownRows] = await Promise.all([
-      db.execute(sql`select server_id, status, traits, (leave_at > now()) as alive from world_bosses where id = ${bossId}::bigint`) as unknown as Promise<{ server_id: number; status: string; traits: unknown; alive: boolean }[]>,
+      db.execute(sql`select server_id, status, traits, avatar_strict, (leave_at > now()) as alive from world_bosses where id = ${bossId}::bigint`) as unknown as Promise<{ server_id: number; status: string; traits: unknown; avatar_strict: boolean; alive: boolean }[]>,
       knownWeakOf(bossId),
     ]);
     if (!b || b.server_id !== g.sid) return err('BOSS_NOT_FOUND');
@@ -233,7 +233,7 @@ export async function equipBestAction(bossId: string) {
     if (b.status !== 'active' || !b.alive) return err('BOSS_NOT_ACTIVE'); // 종료 판정은 DB 시계(정산과 같은 시계)
     const known = new Set(knownRows.map((w) => w.code));
     // 약점 보너스는 보스 특성(치명 약점)에 따라 다르다 — 제안 계산도 같은 값으로.
-    const best = await bestLoadoutOf(g.sid, g.u, known, worldBossWeakBonus(parseWorldBossTraits(b.traits)));
+    const best = await bestLoadoutOf(g.sid, g.u, known, !b.avatar_strict, worldBossWeakBonus(parseWorldBossTraits(b.traits)));
     if (!best) return err('ALREADY_EQUIPPED');
     // 장비와 대표 아바타를 **한 트랜잭션**으로 — 출발 전투력은 대표 아바타 기준(party.ts)이라 둘이 따로 커밋되면 출발과 겹칠 때
     // 새 장비 + 옛 아바타로 계산될 수 있고, 제안 계산 뒤 아바타가 반환됐으면 장비만 바뀐 채 성공으로 알리게 된다(10-14 검수 M1·M2).
@@ -412,7 +412,7 @@ export async function soloEquipBestAction(bossId: string) {
     if (!b.pool) return err('NOT_SOLO');
     if (b.status !== 'active' || !b.alive) return err('BOSS_NOT_ACTIVE');
     const allowed = new Set([...b.pool.weapon, ...b.pool.armor, ...b.pool.accessory]);
-    const best = await bestLoadoutOf(g.sid, g.u, new Set(), 0, { allowed });
+    const best = await bestLoadoutOf(g.sid, g.u, new Set(), false, 0, { allowed });
     if (!best) return err('ALREADY_EQUIPPED');
     const avatarId = best.avatarId;
     await equipItems(g.u, best.ueids.map((id) => BigInt(id)), g.sid, avatarId
@@ -453,13 +453,13 @@ export async function guildStepAction(bossId: string, input: { action: string; p
 }
 
 /** 길드 보스 공격 준비 — 장착을 바꿔도 되는 보스인가(내 서버·출현 중·길드 보스). 고른 머리의 추천 장비 코드도 함께(12-04). */
-async function guildPrepBoss(bossId: string, sid: number, part?: string): Promise<{ bad: WorldBossErrorCode } | { bad: null; rec: Set<string> }> {
-  const [b] = (await db.execute(sql`select server_id, status, boss_code::text as code, weak, (leave_at > now()) as alive from world_bosses where id = ${bossId}::bigint`)) as unknown as { server_id: number; status: string; code: string; weak: unknown; alive: boolean }[];
+async function guildPrepBoss(bossId: string, sid: number, part?: string): Promise<{ bad: WorldBossErrorCode } | { bad: null; rec: Set<string>; legacy: boolean }> {
+  const [b] = (await db.execute(sql`select server_id, status, boss_code::text as code, weak, avatar_strict, (leave_at > now()) as alive from world_bosses where id = ${bossId}::bigint`)) as unknown as { server_id: number; status: string; code: string; weak: unknown; avatar_strict: boolean; alive: boolean }[];
   if (!b || b.server_id !== sid || b.status === 'scheduled') return { bad: 'BOSS_NOT_FOUND' };
   if (!worldBossIsGuild(b.code)) return { bad: 'NOT_GUILD_BOSS' };
   if (b.status !== 'active' || !b.alive) return { bad: 'BOSS_NOT_ACTIVE' };
   const rec = part && isGuildPart(part) ? guildRecOf(b.weak, part) : null;
-  return { bad: null, rec: new Set(rec ? [...rec.weapon, ...rec.armor, ...rec.accessory] : []) };
+  return { bad: null, rec: new Set(rec ? [...rec.weapon, ...rec.armor, ...rec.accessory] : []), legacy: !b.avatar_strict };
 }
 
 /** 길드 보스 추천 장착 — 고른 머리의 추천 장비(+100%)·아바타 보너스까지 계산한 가장 센 조합(장비 3개 + 대표 아바타)으로 한 번에. */
@@ -470,7 +470,7 @@ export async function guildEquipBestAction(bossId: string, part: string) {
   try {
     const pb = await guildPrepBoss(bossId, g.sid, part);
     if (pb.bad) return err(pb.bad);
-    const best = await bestLoadoutOf(g.sid, g.u, pb.rec, GUILD_REC_BONUS);
+    const best = await bestLoadoutOf(g.sid, g.u, pb.rec, pb.legacy, GUILD_REC_BONUS);
     if (!best) return err('ALREADY_EQUIPPED');
     const avatarId = best.avatarId;
     await equipItems(g.u, best.ueids.map((id) => BigInt(id)), g.sid, avatarId
@@ -516,7 +516,7 @@ export async function guildPickAvatarAction(bossId: string, profileId: string, p
   try {
     const pb = await guildPrepBoss(bossId, g.sid, part);
     if (pb.bad) return err(pb.bad);
-    const plan = await soloLoadoutForAvatar(g.sid, g.u, profileId, null, pb.rec);
+    const plan = await soloLoadoutForAvatar(g.sid, g.u, profileId, null, pb.rec, pb.legacy);
     if (!plan) { rev(bossId); return err('AVATAR_GONE'); }
     await equipItems(g.u, plan.ueids.map((id) => BigInt(id)), g.sid, plan.activate
       ? async (tx) => { if (!(await activateProfile(g.u, g.sid, profileId, tx))) throw new AvatarGoneError(); }

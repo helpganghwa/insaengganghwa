@@ -52,6 +52,8 @@ export const worldBosses = pgTable(
     traits: jsonb('traits').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
     /** 개인 보스(0253)의 부위별 요구 장비(탑 규칙) — 소환 때 추첨. 원정대 보스는 null. */
     pool: jsonb('pool').$type<{ weapon: string[]; armor: string[]; accessory: string[] }>(),
+    /** 아바타 보너스 규칙(0260, 12-05) — true면 아바타가 입은 장비와 같을 때만 +50%. false(그 전 소환)면 약점·추천 장비로 갈아입은 부위도 유지. */
+    avatarStrict: boolean('avatar_strict').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

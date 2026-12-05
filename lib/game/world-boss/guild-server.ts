@@ -97,14 +97,14 @@ export function estimateDiamond(board: GuildPartsBoard, guildId: string): number
   return shares.find((s) => s.guildId === guildId)?.diamond ?? 0;
 }
 
-/** 카르나스 전투력 — 장비 3개 + 아바타 보너스(+50%) + 그 머리 추천 장비 보너스(+100%, 12-04). 화면 미리 보기와 판정이 같은 식(guildPiecePower). */
-export function guildPowerOf(eq: { key: string; slot: string; level: number; transcend: number }[], avatar: { snap: unknown; isDefault: boolean } | null, rec?: GuildRecSet): number {
+/** 카르나스 전투력 — 장비 3개 + 아바타 보너스(+50%, 아바타가 입은 장비와 같을 때만 — 옛 보스는 추천 장비도 유지) + 그 머리 추천 장비 보너스(+100%, 12-04). 화면 미리 보기와 판정이 같은 식(guildPiecePower). */
+export function guildPowerOf(eq: { key: string; slot: string; level: number; transcend: number }[], avatar: { snap: unknown; isDefault: boolean } | null, rec: GuildRecSet | undefined, legacy: boolean): number {
   const snap = avatar && !avatar.isDefault && avatar.snap && typeof avatar.snap === 'object' ? (avatar.snap as Record<string, unknown>) : null;
   const has = !!snap && typeof snap.weaponKey === 'string';
   return Math.round(
     eq
       .filter((r) => r.slot === 'weapon' || r.slot === 'armor' || r.slot === 'accessory')
-      .reduce((s, r) => s + guildPiecePower(pieceCombatPower(Number(r.level), Number(r.transcend)), has && snap![`${r.slot}Key`] === r.key, has, !!rec && guildRecHas(rec, r.slot, r.key)), 0),
+      .reduce((s, r) => s + guildPiecePower(pieceCombatPower(Number(r.level), Number(r.transcend)), has && snap![`${r.slot}Key`] === r.key, has, !!rec && guildRecHas(rec, r.slot, r.key), legacy), 0),
   );
 }
 
@@ -179,12 +179,12 @@ export async function guildStep(
 
     // ① 보스·캐릭터·길드. 보스 행 KEY SHARE — 정산(FOR UPDATE)과 줄을 세워 마감 직전 한 타가 정산 뒤에 끼지 않게.
     const [boss] = (await tx.execute(sql`
-      select b.id::text as id, b.status, b.boss_code::text as boss_code, b.weak, (b.status = 'active' and b.leave_at > now()) as open,
+      select b.id::text as id, b.status, b.boss_code::text as boss_code, b.weak, b.avatar_strict, (b.status = 'active' and b.leave_at > now()) as open,
              exists (select 1 from characters c where c.user_id = ${userId}::uuid and c.server_id = ${serverId}) as has_char,
              (select c.active_profile_id::text from characters c where c.user_id = ${userId}::uuid and c.server_id = ${serverId}) as profile,
              (select gm.guild_id::text from guild_members gm where gm.user_id = ${userId}::uuid and gm.server_id = ${serverId}) as gid
         from world_bosses b where b.id = ${bossId}::bigint and b.server_id = ${serverId} for key share of b`)) as unknown as {
-      id: string; status: string; boss_code: string; weak: unknown; open: boolean; has_char: boolean; profile: string | null; gid: string | null;
+      id: string; status: string; boss_code: string; weak: unknown; avatar_strict: boolean; open: boolean; has_char: boolean; profile: string | null; gid: string | null;
     }[];
     // 예정 보스는 없는 보스와 같은 답 — 운영 소환 비노출.
     if (!boss || boss.status === 'scheduled') throw new WorldBossError('BOSS_NOT_FOUND');
@@ -220,7 +220,7 @@ export async function guildStep(
         avatar: { snap: unknown; isDefault: boolean } | null;
         eq: { key: string; slot: string; level: number; transcend: number }[];
       }[];
-      const power = guildPowerOf(g!.eq, g!.avatar, guildRecOf(boss.weak, part));
+      const power = guildPowerOf(g!.eq, g!.avatar, guildRecOf(boss.weak, part), !boss.avatar_strict);
       if (power <= 0) throw new WorldBossError('NO_EQUIPMENT');
       const h = rollGuildBaseHit(power, rand);
       const [ins] = (await tx.execute(sql`

@@ -184,8 +184,8 @@ export function guildRecHas(rec: GuildRecSet, slot: string, code: string): boole
   return (WEAK_SLOTS as readonly string[]).includes(slot) && rec[slot as WeakSlot].includes(code);
 }
 /** 부위 하나의 카르나스 전투력 — 서버(공격 첫 타)·화면(공격 준비)이 같은 식. */
-export function guildPiecePower(cp: number, avatarMatch: boolean, hasAvatar: boolean, rec: boolean): number {
-  return piecePower(cp, avatarMatch, hasAvatar, rec, GUILD_REC_BONUS);
+export function guildPiecePower(cp: number, avatarMatch: boolean, hasAvatar: boolean, rec: boolean, legacy: boolean): number {
+  return piecePower(cp, avatarMatch, hasAvatar, rec, legacy, GUILD_REC_BONUS);
 }
 export function guildPool(serverPhase: number): { diamond: number; boxes: number } {
   return { diamond: serverPhase * GUILD_POOL_PER_PHASE.diamond, boxes: serverPhase * GUILD_POOL_PER_PHASE.boxes };

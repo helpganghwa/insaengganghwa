@@ -135,6 +135,8 @@ export type WorldBossDetail = {
   weakTotal: number;
   /** 약점 보너스(기본 1.0 = 전투력 2배, 치명 약점 2.0 = 3배). */
   weakBonus: number;
+  /** 아바타 보너스 옛 규칙(12-05 이전 소환) — 약점 장비로 갈아입은 부위도 아바타 보너스 유지. 새 보스는 false(같은 장비일 때만). */
+  avatarLegacy: boolean;
   /** 특성 코드(WORLD_BOSS_TRAITS) → 화면용. 없으면 빈 배열. */
   traits: WorldBossTraitView[];
   /** 내 장착 상태와 제안(장비 3개 + 대표 아바타, 10-12) — 보스가 머무는 중이고 캐릭터가 있을 때만. */
