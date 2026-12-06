@@ -330,6 +330,9 @@ export default async function HomePage() {
                          and (exists (select 1 from world_boss_party_members m join world_boss_parties p on p.id = m.party_id
                                       where m.boss_id = b.id and m.user_id = ${userId}::uuid and p.status = 'departed')
                               or exists (select 1 from world_boss_guild_hits h where h.boss_id = b.id and h.user_id = ${userId}::uuid)
+                              -- 카르나스는 보상이 길드 세금으로 간다 — 보상을 받은 길드의 길드원이면 직접 치지 않았어도 결과 배너(12-06 사용자)
+                              or exists (select 1 from world_boss_guild_results gr join guild_members gm on gm.guild_id = gr.guild_id and gm.server_id = gr.server_id
+                                          where gr.boss_id = b.id and gm.user_id = ${userId}::uuid and gm.server_id = ${serverId} and (gr.diamond > 0 or gr.boxes > 0))
                               or exists (select 1 from world_boss_solo_records r where r.boss_id = b.id and r.user_id = ${userId}::uuid and r.server_id = ${serverId}
                                      and r.best_at >= (select c.created_at from characters c where c.user_id = r.user_id and c.server_id = r.server_id)))))
                 and not (b.id = any(${`{${closedBossIds.join(',')}}`}::bigint[]))
