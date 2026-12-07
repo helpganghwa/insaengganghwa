@@ -301,6 +301,9 @@ const FX_OG: Record<string, string> = {
   // 오두룡 카르나스(2026-12-04)
   kmist: '#bfeee7', krapid: '#5fd3c6', kbrake: '#7fd8cc', kstreak: '#c8fff6', kbubble: '#b8f1ec', ksplash: '#9fd2ff', kfive: '#a9d8ff',
   kpool: '#4fd1c0', kpoolgold: '#ffd75a', kcrown: '#e9c45a', kfrost: '#d8efff', kbolt: '#cdb4ff', kstone: '#c7b9a2', kwave: '#5fd3c6', ksov: '#f5d76e',
+  // 장비 +300 칭호(2026-12-07)
+  p3cane: '#d6dee8', p3moon: '#d8d0f0', p3count: '#e0566e', p3geumbak: '#ee8cab', p3wing: '#9fd0ff', p3antler: '#e8cfa2', p3bok: '#f2c34e',
+  p3bog: '#9ccf8a', p3forge: '#ff8a3a', p3oni: '#e02a20', p3firefly: '#e4f59a', p3frog: '#7fcf4a', p3frost: '#cfeaff',
   // 길드 칭호(2026-09-01)
   legendstatic: '#e05252', verdantstatic: '#7fce8a', treasury: '#f5d76e', solarcrown: '#f5d76e',
   noblesseflow: '#6ea8e0', blaze: '#ff6a1a', blazegreen: '#3fc25a', blazegold: '#f5c33a',

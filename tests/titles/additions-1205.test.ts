@@ -33,17 +33,28 @@ describe('장비 +300 칭호 15종(12-05)', () => {
     }
   });
 
-  it('영구·공개·어려움, 이름 8자 이하·다른 칭호와 겹치지 않음, 파티클 없음', () => {
+  it('영구·공개·어려움, 이름 8자 이하·다른 칭호와 겹치지 않음', () => {
     for (const [item, label] of ITEMS) {
       const d = TITLE_BY_CODE.get(`peak300_${item}`)!;
       expect(d.label).toBe(label);
       expect(d.kind).toBe('permanent');
       expect(d.hidden).toBe(false);
       expect(d.style.fx).toBeTruthy();
-      expect(d.style.pt).toBeUndefined();
       expect([...label].length).toBeLessThanOrEqual(8);
       expect(TITLE_DEFS.filter((t) => t.label === label)).toHaveLength(1);
       expect(TITLE_SECRET_BY_CODE.get(`peak300_${item}`)?.diff).toBe('어려움');
     }
+  });
+
+  it('이펙트는 시안 4차 확정값(12-07) — 13종 전용 fx, 2종 기존 fx, 파티클 3종', () => {
+    const style = (item: string) => TITLE_BY_CODE.get(`peak300_${item}`)!.style;
+    expect(style('halloween_smith_scarf').fx).toBe('emberflow');
+    expect(style('kingdom_goldknight_plate').fx).toBe('royalflow');
+    expect(ITEMS.filter(([item]) => style(item).fx?.startsWith('p3'))).toHaveLength(13);
+    expect(ITEMS.filter(([item]) => style(item).pt).map(([item]) => [item, style(item).pt])).toEqual([
+      ['chuseok_jade_hanbok', 'p3bloom'],
+      ['halloween_smith_apron', 'p3strike'],
+      ['temple_frost_odachi', 'p3crystal'],
+    ]);
   });
 });

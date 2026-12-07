@@ -686,46 +686,49 @@
       "fx": "emberflow"
     },
     "peak300_kingdom_falcon_cane_sword": {
-      "fx": "bladesilver"
+      "fx": "p3cane"
     },
     "peak300_halloween_vamp_parasol": {
-      "fx": "moonlight"
+      "fx": "p3moon"
     },
     "peak300_halloween_vamp_tophat": {
-      "fx": "bloodpulse"
+      "fx": "p3count"
     },
     "peak300_chuseok_jade_hanbok": {
-      "fx": "peony"
+      "fx": "p3geumbak",
+      "pt": "p3bloom"
     },
     "peak300_commander_feather_epaulets": {
-      "fx": "azureflow"
+      "fx": "p3wing"
     },
     "peak300_swamp_antler_bow": {
-      "fx": "verdantflow"
+      "fx": "p3antler"
     },
     "peak300_chuseok_bok_pouch": {
-      "fx": "goldleaf"
+      "fx": "p3bok"
     },
     "peak300_marsh_bogwarden_chest": {
-      "fx": "verdigris"
+      "fx": "p3bog"
     },
     "peak300_halloween_smith_apron": {
-      "fx": "forgeshine"
+      "fx": "p3forge",
+      "pt": "p3strike"
     },
     "peak300_oni_slayer_odachi": {
-      "fx": "blazecrimson"
+      "fx": "p3oni"
     },
     "peak300_kingdom_goldknight_plate": {
       "fx": "royalflow"
     },
     "peak300_marsh_frog_jar": {
-      "fx": "nightstar"
+      "fx": "p3firefly"
     },
     "peak300_marsh_frog_hood": {
-      "fx": "verdantstatic"
+      "fx": "p3frog"
     },
     "peak300_temple_frost_odachi": {
-      "fx": "frostedge"
+      "fx": "p3frost",
+      "pt": "p3crystal"
     },
     "chron_10": {
       "color": "#d8c39b"

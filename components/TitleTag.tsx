@@ -25,6 +25,10 @@ function Particles() {
 const PT_PRESETS: Record<string, string[]> = {
   qtwinkle: ['--x:2%;--y:2%;--s:4px;--d:0s', '--x:56%;--y:60%;--s:3px;--d:-.7s', '--x:28%;--y:-6%;--s:3px;--d:-1.4s', '--x:90%;--y:8%;--s:4px;--d:-2.1s', '--x:14%;--y:58%;--s:3px;--d:-2.8s', '--x:72%;--y:-4%;--s:4px;--d:-3.5s'],
   qglide: ['--y:22%;--t:2.8s;--d:0s', '--y:58%;--t:3.4s;--d:-1.2s', '--y:38%;--t:3.1s;--d:-2.1s', '--y:74%;--t:3.8s;--d:-.6s'],
+  // 장비 +300 칭호(2026-12-07): 금박 꽃 두 송이(정지) · 불똥 4개(함께 튐) · 칼선 위 눈꽃 결정 3개(칼선 대각선 좌표와 같게)
+  p3bloom: ['--x:6%;--y:16%;--r:-12deg', '--x:94%;--y:74%;--r:18deg'],
+  p3strike: ['--x:20%;--dx:-.5em;--dy:-.6em', '--x:42%;--dx:-.15em;--dy:-.85em', '--x:60%;--dx:.2em;--dy:-.8em', '--x:80%;--dx:.55em;--dy:-.55em'],
+  p3crystal: ['--x:22%;--y:80%;--d:0s', '--x:50%;--y:50%;--d:.12s', '--x:78%;--y:20%;--d:.24s'],
 };
 const cssVars = (decl: string) => Object.fromEntries(decl.split(';').map((kv) => kv.split(':') as [string, string])) as React.CSSProperties;
 function PresetParticles({ preset }: { preset: string[] }) {

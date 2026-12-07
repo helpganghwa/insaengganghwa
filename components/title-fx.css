@@ -551,3 +551,60 @@
 /* 오두룡의 군주 — 다섯 머리 색 흐름(파티클 없음) */
 .fx-ksov{background:linear-gradient(90deg,#f5d76e,#a9d8ff,#c9a8ff,#e8dccb,#5fd3c6,#f5d76e);background-size:400% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:flow4 7s linear infinite}
 @media (prefers-reduced-motion: reduce){.ttag .fx-kcrown::after{display:none}}
+
+/* ── 장비 +300 칭호(2026-12-07 시안 KMJerSqvuyXc1toZtpnCMV 4차 확정) — 장비 모양·쓰임을 움직임으로. 대장간의 멋쟁이·물러섬 없는 자는 기존 fx ── */
+.ttag [class*="fx-p3"]{position:relative;display:inline-block;white-space:nowrap}
+/* 지팡이 속 칼날(매 머리 지팡이검) — 나무빛 글자가 칼날을 뽑듯 왼쪽부터 은빛으로 바뀌었다 되돌아감 */
+.ttag .fx-p3cane{color:#c08d58}
+.ttag .fx-p3cane::after{content:attr(data-t);position:absolute;inset:0;background:linear-gradient(180deg,#ffffff,#d6dee8 50%,#93a0b2);-webkit-background-clip:text;background-clip:text;color:transparent;clip-path:inset(-20% 100% -20% 0);animation:p3draw 4.2s cubic-bezier(.7,0,.3,1) infinite}
+@keyframes p3draw{0%,8%{clip-path:inset(-20% 100% -20% 0)}24%,70%{clip-path:inset(-20% 0 -20% 0)}86%,100%{clip-path:inset(-20% 100% -20% 0)}}
+/* 달밤의 산책자(레이스 박쥐 양산) — 달빛 글자 위로 초승달이 천천히 지나감 */
+.ttag .fx-p3moon{background:linear-gradient(180deg,#f6f2ff,#b6addb);-webkit-background-clip:text;background-clip:text;color:transparent}
+/* 비스듬한 백작(박쥐 미니 실크햇) — 비스듬히 선 핏빛 글자가 흐름 */
+.ttag .fx-p3count{background:linear-gradient(90deg,#c0283f,#ff9aae,#7e1024,#ff9aae,#c0283f);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;transform:skewX(-11deg);animation:flow 6s linear infinite}
+/* 만개한 금박꽃(금박 꽃단 한복) — 단색 분홍 글자 위로 금박 꽃 도장이 피었다 짐 */
+.ttag .fx-p3geumbak{color:#ee8cab}
+/* 하늘 군단 원수(푸른 깃 견장) — 하늘빛이 아래에서 위로 바람처럼 흐르고 글자가 날갯짓처럼 살짝 떠올랐다 내려앉음 */
+.ttag .fx-p3wing{background:linear-gradient(0deg,#3f7fd8,#9fd0ff,#5aa9ff,#eef7ff,#3f7fd8);background-size:100% 300%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:p3rise 3.2s linear infinite,p3lift 3.2s ease-in-out infinite}
+@keyframes p3rise{from{background-position:0 0}to{background-position:0 -300%}}
+@keyframes p3lift{0%,100%{transform:translateY(0)}45%{transform:translateY(-.08em)}}
+/* 보이지 않는 복(복주머니) — 희미한 금빛 글자, 지나가는 빛이 닿은 곳만 복이 또렷이 드러남 */
+.ttag .fx-p3bok{color:rgba(240,205,130,.5)}
+.ttag .fx-p3bok::after{content:attr(data-t);position:absolute;inset:0;background:linear-gradient(180deg,#fff7d2,#f2c34e 55%,#d0901c);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-mask-image:radial-gradient(circle,#000 0 32%,transparent 66%);mask-image:radial-gradient(circle,#000 0 32%,transparent 66%);-webkit-mask-size:2.4em 2.4em;mask-size:2.4em 2.4em;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;animation:p3bok 4.2s ease-in-out infinite;filter:drop-shadow(0 0 .12em rgba(255,210,110,.7))}
+@keyframes p3bok{0%{-webkit-mask-position:-2.6em 50%;mask-position:-2.6em 50%}100%{-webkit-mask-position:calc(100% + 2.6em) 50%;mask-position:calc(100% + 2.6em) 50%}}
+/* 늪을 건넌 자(늪빛 흉갑) — 글자 아래쪽이 늪물에 잠겨 수면이 출렁, 발밑에 물결 */
+.ttag .fx-p3bog{background:linear-gradient(180deg,#eef6c8 0 45%,#b6f0a8 48% 52%,#3a6b46 55% 100%);background-size:100% 200%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:p3water 2.4s ease-in-out infinite alternate}
+@keyframes p3water{from{background-position:0 40%}to{background-position:0 56%}}
+/* 불 앞의 세월(장인의 앞치마) — 쇳빛 글자가 달궈져 흰빛까지 오르면 불똥이 튐 */
+.ttag .fx-p3forge{color:#8f817a;animation:p3heat 4.4s ease-in-out infinite}
+@keyframes p3heat{0%,100%{color:#8f817a;text-shadow:none}30%{color:#d8421f;text-shadow:0 0 .2em rgba(220,60,20,.6)}50%{color:#ffa040;text-shadow:0 0 .3em rgba(255,140,40,.85)}55%{color:#fff3c8;text-shadow:0 0 .4em rgba(255,200,100,1)}60%{transform:scale(1)}78%{color:#c8401e;text-shadow:0 0 .12em rgba(200,60,20,.5)}}
+.ttag .pt-p3strike>i{left:var(--x);bottom:30%;width:2px;height:2px;border-radius:50%;background:#ffe9a0;box-shadow:0 0 3px 1px rgba(255,170,60,.9);filter:none;animation:p3spk 4.4s ease-out infinite;animation-delay:0s!important}
+@keyframes p3spk{0%,54%{opacity:0;transform:translate(0,0)}56%{opacity:1;transform:translate(0,0)}72%{opacity:0;transform:translate(var(--dx),var(--dy))}100%{opacity:0;transform:translate(var(--dx),var(--dy))}}
+/* 웃는 도깨비(귀참의 대태도) — 붉은 글자가 가끔 히죽 몸을 살짝 흔듦 */
+.ttag .fx-p3oni{background:linear-gradient(180deg,#ff9a78,#e02a20 60%,#900f0f);-webkit-background-clip:text;background-clip:text;color:transparent;margin-top:.3em}
+/* 잠들지 않는 빛(반딧불 충전기) — 연두와 노랑 사이를 오가는 글자빛이 숨 쉬듯 밝아지다 반딧불처럼 두 번 깜빡 */
+.ttag .fx-p3firefly{color:#e4f59a;animation:p3fire 4s ease-in-out infinite}
+@keyframes p3fire{0%,100%{color:#d6ec8a;text-shadow:0 0 .1em rgba(200,240,110,.25)}40%{color:#f2ffa8;text-shadow:0 0 .35em rgba(220,255,120,.7)}62%{color:#fff6a0;text-shadow:0 0 .5em rgba(240,255,140,.95)}66%{text-shadow:0 0 .15em rgba(220,255,120,.4)}70%{text-shadow:0 0 .5em rgba(240,255,140,.95)}74%{text-shadow:0 0 .2em rgba(220,255,120,.45)}}
+/* 개구리 대행진(개구리 탈 망토) — 연두 글자가 폴짝폴짝 두 번 뛰고 쉼(움츠렸다 뛰고 내려앉음) */
+.ttag .fx-p3frog{background:linear-gradient(180deg,#dcffa0,#66bc3c 60%,#2f7a26);-webkit-background-clip:text;background-clip:text;color:transparent;transform-origin:50% 100%;animation:p3hop 2.4s ease-in-out infinite}
+@keyframes p3hop{0%,46%,100%{transform:translateY(0) scale(1,1)}6%{transform:translateY(0) scale(1.05,.91)}14%{transform:translateY(-.19em) scale(.97,1.04)}22%{transform:translateY(0) scale(1.05,.92)}28%{transform:translateY(0) scale(1)}34%{transform:translateY(-.14em) scale(.98,1.03)}42%{transform:translateY(0) scale(1.04,.93)}}
+/* 눈꽃 검객(눈꽃 대도) — 얼음빛 글자를 서릿발 칼선이 비스듬히 가르고, 그 자리에 눈꽃 결정이 맺힘 */
+.ttag .fx-p3frost{background:linear-gradient(180deg,#ffffff,#cfeaff 50%,#7fb6e6);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ttag .pt-p3crystal>i{left:var(--x);top:var(--y);width:.46em;height:.46em;margin:-.23em 0 0 -.23em;background:linear-gradient(0deg,transparent 45%,#f2faff 45% 55%,transparent 55%),linear-gradient(60deg,transparent 45%,#dff1ff 45% 55%,transparent 55%),linear-gradient(120deg,transparent 45%,#f2faff 45% 55%,transparent 55%);filter:drop-shadow(0 0 1.5px rgba(190,230,255,.95));animation:p3crys 3.6s ease-out infinite;animation-delay:var(--d)!important}
+@keyframes p3crys{0%,8%{opacity:0;transform:scale(0) rotate(0)}16%{opacity:1;transform:scale(1.15) rotate(40deg)}22%{transform:scale(1) rotate(60deg)}62%{opacity:.9 rotate(90deg)}80%,100%{opacity:0;transform:scale(.7) rotate(120deg)}}
+/* 만개한 금박꽃 보조 — 금박 꽃 도장이 글자 위 여기저기 찍히듯 피었다 짐(pt-p3bloom) */
+.ttag .pt-p3bloom>i{left:var(--x);top:var(--y);width:.5em;height:.5em;margin:-.25em 0 0 -.25em;background:radial-gradient(circle at 50% 50%,#fff8d0 0 14%,transparent 16%),radial-gradient(circle at 50% 18%,#ffd24a 0 17%,transparent 19%),radial-gradient(circle at 82% 42%,#ffd24a 0 17%,transparent 19%),radial-gradient(circle at 70% 80%,#ffd24a 0 17%,transparent 19%),radial-gradient(circle at 30% 80%,#ffd24a 0 17%,transparent 19%),radial-gradient(circle at 18% 42%,#ffd24a 0 17%,transparent 19%);filter:drop-shadow(0 0 1px rgba(255,220,120,.9));opacity:1;animation:none!important;transform:rotate(var(--r))}
+.ttag .fx-p3moon::after{content:'';position:absolute;top:-.6em;left:0;width:.44em;height:.44em;border-radius:50%;box-shadow:.12em -.04em 0 0 #fff1b8,.12em -.04em .25em 0 rgba(255,236,170,.55);will-change:transform,opacity;animation:p3moonx 9s linear infinite,p3moony 4.5s ease-in-out infinite alternate}
+@keyframes p3moonx{0%{translate:-.4em 0;opacity:0}12%,88%{opacity:1}100%{translate:5.6em 0;opacity:0}}
+@keyframes p3moony{from{transform:translateY(.16em)}to{transform:translateY(0)}}
+.ttag .fx-p3oni::before,.ttag .fx-p3oni::after{content:'';position:absolute;top:-.36em;width:.26em;height:.42em;background:linear-gradient(0deg,#c9a27a,#f6ead6 70%,#fffaf0);clip-path:polygon(38% 0,62% 0,100% 100%,0 100%);border-radius:0 0 .05em .05em}
+.ttag .fx-p3oni::before{left:28%;transform:rotate(-14deg)}
+.ttag .fx-p3oni::after{left:62%;transform:rotate(14deg)}
+.ttag .fx-p3frost::after{content:'';position:absolute;left:-6%;right:-6%;top:-10%;bottom:-10%;background:linear-gradient(to bottom right,transparent calc(50% - .9px),#ffffff 50%,transparent calc(50% + .9px));clip-path:inset(0 100% 0 0);animation:p3slash 3.6s ease-out infinite}
+@keyframes p3slash{0%,3%{clip-path:inset(0 100% 0 0);opacity:1}12%{clip-path:inset(0 0 0 0);opacity:1}26%,100%{clip-path:inset(0 0 0 0);opacity:0}}
+/* 열두 갈래 뿔 A(사슴뿔 활) — 상아빛 뿔 글자에 빛이 사선으로 스치고, 둘레의 숲빛 기운이 천천히 숨 쉼 */
+.ttag .fx-p3antler{background:linear-gradient(180deg,#fff6e2,#e8cfa2 50%,#b48450);-webkit-background-clip:text;background-clip:text;color:transparent;animation:p3forest 4s ease-in-out infinite}
+.ttag .fx-p3antler::after{content:attr(data-t);position:absolute;inset:0;color:transparent;background:linear-gradient(115deg,transparent 40%,#fffdf6 50%,transparent 60%) 0 0/260% 100% no-repeat;-webkit-background-clip:text;background-clip:text;animation:p3polish 4s ease-in-out infinite}
+@keyframes p3forest{0%,100%{filter:drop-shadow(0 0 0 rgba(120,190,110,0))}50%{filter:drop-shadow(0 0 .2em rgba(130,200,120,.6))}}
+@keyframes p3polish{0%,45%{background-position:130% 0}85%,100%{background-position:-130% 0}}
+@media (prefers-reduced-motion: reduce){.ttag [class*="fx-p3"],.ttag [class*="fx-p3"]::before,.ttag [class*="fx-p3"]::after,.ttag [class*="pt-p3"]>i{animation:none !important}.ttag .fx-p3frost::after,.ttag .fx-p3antler::after{display:none}.ttag .fx-p3cane::after{clip-path:none}.ttag .fx-p3bok::after{-webkit-mask-image:none;mask-image:none}}

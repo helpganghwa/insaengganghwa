@@ -6805,7 +6805,7 @@ export const TITLE_DEFS: TitleDef[] = [
   hidden: false,
   cat: "아이템 발동",
   style: {
-   fx: "bladesilver",
+   fx: "p3cane",
    glow: true
   }
  },
@@ -6816,7 +6816,7 @@ export const TITLE_DEFS: TitleDef[] = [
   hidden: false,
   cat: "아이템 발동",
   style: {
-   fx: "moonlight",
+   fx: "p3moon",
    glow: true
   }
  },
@@ -6827,7 +6827,7 @@ export const TITLE_DEFS: TitleDef[] = [
   hidden: false,
   cat: "아이템 발동",
   style: {
-   fx: "bloodpulse",
+   fx: "p3count",
    glow: true
   }
  },
@@ -6838,7 +6838,8 @@ export const TITLE_DEFS: TitleDef[] = [
   hidden: false,
   cat: "아이템 발동",
   style: {
-   fx: "peony",
+   fx: "p3geumbak",
+   pt: "p3bloom",
    glow: true
   }
  },
@@ -6849,7 +6850,7 @@ export const TITLE_DEFS: TitleDef[] = [
   hidden: false,
   cat: "아이템 발동",
   style: {
-   fx: "azureflow",
+   fx: "p3wing",
    glow: true
   }
  },
@@ -6860,7 +6861,7 @@ export const TITLE_DEFS: TitleDef[] = [
   hidden: false,
   cat: "아이템 발동",
   style: {
-   fx: "verdantflow",
+   fx: "p3antler",
    glow: true
   }
  },
@@ -6871,7 +6872,7 @@ export const TITLE_DEFS: TitleDef[] = [
   hidden: false,
   cat: "아이템 발동",
   style: {
-   fx: "goldleaf",
+   fx: "p3bok",
    glow: true
   }
  },
@@ -6882,7 +6883,7 @@ export const TITLE_DEFS: TitleDef[] = [
   hidden: false,
   cat: "아이템 발동",
   style: {
-   fx: "verdigris",
+   fx: "p3bog",
    glow: true
   }
  },
@@ -6893,7 +6894,8 @@ export const TITLE_DEFS: TitleDef[] = [
   hidden: false,
   cat: "아이템 발동",
   style: {
-   fx: "forgeshine",
+   fx: "p3forge",
+   pt: "p3strike",
    glow: true
   }
  },
@@ -6904,7 +6906,7 @@ export const TITLE_DEFS: TitleDef[] = [
   hidden: false,
   cat: "아이템 발동",
   style: {
-   fx: "blazecrimson",
+   fx: "p3oni",
    glow: true
   }
  },
@@ -6926,7 +6928,7 @@ export const TITLE_DEFS: TitleDef[] = [
   hidden: false,
   cat: "아이템 발동",
   style: {
-   fx: "nightstar",
+   fx: "p3firefly",
    glow: true
   }
  },
@@ -6937,7 +6939,7 @@ export const TITLE_DEFS: TitleDef[] = [
   hidden: false,
   cat: "아이템 발동",
   style: {
-   fx: "verdantstatic",
+   fx: "p3frog",
    glow: true
   }
  },
@@ -6948,7 +6950,8 @@ export const TITLE_DEFS: TitleDef[] = [
   hidden: false,
   cat: "아이템 발동",
   style: {
-   fx: "frostedge",
+   fx: "p3frost",
+   pt: "p3crystal",
    glow: true
   }
  },
