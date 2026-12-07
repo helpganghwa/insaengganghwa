@@ -22,7 +22,7 @@ import { kstDateString, kstStartOfDay } from '@/lib/kst';
 import type { RaidBoss } from '@/lib/game/raid/bosses';
 import { raidFreeOpenActive } from '@/lib/game/raid/free-open';
 import { raidOpenPrefsFrom } from '@/lib/game/raid/open-prefs';
-import { RAID_SEG_COOKIE } from '@/lib/game/raid/seg-cookie';
+import { RAID_SEG_COOKIE, RAID_SORT_COOKIE } from '@/lib/game/raid/seg-cookie';
 
 import { getReceivedInvites } from '@/lib/game/raid/invite';
 
@@ -221,6 +221,7 @@ export default async function RaidPage() {
           tier: raids.tier,
           shareCode: raids.shareCode,
           expireAt: raids.expireAt,
+          openedAt: raids.openedAt,
           phasesCleared: raids.phasesCleared,
           hostNickname: characters.nickname,
           friendShare: raids.friendShare,
@@ -257,6 +258,7 @@ export default async function RaidPage() {
         tier: raidTierOf(r.tier),
         shareCode: r.shareCode,
         expireAtIso: r.expireAt.toISOString(),
+        openedAtIso: r.openedAt.toISOString(),
         phasesCleared: r.phasesCleared,
         hostNickname: r.hostNickname ?? '탈퇴한 대장장이',
         participantCount: r.participantCount,
@@ -272,7 +274,7 @@ export default async function RaidPage() {
     (await withTimeout(
       db.execute(sql`
         select r.id::text as id, r.boss_code as boss_code, r.tier as tier, r.share_code as share_code,
-               r.expire_at as expire_at, r.phases_cleared as phases_cleared,
+               r.expire_at as expire_at, r.opened_at as opened_at, r.phases_cleared as phases_cleared,
                coalesce(hc.nickname, '탈퇴한 대장장이') as host_nickname, r.guild_share as guild_share,
                (select count(*) from raid_participants rp where rp.raid_id = r.id)::int as participant_count
         from raids r
@@ -292,6 +294,7 @@ export default async function RaidPage() {
       tier: string;
       share_code: string;
       expire_at: Date;
+      opened_at: Date;
       phases_cleared: number;
       host_nickname: string;
       guild_share: string;
@@ -305,6 +308,7 @@ export default async function RaidPage() {
       tier: raidTierOf(r.tier),
       shareCode: r.share_code,
       expireAtIso: new Date(r.expire_at).toISOString(),
+      openedAtIso: new Date(r.opened_at).toISOString(),
       phasesCleared: r.phases_cleared,
       hostNickname: r.host_nickname,
       participantCount: r.participant_count,
@@ -326,6 +330,7 @@ export default async function RaidPage() {
     tier: raidTierOf(i.tier),
     // 남은 시간은 서버 계산값(remainMs)을 절대시각으로 환산 — 카운트다운 컴포넌트가 ISO를 받는다.
     expireAtIso: new Date(Date.now() + i.remainMs).toISOString(),
+    openedAtIso: i.openedAtIso,
     phasesCleared: 0,
     hostNickname: i.inviterNickname,
     participantCount: i.participants,
@@ -349,7 +354,7 @@ export default async function RaidPage() {
     const prev = bestByRaid.get(r.raidId);
     if (!prev || rank(r) < rank(prev)) bestByRaid.set(r.raidId, r);
   }
-  // 노출 순서 — 초대 먼저, 그다음 즉시참여, 그다음 승인 필요.
+  // 노출 순서 — 초대 먼저, 그다음 즉시참여, 그다음 승인 필요. 화면 정렬 '참여 방식순'이 이 순서를 그대로 쓴다(RaidSlots sortRaids).
   for (const r of [...bestByRaid.values()].sort((a, b) => rank(a) - rank(b))) openRaids.push(r);
 
   return (
@@ -366,6 +371,7 @@ export default async function RaidPage() {
         openRaids={openRaids}
         nowIso={new Date().toISOString()}
         savedSeg={(await cookies()).get(RAID_SEG_COOKIE)?.value}
+        savedSort={(await cookies()).get(RAID_SORT_COOKIE)?.value}
       />
     </div>
   );

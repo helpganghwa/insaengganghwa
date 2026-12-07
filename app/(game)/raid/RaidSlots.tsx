@@ -30,7 +30,9 @@ import { assetUrl } from '@/lib/asset-versions';
 
 import { claimAllRaidRewardsAction, openRaidAction } from './actions';
 import { DEFAULT_RAID_OPEN_PREFS, type RaidOpenPrefs } from '@/lib/game/raid/open-prefs';
-import { RAID_SEG_COOKIE } from '@/lib/game/raid/seg-cookie';
+import { RAID_SEG_COOKIE, RAID_SORT_COOKIE } from '@/lib/game/raid/seg-cookie';
+import { DEFAULT_RAID_LIST_SORT, RAID_LIST_SORTS, isRaidListSort, sortRaidList, type RaidListSort } from '@/lib/game/raid/list-sort';
+import { ZoomSafeSelect } from '@/components/ui/ZoomSafeField';
 
 /** 참여 가능한 레이드 세그먼트 키 — 주소 ?seg= 값과 같다(all은 주소에 안 적는다). */
 type OpenSeg = 'all' | 'invite' | 'guild' | 'friend';
@@ -78,6 +80,8 @@ export type FriendRaid = {
   tier: RaidTier;
   shareCode: string;
   expireAtIso: string;
+  /** 소환 시각 — '최근 소환순' 정렬. */
+  openedAtIso: string;
   phasesCleared: number;
   hostNickname: string;
   participantCount: number;
@@ -338,6 +342,7 @@ export function RaidSlots({
   openRaids = [],
   nowIso,
   savedSeg,
+  savedSort,
 }: {
   cells: RaidSlotCell[];
   /** 동시 진행 한도(오늘 산 +1회 포함). 칸 수 = 한도와 셀 수 중 큰 쪽(정산 안 한 채 새로 연 경우 넘칠 수 있다). */
@@ -356,6 +361,8 @@ export function RaidSlots({
   nowIso: string;
   /** 기기에 기억한 탭(쿠키 원문) — 검증은 여기서 한다. */
   savedSeg?: string;
+  /** 기기에 기억한 정렬(쿠키 원문, 12-07) — 서버 렌더부터 같은 순서라 깜빡임이 없다. */
+  savedSort?: string;
 }) {
   const router = useRouter();
   const { showError, showHeaderToast } = useResourceToast();
@@ -370,6 +377,12 @@ export function RaidSlots({
     setSeg(k);
     document.cookie = `${RAID_SEG_COOKIE}=${k}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
     window.history.replaceState(null, '', k === 'all' ? '/raid' : `/raid?seg=${k}`);
+  };
+  // 정렬(12-07) — 탭과 같은 방식으로 쿠키에 기억. 정렬은 모든 탭에 공통.
+  const [listSort, setListSort] = useState<RaidListSort>(isRaidListSort(savedSort) ? savedSort : DEFAULT_RAID_LIST_SORT);
+  const changeSort = (k: RaidListSort) => {
+    setListSort(k);
+    document.cookie = `${RAID_SORT_COOKIE}=${k}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
   };
   const [pending, startTransition] = useTransition();
   const [picking, setPicking] = useState(false);
@@ -627,7 +640,21 @@ export function RaidSlots({
           가장 유리한 경로 하나를 고른 뒤라, 그 경로의 세그먼트에만 한 번 뜬다. 행 클릭 = 상세 관전(참가/요청은 상세에서). */}
       {openRaids.length > 0 ? (
         <section className="mt-5">
-          <h2 className="mb-2 text-[12px] font-bold text-zinc-500">참여 가능한 레이드</h2>
+          {/* 제목 줄 오른쪽 정렬 상자(A안, 12-07 시안 8SsJfDFesrrqvmXRR65Afs) — 레이드 초대 시트 정렬과 같은 부품·스타일. */}
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="text-[12px] font-bold text-zinc-500">참여 가능한 레이드</h2>
+            <ZoomSafeSelect
+              value={listSort}
+              onChange={(e) => changeSort(e.target.value as RaidListSort)}
+              aria-label="정렬"
+              wrapClassName="h-[28px] w-[118px] shrink-0"
+              className="rounded-full border border-zinc-300 bg-transparent pl-2.5 pr-6 text-zinc-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-400"
+            >
+              {RAID_LIST_SORTS.map(([k, label]) => (
+                <option key={k} value={k}>{label}</option>
+              ))}
+            </ZoomSafeSelect>
+          </div>
           <Tabs
             size="sm"
             value={seg}
@@ -640,7 +667,7 @@ export function RaidSlots({
             ]}
             className="mb-2"
           />
-          <RaidListSection title="" raids={seg === 'all' ? openRaids : openRaids.filter((f) => f.via === seg)} nowIso={nowIso} emptyText={`${seg === 'invite' ? '초대받은' : seg === 'guild' ? '길드' : '친구'} 레이드가 없어요`} />
+          <RaidListSection title="" raids={sortRaidList(seg === 'all' ? openRaids : openRaids.filter((f) => f.via === seg), listSort, (f) => ({ bossName: RAID_BOSSES[f.bossCode].name, tier: f.tier, openedAtIso: f.openedAtIso, expireAtIso: f.expireAtIso }))} nowIso={nowIso} emptyText={`${seg === 'invite' ? '초대받은' : seg === 'guild' ? '길드' : '친구'} 레이드가 없어요`} />
         </section>
       ) : null}
 

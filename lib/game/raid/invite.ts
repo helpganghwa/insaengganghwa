@@ -269,6 +269,8 @@ export type ReceivedInvite = {
   participants: number;
   /** 만료까지 남은 밀리초(서버 계산 — 클라 렌더 중 Date.now() 금지). */
   remainMs: number;
+  /** 레이드 소환 시각 — 레이드 목록 '최근 소환순' 정렬(12-07). */
+  openedAtIso: string;
 };
 
 /**
@@ -290,6 +292,7 @@ export async function getReceivedInvites(
       bossCode: raids.bossCode,
       tier: raids.tier,
       expireAt: raids.expireAt,
+      openedAt: raids.openedAt,
       inviterNickname: characters.nickname,
     })
     .from(raidInvites)
@@ -342,5 +345,6 @@ export async function getReceivedInvites(
     inviterNickname: r.inviterNickname,
     participants: countBy.get(r.raidId.toString()) ?? 0,
     remainMs: Math.max(0, r.expireAt.getTime() - now.getTime()),
+    openedAtIso: r.openedAt.toISOString(),
   }));
 }

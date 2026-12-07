@@ -354,6 +354,7 @@ grow `raid/page.tsx` · `RaidSlots` · `RaidSessionCard` · `[sessionId]/page.ts
 - 개설 = **BossPickModal**: 보스 6종 그리드 → 선택 시 보스 스프라이트·**스토리**(grow `bosses.story`) → `💎 1,000 지불하고 개설`(BALANCE §5.1) → `/raid/{id}` 이동. "6시간 레이드를 엽니다" 문구 그대로
 - 종료 목록 보상 표기: grow `+보급권 N` → **`+보급 상자 N`**
 - 진행 슬롯의 "내 순위"(totalDamage) = **표시용만**(보상 가중 아님, GDD §3.5)
+- **참여 가능한 레이드**(초대·친구·길드 통합 목록): 탭 전체/초대/길드/친구(쿠키 `ig_raid_seg`) + 제목 줄 오른쪽 **정렬 선택 상자**(2026-12-07, `lib/game/raid/list-sort.ts`, 쿠키 `ig_raid_sort`) — 최근 소환순(기본)·마감 임박순·이름순(보스 이름 가나다, 같은 보스는 쉬움→어려움)·참여 방식순(받은 초대 → 바로 참여 → 승인 필요, 정렬 도입 전 순서). 받은 초대를 맨 위에 고정하지 않는다(사용자 결정).
 
 ### 5.2 레이드 상세 (RaidSessionCard)
 
