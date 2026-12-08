@@ -2,7 +2,7 @@ import 'server-only';
 
 import type { PendingQuery, Row } from 'postgres';
 
-import { getPgClient } from './client';
+import { getPgClient, resetPgPool } from './client';
 import { DbTimeoutError } from './with-timeout';
 
 /**
@@ -31,6 +31,7 @@ export async function pgGuard<T extends readonly Row[]>(
       } catch {
         /* noop */
       }
+      resetPgPool(`${label} ${ms}ms`);
       reject(new DbTimeoutError(label, ms));
     }, ms);
   });
