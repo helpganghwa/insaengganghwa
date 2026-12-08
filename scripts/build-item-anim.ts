@@ -2,11 +2,15 @@
 // + sprites/itemanim.json(code → {frames}, cell). 게임 렌더러(TranscendSprite)가 code로 조회.
 // (검수용 anim3/<id>.webp + anim3.json은 그대로 둠 — 리뷰 툴 호환.)
 // 입력: scripts/catalog-v3-codemap.json, public/sprites/anim3/<id>.webp, public/sprites/anim3.json
+// 4차 확장(CATALOG_V4)은 pool-ID가 곧 code라 코드맵 없이 그대로 잇는다(12-08 전까지 빠져 해방 애니가 안 나옴).
 import { readFileSync, writeFileSync, copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { CATALOG_V4 } from '../lib/game/equipment/catalog-v4';
+
 const ROOT = process.cwd();
 const map = JSON.parse(readFileSync(join(ROOT, 'scripts/catalog-v3-codemap.json'), 'utf8')) as Record<string, { code: string; slot: string }>;
+for (const it of CATALOG_V4) map[it.key] ??= { code: it.key, slot: it.slot };
 const anim3 = JSON.parse(readFileSync(join(ROOT, 'public/sprites/anim3.json'), 'utf8')) as { cell: number; items: Record<string, { frames: number }> };
 
 const outDir = join(ROOT, 'public/sprites/itemanim');
