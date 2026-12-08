@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { resetPgPool } from './client';
+
 /**
  * DB 쿼리 타임아웃 가드 — 핫패스 hang 보호.
  *
@@ -23,7 +25,11 @@ export class DbTimeoutError extends Error {
 export function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new DbTimeoutError(label, ms)), ms);
+    timer = setTimeout(() => {
+      // 막힌 연결을 풀에서 버린다(2026-12-08 핫픽스, client.ts resetPgPool) — 다음 요청이 같은 연결에 걸리지 않게.
+      resetPgPool(`${label} ${ms}ms`);
+      reject(new DbTimeoutError(label, ms));
+    }, ms);
   });
   return Promise.race([p, timeout]).finally(() => {
     if (timer) clearTimeout(timer);

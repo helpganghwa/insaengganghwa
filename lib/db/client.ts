@@ -44,6 +44,11 @@ const POSTGRES_OPTS = {
   // (서버측 statement_timeout/idle_in_transaction을 client startup param으로 주는 방식은
   // 풀러가 무시해 무효 — 검증함. 실제 실행 중 쿼리는 role 기본 statement_timeout 2min 상한.)
   max_lifetime: 60 * 3, // sec
+  // max_pipeline 1 (2026-12-08 핫픽스): 기본값 100은 응답을 기다리는 연결 뒤에도 새 쿼리를 이어 붙인다.
+  // 앱↔풀러 사이에서 반쯤 끊긴 연결 하나가 그 인스턴스의 요청을 전부 끌어안아, 12-07 19:41·20:46 KST에
+  // DB·풀러는 한가한데 전 화면이 60초 시간 초과로 멈췄다(풀러는 그 연결들을 '쉬는 중'으로 기록).
+  // 한 연결에 한 쿼리만 실으면 다음 쿼리는 다른 연결로 간다.
+  max_pipeline: 1,
 } as const;
 
 let _pg: ReturnType<typeof postgres> | undefined;
@@ -83,6 +88,29 @@ export function runWithDb<T>(alt: DrizzleDb, fn: () => Promise<T>): Promise<T> {
 }
 export function makeDb(url: string, max = 3): DrizzleDb {
   return drizzle(postgres(url, { ...POSTGRES_OPTS, max }), { schema });
+}
+
+/**
+ * 연결 풀 교체(2026-12-08 핫픽스) — DB 시간 초과가 나면 이 인스턴스의 풀을 새로 만든다.
+ * 시간 초과는 쿼리를 버릴 뿐 막힌 연결은 풀에 남겨, 같은 인스턴스의 다음 요청들이 그 연결에 걸려 함수 시간 초과까지
+ * 버텼다(max_lifetime은 진행 중 쿼리가 있으면 못 닫는다). 새 요청은 곧바로 새 풀을 타고, 옛 풀은 진행 중인
+ * 쿼리·트랜잭션이 끝나기를 RESET_DRAIN_SEC까지 기다렸다가 닫는다(트랜잭션 중인 연결은 postgres.js가 끝날 때까지
+ * 닫지 않는다). 느린 쿼리가 이어질 때 재연결이 쏟아지지 않게 인스턴스당 RESET_COOLDOWN_MS에 한 번만.
+ */
+const RESET_COOLDOWN_MS = 30_000;
+const RESET_DRAIN_SEC = 10;
+let lastResetAt = 0;
+export function resetPgPool(reason: string): void {
+  if (!_pg) return;
+  const now = Date.now();
+  if (now - lastResetAt < RESET_COOLDOWN_MS) return;
+  lastResetAt = now;
+  const old = _pg;
+  _pg = undefined;
+  _db = undefined;
+  if (process.env.NODE_ENV === 'development') globalThis.__pgClient = undefined;
+  console.warn(`[db] pool reset — ${reason}`);
+  old.end({ timeout: RESET_DRAIN_SEC }).catch(() => {});
 }
 
 // Lazy — 빌드 시 DATABASE_URL 없어도 OK. 런타임 첫 사용 시 검증/연결.
