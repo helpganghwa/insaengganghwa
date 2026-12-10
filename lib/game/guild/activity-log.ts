@@ -64,15 +64,23 @@ export async function getGuildActivityLog(
     for (const p of profs) codeMap.set(p.id, p.code);
   }
 
-  return rows.map((r) => ({
-    id: r.id.toString(),
-    action: r.action,
-    serverId,
-    actorNickname: r.actorUserId ? (nameMap.get(r.actorUserId) ?? null) : null,
-    actorCode: r.actorUserId ? (codeMap.get(r.actorUserId) ?? null) : null,
-    targetNickname: r.targetUserId ? (nameMap.get(r.targetUserId) ?? null) : null,
-    targetCode: r.targetUserId ? (codeMap.get(r.targetUserId) ?? null) : null,
-    detail: (r.detail as Record<string, unknown> | null) ?? null,
-    createdAtIso: r.createdAt.toISOString(),
-  }));
+  return rows.map((r) => {
+    // 계정 삭제로 남은 'leave'는 그때 닉네임을 detail에 담았다 — 캐릭터가 없거나(삭제) 새 캐릭터로 다시 시작해 닉네임이
+    // 달라졌으면 그 닉네임을 쓰고 프로필 링크는 걸지 않는다(새 캐릭터와 이어 보이지 않게).
+    const snap =
+      r.action === 'leave' ? (r.detail as { nickname?: unknown } | null)?.nickname : undefined;
+    const current = r.actorUserId ? (nameMap.get(r.actorUserId) ?? null) : null;
+    const gone = typeof snap === 'string' && snap !== current;
+    return {
+      id: r.id.toString(),
+      action: r.action,
+      serverId,
+      actorNickname: gone ? snap : current,
+      actorCode: gone ? null : r.actorUserId ? (codeMap.get(r.actorUserId) ?? null) : null,
+      targetNickname: r.targetUserId ? (nameMap.get(r.targetUserId) ?? null) : null,
+      targetCode: r.targetUserId ? (codeMap.get(r.targetUserId) ?? null) : null,
+      detail: (r.detail as Record<string, unknown> | null) ?? null,
+      createdAtIso: r.createdAt.toISOString(),
+    };
+  });
 }

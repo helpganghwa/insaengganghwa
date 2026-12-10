@@ -151,6 +151,15 @@ export async function withdrawAccount(userId: string): Promise<void> {
     await tx.execute(sql`delete from enhance_presets where user_id = ${uid}`); // 0246 강화 프리셋(FK cascade지만 명시)
     await tx.execute(sql`delete from guild_battle_deployments where user_id = ${uid}`);
     await tx.execute(sql`delete from guild_leave_log where user_id = ${uid}`);
+    // 길드 로그에 '길드를 떠났습니다'를 남긴다(12-10 탕후루 문의 — 계정 삭제 땐 기록이 없어 길드원이 갑자기 사라진 것처럼 보였다).
+    // 길드 나가기와 같은 'leave'라 계정 삭제 사실은 드러나지 않는다. 캐릭터가 곧 지워지므로 닉네임을 detail에 남긴다.
+    await tx.execute(sql`
+      insert into guild_audit_log (server_id, guild_id, actor_user_id, action, detail)
+      select gm.server_id, gm.guild_id, gm.user_id, 'leave', jsonb_build_object('nickname', c.nickname)
+      from guild_members gm
+      left join characters c on c.user_id = gm.user_id and c.server_id = gm.server_id
+      where gm.user_id = ${uid}
+    `);
     await tx.execute(sql`delete from guild_members where user_id = ${uid}`);
     await tx.execute(sql`delete from guild_contribution_stash where user_id = ${uid}`); // 0217 기여도 보관분 — 재가입 복원 차단
 
