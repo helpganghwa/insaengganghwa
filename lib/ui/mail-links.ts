@@ -4,10 +4,11 @@
 
 export type MailBodyPart = { kind: 'text'; text: string } | { kind: 'link'; label: string; href: string };
 
-/** 허용 주소 — host 일치(+경로 접두). 구글 설문(짧은 주소·docs 폼)과 우리 도메인만. */
+/** 허용 주소 — host 일치(+경로 접두). 구글 설문(짧은 주소·docs 폼)·카카오 오픈채팅(운영 회의방)·우리 도메인만. */
 const ALLOWED: readonly { host: string; path?: string }[] = [
   { host: 'forms.gle' },
   { host: 'docs.google.com', path: '/forms/' },
+  { host: 'open.kakao.com', path: '/o/' },
   { host: 'ganghwa.app' },
 ];
 

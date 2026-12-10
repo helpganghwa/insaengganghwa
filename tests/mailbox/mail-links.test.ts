@@ -15,6 +15,8 @@ describe('mail-links', () => {
     expect(isAllowedMailHref('https://forms.gle/x')).toBe(true);
     expect(isAllowedMailHref('https://docs.google.com/forms/d/e/x/viewform')).toBe(true);
     expect(isAllowedMailHref('https://ganghwa.app/history')).toBe(true);
+    expect(isAllowedMailHref('https://open.kakao.com/o/g7LHmO0i')).toBe(true);
+    expect(isAllowedMailHref('https://open.kakao.com/me/x')).toBe(false);
     expect(isAllowedMailHref('https://docs.google.com/document/d/x')).toBe(false);
     expect(isAllowedMailHref('http://forms.gle/x')).toBe(false);
     expect(isAllowedMailHref('https://forms.gle.evil.com/x')).toBe(false);
