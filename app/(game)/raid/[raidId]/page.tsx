@@ -101,7 +101,7 @@ export default async function RaidDetail({
             .where(and(eq(raidRewards.raidId, BigInt(raidId)), eq(raidRewards.userId, userId)))
             .limit(1),
           3000,
-          'raid.reward',
+          'raid.reward', { reset: false }
         ).catch(() => [])
       : Promise.resolve([]);
   // 개설자만 — pending 참가요청(수락/거절 UI).
@@ -128,7 +128,7 @@ export default async function RaidDetail({
       )
       .where(eq(raidParticipants.raidId, BigInt(raidId))),
     3000,
-    'raid.parts',
+    'raid.parts', { reset: false }
   ).catch(() => [] as {
     userId: string;
     totalDamage: bigint;

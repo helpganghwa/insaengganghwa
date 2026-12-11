@@ -53,7 +53,7 @@ export async function buildMeleeResultView(
         ),
       ),
     2000,
-    'melee.edition',
+    'melee.edition', { reset: false }
   ).catch(() => [] as { n: number }[]);
 
   const avP = rosterIds.length === 0
@@ -73,7 +73,7 @@ export async function buildMeleeResultView(
           and(eq(characters.serverId, battle.serverId), inArray(characters.userId, rosterIds)),
         ),
       3000,
-      'melee.avatars',
+      'melee.avatars', { reset: false }
     ).catch(() => []);
 
   const topRowsP = withTimeout(
@@ -101,7 +101,7 @@ export async function buildMeleeResultView(
       .where(and(eq(meleeParticipants.battleId, battle.id), lte(meleeParticipants.finalRank, 3)))
       .orderBy(meleeParticipants.finalRank),
     3000,
-    'melee.top3',
+    'melee.top3', { reset: false }
   ).catch(() => []);
 
   const emblemHistoryP = getGuildEmblemHistory(battle.serverId).catch(
@@ -139,7 +139,7 @@ export async function buildMeleeResultView(
       .where(and(eq(meleeParticipants.battleId, battle.id), eq(meleeParticipants.userId, userId)))
       .limit(1),
     3000,
-    'melee.me',
+    'melee.me', { reset: false }
   ).catch(() => []);
 
 

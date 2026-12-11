@@ -67,6 +67,9 @@ export async function GET(req: Request) {
   if (!isCronAuthorized(req)) return new Response('forbidden', { status: 403 });
 
   const out: Record<string, unknown> = {};
+  // 실행 시작 시각 — B2 장기 스윕의 '그 시간 안 순번'은 이 값으로 정한다(검수 12-11: 실행이 :56에 뜨면 A·B가 길어질 때
+  // 판정 시점이 다음 시간으로 넘어가 마지막 순번이 하루 빠질 수 있었다).
+  const startedAt = new Date();
   // 마감 시각 — 포트원 조회가 느려도(건당 최대 8초) maxDuration 300초 안에 D·하트비트까지 끝내도록 루프를 끊는다.
   const deadline = Date.now() + 240_000;
   const timeUp = () => Date.now() > deadline;
@@ -238,7 +241,7 @@ export async function GET(req: Request) {
   // ── B2. 장기 환불 스윕(3~30일 전 paid, 매일 KST 04시대) ─────────────────────────
   // 결제 3일 뒤 콘솔·카드사 취소에서 웹훅 재시도가 모두 실패하면 B(3일 창)가 못 잡아 영구 미회수였다(2026-09-24 감사).
   // 04:00~04:59의 6회 실행이 300건씩 나눠 본다(오프셋 = 그 시간 안의 실행 순번). 건당 ~0.3s라 한 회 ~90초.
-  const nowUtc = new Date();
+  const nowUtc = startedAt;
   const longSweep = { scanned: 0, reclaimed: 0 };
   if (nowUtc.getUTCHours() === (4 + 24 - 9) % 24) {
     const slot = Math.floor(nowUtc.getUTCMinutes() / 10);

@@ -59,7 +59,8 @@ async function latestChannelIds(
     for (const [k, e] of latestCache) if (now - e.at >= LATEST_TTL_MS) latestCache.delete(k);
     if (latestCache.size >= LATEST_MAX) latestCache.clear();
   }
-  latestCache.set(key, { at: Date.now(), v });
+  // 캐릭터 없음(hasChar=false)은 캐시하지 않는다 — 방금 캐릭터를 만든 유저가 30초간 빈 채팅을 보지 않게(검수 12-11).
+  if (v.hasChar) latestCache.set(key, { at: Date.now(), v });
   return v;
 }
 

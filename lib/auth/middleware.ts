@@ -60,9 +60,13 @@ export async function updateSession(request: NextRequest) {
   if (key) {
     const until = rejected.get(key);
     if (until && until > Date.now()) {
-      // 이미 거부된 쿠키 — Auth를 부르지 않고 지우라는 응답만 다시 보낸다(하류 getClaims는 만료 토큰을 비로그인으로 본다).
-      for (const c of authCookies(request)) response.cookies.set(c.name, '', { maxAge: 0, path: '/' });
-      return response;
+      // 이미 거부된 쿠키 — Auth를 부르지 않고 지운다. 요청 쪽 쿠키도 비워 이번 렌더부터 비로그인으로 보게 한다
+      // (검수 12-11: 응답만 지우면 만료 2분 전 토큰이 이번 렌더에선 로그인으로 보였다가 다음 요청에 풀렸다).
+      const names = authCookies(request).map((c) => c.name);
+      for (const n of names) request.cookies.delete(n);
+      const cleared = NextResponse.next({ request });
+      for (const n of names) cleared.cookies.set(n, '', { maxAge: 0, path: '/' });
+      return cleared;
     }
     if (until) rejected.delete(key);
   }

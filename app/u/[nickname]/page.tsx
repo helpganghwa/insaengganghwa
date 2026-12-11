@@ -46,6 +46,8 @@ const SLOT_LABEL: Record<Slot, string> = { weapon: '무기', armor: '방어구',
  * DB 쿼리 1번만 실행(이전엔 무한 로딩 원인이었음, 2026-06-01).
  */
 class DegradedProfileError extends Error {}
+/** 캐시 경로에서 '없음'은 던져서 캐시에 넣지 않는다(검수 12-11: 새 코드가 60초간 404로 굳지 않게). */
+class ProfileNotFoundError extends Error {}
 
 async function loadProfileRaw(handle: string, serverId: number, opts: { strict: boolean }) {
   // strict: 캐시에 넣을 결과면 조회 하나라도 실패(시간 초과 폴백)했을 때 던진다 — 빈 장비 같은 폴백이 60초 동안 굳지 않게.
@@ -72,7 +74,10 @@ async function loadProfileRaw(handle: string, serverId: number, opts: { strict: 
     // 링크가 닉변+재취득 후 엉뚱한 유저로 오귀속되던 문제 차단(없으면 404). 신규 링크는 전부 publicCode.
     .where(eq(profiles.publicCode, handle))
     .limit(1);
-  if (!prof) return null;
+  if (!prof) {
+    if (opts.strict) throw new ProfileNotFoundError('not found');
+    return null;
+  }
 
   // 대표 프로필 캐릭터 이미지(있으면) — 아래 장비 조회들과 함께 기다린다(2026-12-11, 종전엔 차례로).
   const activeProfileId = prof.activeProfileId;
@@ -115,7 +120,7 @@ async function loadProfileRaw(handle: string, serverId: number, opts: { strict: 
           ),
         ),
       2500,
-      'u.equipped',
+      'u.equipped', { reset: false }
     ).catch(soft([] as Array<{
       slot: Slot;
       catalogItemId: number;
@@ -136,11 +141,11 @@ async function loadProfileRaw(handle: string, serverId: number, opts: { strict: 
         // 전 서버 합산돼 같은 화면의 서버 스코프 랭킹 배지·OG 카드와 수치가 어긋난다.
         .where(and(eq(userEquipment.userId, prof.id), eq(userEquipment.serverId, serverId))),
       2000,
-      'u.owned',
+      'u.owned', { reset: false }
     ).catch(
       soft([] as { catalogItemId: number; enhanceLevel: number; transcendLevel: number }[]),
     ),
-    withTimeout(liberatedItemRanks(prof.id, serverId), 2000, 'u.liberated').catch(
+    withTimeout(liberatedItemRanks(prof.id, serverId), 2000, 'u.liberated', { reset: false }).catch(
       soft(new Map<number, number>()),
     ),
   ]);
@@ -172,7 +177,7 @@ async function loadProfileRaw(handle: string, serverId: number, opts: { strict: 
           .from(catalogItems)
           .where(inArray(catalogItems.id, libIds)),
         1500,
-        'u.profile.liberated',
+        'u.profile.liberated', { reset: false }
       ).catch(soft([] as { id: number; slot: Slot; code: string; name: string }[]))
     : [];
   const champItems = libMeta
@@ -213,6 +218,7 @@ const loadProfile = cache(async (handle: string, serverId: number) => {
   try {
     return await loadProfileCached(handle, serverId);
   } catch (e) {
+    if (e instanceof ProfileNotFoundError) return null;
     if (!(e instanceof DegradedProfileError)) throw e;
     return loadProfileRaw(handle, serverId, { strict: false });
   }

@@ -194,7 +194,7 @@ export default async function RaidPage() {
       .from(raidJoinRequests)
       .where(and(eq(raidJoinRequests.userId, userId), eq(raidJoinRequests.status, 'pending'))),
     3000,
-    'raid.myReqs',
+    'raid.myReqs', { reset: false }
   ).catch(() => []);
 
   // 친구/길드 목록 상한(2026-10-23 핫픽스, 진주 문의) — 종전 정렬 없는 limit 20은 만료 이른 순으로 잘려,
@@ -204,7 +204,7 @@ export default async function RaidPage() {
 
   // 친구가 소환한 레이드 — 친구 공개·활성·미만료, 내가 이미 참여 중인 건 제외.
   const friendRaidsP = (async () => {
-    const friendIds = await withTimeout(getFriendIds(userId, serverId), 3500, 'raid.friendIds').catch(
+    const friendIds = await withTimeout(getFriendIds(userId, serverId), 3500, 'raid.friendIds', { reset: false }).catch(
       () => [] as string[],
     );
     if (!friendIds.length) return [];
@@ -243,7 +243,7 @@ export default async function RaidPage() {
         .orderBy(desc(raids.openedAt))
         .limit(RAID_LIST_LIMIT),
       3500,
-      'raid.friendRaids',
+      'raid.friendRaids', { reset: false }
     ).catch(() => [] as never[]);
   })();
 
@@ -264,11 +264,11 @@ export default async function RaidPage() {
       limit ${RAID_LIST_LIMIT}
     `),
     3500,
-    'raid.guildRaids',
+    'raid.guildRaids', { reset: false }
   ).catch(() => []);
 
   // 받은 지목 초대(0146) — 실패해도 목록은 떠야 하므로 폴백.
-  const invitedP = withTimeout(getReceivedInvites(userId, serverId), 2000, 'raid.invites').catch(() => []);
+  const invitedP = withTimeout(getReceivedInvites(userId, serverId), 2000, 'raid.invites', { reset: false }).catch(() => []);
 
   // 위 네 조회는 서로 의존이 없어 함께 기다린다(2026-12-11) — 종전엔 차례로 4~5왕복. 화면은 모두 모인 뒤 한 번에 그린다.
   const [myReqs, fr, guildRaw, invited] = await Promise.all([myReqsP, friendRaidsP, guildRaidsP, invitedP]);
