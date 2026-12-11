@@ -38,8 +38,9 @@ async function main(): Promise<void> {
     const t1 = Date.now();
     const [pre] = (await sql.begin('read only', async (tx) => {
       await tx`set local statement_timeout = 0`;
+      // max(id + 0) — 그냥 max(id)면 플래너가 기본키를 거꾸로 훑으며 이 유저 행을 찾아 행마다 수 초(12-11 실측 526만 행 훑기).
       return tx`
-        with m as (select coalesce(max(id), 0) m, now() - interval '5 minutes' cut from enhancement_logs
+        with m as (select coalesce(max(id + 0), 0) m, now() - interval '5 minutes' cut from enhancement_logs
                    where user_id = ${t.user_id}::uuid and server_id = ${t.server_id})
         select m.m::text m, m.cut::text cut, coalesce(sum(l.elapsed_ms + l.reduced_ms), 0)::text v,
                count(l.id) filter (where l.created_at >= m.cut)::text nr
