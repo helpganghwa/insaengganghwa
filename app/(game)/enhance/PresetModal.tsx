@@ -44,7 +44,7 @@ type Step = 'list' | 'edit' | 'confirm';
 
 /**
  * 마지막으로 읽은 데이터 — 팝업은 **데이터가 있을 때만** 그린다(뼈대 → 실제로 바뀌며 생기던 자리 이동 방지, 10-21 피드백).
- * 진입 줄이 뜰 때 한 번 미리 읽어 두고, 열 때 캐시가 신선하면(60초 안 · 지금 올라간 칸이 서버 렌더와 같음) 그대로 쓴다.
+ * 열 때 읽고(진입 줄의 미리 읽기는 12-11 제거), 다시 열 때 캐시가 신선하면(60초 안 · 지금 올라간 칸이 서버 렌더와 같음) 그대로 쓴다.
  * 적용 뒤에는 비운다.
  */
 let cached: { data: PresetData; at: number } | null = null;
@@ -61,7 +61,7 @@ export function freshPresetCache(serverRunning: RunningLanes): PresetData | null
   if (!cached || Date.now() - cached.at > CACHE_TTL_MS || !sameRunning(cached.data.running, serverRunning)) return null;
   return cached.data;
 }
-/** 진입 줄이 뜰 때 한 번 미리 읽어 둔다 — 이미 신선하면 아무것도 안 한다. 실패는 조용히(열 때 다시 읽는다). */
+/** 한 번 읽어 캐시에 둔다 — 이미 신선하면 아무것도 안 한다. 실패는 조용히(아래에서 다시 읽는다). */
 export function prefetchPresets(serverRunning: RunningLanes): Promise<void> {
   if (freshPresetCache(serverRunning)) return Promise.resolve();
   if (prefetching) return prefetching;
