@@ -408,18 +408,27 @@ export async function getGuildRanking(serverId: number, limit = 50, sort: GuildR
  * 칭호·이벤트 판정(getGuildRanking)은 캐시를 거치지 않는다. bigint id는 캐시 직렬화가 안 돼 문자열로 넣고 되돌린다.
  */
 const rankingBaseCached = unstable_cache(
-  async (serverId: number) =>
-    (await buildGuildRankingBase(serverId)).map((g) => ({ ...g, id: g.id.toString() })),
-  ['guild-ranking-base-v1'],
+  async (serverId: number) => ({
+    rows: (await buildGuildRankingBase(serverId)).map((g) => ({ ...g, id: g.id.toString() })),
+    at: Date.now(),
+  }),
+  ['guild-ranking-base-v2'],
   { revalidate: 60 },
 );
+/** unstable_cache는 기한이 지나도 낡은 값을 먼저 내준다 — 한동안 아무도 안 본 뒤 첫 조회가 몇 시간 전 순위를 보지 않게
+ *  90초가 넘은 값이면 캐시 없이 다시 센다(검수 12-11). */
+const RANKING_MAX_AGE_MS = 90_000;
 
 export async function getGuildRankingBoard(
   serverId: number,
   myGuildId: bigint | null,
   limit = 50,
 ) {
-  const base = (await rankingBaseCached(serverId)).map((g) => ({ ...g, id: BigInt(g.id) }));
+  const hit = await rankingBaseCached(serverId);
+  const base =
+    Date.now() - hit.at > RANKING_MAX_AGE_MS
+      ? await buildGuildRankingBase(serverId)
+      : hit.rows.map((g) => ({ ...g, id: BigInt(g.id) }));
   const key = myGuildId?.toString() ?? null;
   const lists = {} as Record<GuildRankSort, typeof base>;
   const myRank = {} as Record<GuildRankSort, number | null>;

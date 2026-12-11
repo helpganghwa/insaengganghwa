@@ -478,6 +478,14 @@ export function ChatDock() {
       // 서버 latestIds(chat_messages max id)에 없어, 한 번 seen에 들어가면 어떤 최신 id와도 같아질 수 없고
       // 노티점이 영영 켜져 있었다(2026-09-04 문의: 길드 마지막 줄이 가입/점령 기록일 때 재현).
       if (!id || !/^\d+$/.test(id) || seenRef.current[ch] === id) return;
+      // 앞으로만 간다 — 채팅 최신 id 조회는 30초 캐시라 실시간으로 이미 본 id보다 예전 값이 올 수 있다(검수 12-11:
+      // 되감기면 닫은 뒤 이미 읽은 메시지에 노티점이 다시 켜졌다).
+      const prev = seenRef.current[ch];
+      try {
+        if (prev && /^\d+$/.test(prev) && BigInt(id) <= BigInt(prev)) return;
+      } catch {
+        /* 비교 불가면 그대로 기록 */
+      }
       seenRef.current = { ...seenRef.current, [ch]: id };
       try {
         persistSeen();

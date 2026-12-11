@@ -230,7 +230,7 @@ async function verifyHeavyConditional(code: string, userId: string, serverId: nu
       // 필요한 건 "오늘·어제에서 끝나는 연속이 need일 이상인가"뿐이라 최근 need+1일만 본다(2026-12-11) — 종전엔 전체
       // 이력의 날짜를 다 뽑았다. 연속이 어제 이후에 끝나면 그 연속의 마지막 need일은 모두 이 창 안이므로 판정이 같다.
       const need = code === 'streak_king' ? 30 : 7;
-      const since = sql`((now() ${sql.raw(KST)})::date - ${need}::int)`; // ::int 필수 — 타입 없는 숫자 매개변수는 date - date로 읽혀 오류(검수 12-11)
+      const since = sql`((now() ${sql.raw(KST)})::date - ${need}::int)`; // ::int — date 빼기의 매개변수 타입을 추론에 맡기지 않는다(date - date로 읽히면 오류, 검수 12-11)
       const src = code === 'streak_king'
         ? sql`select distinct kst_day::date dd from checkin_claim_logs where user_id=${u} and server_id=${s}
                 and kst_day::date >= ${since}`

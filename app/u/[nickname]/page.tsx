@@ -45,9 +45,12 @@ const SLOT_LABEL: Record<Slot, string> = { weapon: '무기', armor: '방어구',
  * React cache로 generateMetadata + page render 사이 dedupe — 한 요청 내
  * DB 쿼리 1번만 실행(이전엔 무한 로딩 원인이었음, 2026-06-01).
  */
-class DegradedProfileError extends Error {}
-/** 캐시 경로에서 '없음'은 던져서 캐시에 넣지 않는다(검수 12-11: 새 코드가 60초간 404로 굳지 않게). */
-class ProfileNotFoundError extends Error {}
+/** 폴백이 섞인 결과 — 캐시에 넣지 않고 이번 요청에만 그대로 쓴다(data). */
+class DegradedProfileError extends Error {
+  constructor(readonly data: unknown) {
+    super('degraded');
+  }
+}
 
 async function loadProfileRaw(handle: string, serverId: number, opts: { strict: boolean }) {
   // strict: 캐시에 넣을 결과면 조회 하나라도 실패(시간 초과 폴백)했을 때 던진다 — 빈 장비 같은 폴백이 60초 동안 굳지 않게.
@@ -74,10 +77,7 @@ async function loadProfileRaw(handle: string, serverId: number, opts: { strict: 
     // 링크가 닉변+재취득 후 엉뚱한 유저로 오귀속되던 문제 차단(없으면 404). 신규 링크는 전부 publicCode.
     .where(eq(profiles.publicCode, handle))
     .limit(1);
-  if (!prof) {
-    if (opts.strict) throw new ProfileNotFoundError('not found');
-    return null;
-  }
+  if (!prof) return null;
 
   // 대표 프로필 캐릭터 이미지(있으면) — 아래 장비 조회들과 함께 기다린다(2026-12-11, 종전엔 차례로).
   const activeProfileId = prof.activeProfileId;
@@ -183,9 +183,7 @@ async function loadProfileRaw(handle: string, serverId: number, opts: { strict: 
   const champItems = libMeta
     .map((c) => ({ ...c, rank: libMap.get(c.id) ?? 1 }))
     .sort((a, b) => a.rank - b.rank);
-  if (degraded && opts.strict) throw new DegradedProfileError('degraded');
-
-  return {
+  const result = {
     nickname: prof.nickname,
     publicCode: prof.publicCode,
     inviteCode: prof.inviteCode,
@@ -200,28 +198,39 @@ async function loadProfileRaw(handle: string, serverId: number, opts: { strict: 
     guild,
     repTitleCode: prof.representativeTitleCode ?? null,
   };
+  if (degraded && opts.strict) throw new DegradedProfileError(result);
+  return result;
 }
 
 /**
  * 공개 프로필 60초 캐시(2026-12-11 렉 조사) — 종전엔 캐시가 없어 요청마다 쿼리 약 10개(미국 수집기도 /u/를 돈다).
  * 남의 프로필은 최대 60초 예전 모습일 수 있다(사용자 확정). 내 프로필은 페이지에서 캐시 없이 다시 읽는다.
- * 조회 하나라도 시간 초과로 폴백되면 캐시에 넣지 않고 그 요청만 캐시 없이 다시 읽는다.
+ * - unstable_cache는 기한이 지나도 낡은 값을 먼저 내주고 뒤에서 갱신한다(갱신이 실패하면 낡은 값이 남는다). 그래서 읽은
+ *   시각(at)을 함께 넣고, 90초가 넘은 값이면 캐시 없이 다시 읽는다 — 탈퇴·닉네임 초기화가 오래 남지 않게(검수 12-11).
+ * - '없음'도 캐시하되 쓰지 않고 다시 확인한다 — 방금 만든 캐릭터가 404로 굳지 않게.
+ * - 조회 하나라도 시간 초과로 폴백되면 캐시에 넣지 않고 그 결과를 이번 요청에만 쓴다(다시 읽지 않는다).
  */
+const PROFILE_MAX_AGE_MS = 90_000;
 const loadProfileCached = unstable_cache(
-  (handle: string, serverId: number) => loadProfileRaw(handle, serverId, { strict: true }),
-  ['u-profile-v1'],
+  async (handle: string, serverId: number) => ({
+    v: await loadProfileRaw(handle, serverId, { strict: true }),
+    at: Date.now(),
+  }),
+  ['u-profile-v2'],
   { revalidate: 60 },
 );
 
 /** React cache — generateMetadata와 page render가 한 요청 안에서 한 번만 읽는다. */
 const loadProfile = cache(async (handle: string, serverId: number) => {
+  let hit;
   try {
-    return await loadProfileCached(handle, serverId);
+    hit = await loadProfileCached(handle, serverId);
   } catch (e) {
-    if (e instanceof ProfileNotFoundError) return null;
-    if (!(e instanceof DegradedProfileError)) throw e;
-    return loadProfileRaw(handle, serverId, { strict: false });
+    if (e instanceof DegradedProfileError) return e.data as Awaited<ReturnType<typeof loadProfileRaw>>;
+    throw e;
   }
+  if (!hit.v || Date.now() - hit.at > PROFILE_MAX_AGE_MS) return loadProfileRaw(handle, serverId, { strict: false });
+  return hit.v;
 });
 const loadProfileFresh = cache((handle: string, serverId: number) =>
   loadProfileRaw(handle, serverId, { strict: false }),
