@@ -4,7 +4,7 @@ import { eq, and } from 'drizzle-orm';
 import { getSessionUserId } from '@/lib/auth/session';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { getActiveServerId } from '@/lib/game/servers';
-import { withTimeout } from '@/lib/db/with-timeout';
+import { boundedRead } from '@/lib/db/with-timeout';
 import { db } from '@/lib/db/client';
 import { profiles } from '@/lib/db/schema/profiles';
 import { characters } from '@/lib/db/schema/server';
@@ -149,7 +149,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
 async function TodayTab({
   userId, serverId, nickname, publicCode, inviteCode,
 }: { userId: string; serverId: number; nickname: string; publicCode: string; inviteCode: string }) {
-  const d = await withTimeout(getTodayDetail(userId, serverId), 3500, 'today.detail').catch(() => null);
+  const d = await boundedRead(() => getTodayDetail(userId, serverId), 3500, 'today.detail').catch(() => null);
   if (!d) return <p className="py-10 text-center text-sm text-zinc-500">잠시 후 다시 시도해 주세요.</p>;
   const kstNow = new Date(Date.now() + 9 * 3600 * 1000);
   const captureDate = `${kstNow.getUTCFullYear()}. ${kstNow.getUTCMonth() + 1}. ${kstNow.getUTCDate()} (${'일월화수목금토'[kstNow.getUTCDay()]})`;
@@ -320,10 +320,10 @@ async function AllTab({
   userId, serverId, nickname, publicCode, inviteCode,
 }: { userId: string; serverId: number; nickname: string; publicCode: string; inviteCode: string }) {
   const [s, history, extras, av] = await Promise.all([
-    withTimeout(getLifetimeStats(userId, serverId), 3500, 'today.all').catch(() => null),
-    withTimeout(getRankHistory(userId, serverId), 2000, 'today.rankhist').catch(() => [] as RankPoint[]),
-    withTimeout(getAllTabExtras(userId, serverId), 3500, 'today.extras').catch(() => null as AllTabExtras | null),
-    withTimeout(getAvatarStats(userId, serverId), 3500, 'today.avatar').catch(() => null as AvatarStats | null),
+    boundedRead(() => getLifetimeStats(userId, serverId), 3500, 'today.all').catch(() => null),
+    boundedRead(() => getRankHistory(userId, serverId), 2000, 'today.rankhist').catch(() => [] as RankPoint[]),
+    boundedRead(() => getAllTabExtras(userId, serverId), 3500, 'today.extras').catch(() => null as AllTabExtras | null),
+    boundedRead(() => getAvatarStats(userId, serverId), 3500, 'today.avatar').catch(() => null as AvatarStats | null),
   ]);
   if (!s) return <p className="py-10 text-center text-sm text-zinc-500">잠시 후 다시 시도해 주세요.</p>;
   const rank = (r: number | null) => (r != null ? `#${r}` : undefined);

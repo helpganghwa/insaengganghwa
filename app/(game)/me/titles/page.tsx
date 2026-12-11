@@ -65,6 +65,8 @@ export default async function TitlesPage() {
     })(),
     8000,
     'titles.page',
+    // 칭호 판정은 원래 무거워(유저당 1.6~3.6초) 시간 초과가 연결 막힘이 아니다 — 풀 교체로 남의 요청을 끊지 않는다.
+    { reset: false },
   ).catch(() => null);
 
   // 판정 실패(타임아웃 등) — 종전엔 빈 원장으로 계속 렌더해 **보유 칭호가 전부 사라진 화면**으로

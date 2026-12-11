@@ -1,6 +1,8 @@
 import 'server-only';
 
-import { resetPgPool } from './client';
+import { sql } from 'drizzle-orm';
+
+import { db, resetPgPool, runWithDb } from './client';
 
 /**
  * DB 쿼리 타임아웃 가드 — 핫패스 hang 보호.
@@ -22,12 +24,22 @@ export class DbTimeoutError extends Error {
   }
 }
 
-export function withTimeout<T>(p: Promise<T>, ms: number, label: string): Promise<T> {
+/**
+ * opts.reset=false — 원래 무거운 화면(하루 활동·칭호)용. 시간 초과여도 풀을 교체하지 않는다(2026-12-11 렉 조사).
+ * 그 화면들의 시간 초과는 대개 연결이 막힌 게 아니라 쿼리가 느린 것이라, 풀 교체가 같은 인스턴스의 다른 유저
+ * 요청까지 끊었다(하루 한국 쪽 풀 교체 17건 중 12건이 하루 활동). 대가: 이 화면에서만은 반쯤 끊긴 연결을 늦게 버린다.
+ */
+export function withTimeout<T>(
+  p: Promise<T>,
+  ms: number,
+  label: string,
+  opts?: { reset?: boolean },
+): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
       // 막힌 연결을 풀에서 버린다(2026-12-08 핫픽스, client.ts resetPgPool) — 다음 요청이 같은 연결에 걸리지 않게.
-      resetPgPool(`${label} ${ms}ms`);
+      if (opts?.reset !== false) resetPgPool(`${label} ${ms}ms`);
       reject(new DbTimeoutError(label, ms));
     }, ms);
   });
@@ -50,4 +62,22 @@ export async function withTimeoutRetry<T>(
   // 재시도는 같은 쿼리를 하나 더 실어 보낼 뿐이었다 — postgres.js는 바쁜 연결 뒤에 쿼리를 이어 붙이고(pipeline)
   // 풀러 연결도 한정돼 있어, 막혔을 때 일이 두 배로 쌓여 60초 시간 초과로 번졌다. 최대 대기 시간은 종전과 같다.
   return withTimeout(fn(), ms * 2, label);
+}
+
+/**
+ * 읽기 전용 + DB 쪽 시간 제한(2026-12-11 렉 조사) — 무거운 조회 화면용.
+ * withTimeout은 응답만 끊고 쿼리는 DB에서 끝까지 돌았다(포기한 일이 DB를 계속 씀). 여기서는 읽기 전용 트랜잭션에
+ * statement_timeout을 걸어 DB가 그 시간에 쿼리를 취소한다(SET LOCAL — 트랜잭션이 끝나면 풀러 연결에 남지 않는다).
+ * 안의 db 호출은 runWithDb로 이 트랜잭션을 탄다(한 연결에서 차례로 실행). JS 쪽 가드는 DB 취소가 먼저 오도록 여유를
+ * 두고, 풀은 교체하지 않는다(reset=false). 쓰기가 섞인 함수에는 쓰지 말 것 — 읽기 전용이라 실패한다.
+ */
+export function boundedRead<T>(fn: () => Promise<T>, ms: number, label: string): Promise<T> {
+  const run = db.transaction(
+    async (tx) => {
+      await tx.execute(sql.raw(`set local statement_timeout = ${Math.max(1, Math.floor(ms))}`));
+      return runWithDb(tx as unknown as typeof db, fn);
+    },
+    { accessMode: 'read only' },
+  );
+  return withTimeout(run, ms + 1000, label, { reset: false });
 }
