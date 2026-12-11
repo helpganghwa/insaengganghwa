@@ -148,12 +148,18 @@ export function GuildHome({
   // 재시도 직후 낙관 표시 — 서버 상태(revalidate)가 돌아오기 전에도 즉시 '만드는 중'.
   const [retryOptimistic, setRetryOptimistic] = useState(false);
   const MAX_EMBLEM_POLLS = 24; // 5초 × 24 = 2분
+  // 숨은 탭은 상태를 묻지 않고 다음 틱만 다시 건다(2026-12-11) — 폴링 횟수(2분 예산)는 보이는 동안에만 쓴다.
+  const [emblemIdleTick, setEmblemIdleTick] = useState(0);
   useEffect(() => {
     if (guild.emblemUrl) return;
     if (guild.emblemStatus !== 'pending' && !retryOptimistic) return;
     if (emblemStale && !retryOptimistic) return; // 굳은 pending은 폴링해도 안 바뀐다
     if (emblemPolls >= MAX_EMBLEM_POLLS) return;
     const t = setTimeout(() => {
+      if (document.visibilityState !== 'visible') {
+        setEmblemIdleTick((v) => v + 1);
+        return;
+      }
       setEmblemPolls((n) => n + 1);
       // 경량 상태 폴링(2026-08-06) — 이전엔 5초마다 router.refresh()로 /guild 전체(6쿼리)
       // +layout(7쿼리)을 재렌더했다. 상태 라우트(1쿼리)만 찍고, 확정됐을 때 풀 refresh 1회.
@@ -167,7 +173,7 @@ export function GuildHome({
         });
     }, 5000);
     return () => clearTimeout(t);
-  }, [guild.emblemUrl, guild.emblemStatus, emblemStale, retryOptimistic, emblemPolls, router]);
+  }, [guild.emblemUrl, guild.emblemStatus, emblemStale, retryOptimistic, emblemPolls, emblemIdleTick, router]);
 
   // 서버가 결과를 확정하면(문양 생김·failed 전환) 낙관 플래그를 내린다.
   useEffect(() => {

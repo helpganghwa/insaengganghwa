@@ -150,7 +150,7 @@ export function CreateProfileForm({
         return;
       }
       showHeaderToast({ title: '아바타 생성 중', detail: '약 10분 내외 소요' });
-      router.refresh();
+      // router.refresh() 없음(2026-12-11) — 액션의 revalidatePath('/me/create')가 이 화면을 응답에 실어 보낸다(§11.7).
     });
   };
 

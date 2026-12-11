@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
 
 import { ModalShell } from '@/components/ModalShell';
 import { ModalLayout, ModalButton } from '@/components/ModalLayout';
@@ -31,7 +30,6 @@ export function GuildRenameButton({
   createdAtIso: string;
   renamedAtIso: string | null;
 }) {
-  const router = useRouter();
   const { showHeaderToast, showError } = useResourceToast();
   const [pending, start] = useTransition();
   const [open, setOpen] = useState(false);
@@ -51,7 +49,7 @@ export function GuildRenameButton({
       if (r.status !== 'success') return showError(guildErrMsg(r.code));
       setNewName('');
       showHeaderToast({ title: `길드 이름 변경 · ${r.after}` });
-      router.refresh();
+      // router.refresh() 없음(2026-12-11) — 액션의 revalidatePath('/guild')가 이 화면을 응답에 실어 보낸다(§11.7).
     });
   };
 

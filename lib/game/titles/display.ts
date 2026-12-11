@@ -227,12 +227,18 @@ async function verifyHeavyConditional(code: string, userId: string, serverId: nu
       return r.length > 0;
     }
     if (code === 'streak_king' || code === 'march_live') {
+      // 필요한 건 "오늘·어제에서 끝나는 연속이 need일 이상인가"뿐이라 최근 need+1일만 본다(2026-12-11) — 종전엔 전체
+      // 이력의 날짜를 다 뽑았다. 연속이 어제 이후에 끝나면 그 연속의 마지막 need일은 모두 이 창 안이므로 판정이 같다.
+      const need = code === 'streak_king' ? 30 : 7;
+      const since = sql`((now() ${sql.raw(KST)})::date - ${need})`;
       const src = code === 'streak_king'
-        ? sql`select distinct kst_day::date dd from checkin_claim_logs where user_id=${u} and server_id=${s}`
+        ? sql`select distinct kst_day::date dd from checkin_claim_logs where user_id=${u} and server_id=${s}
+                and kst_day::date >= ${since}`
         : sql`select distinct (ra.created_at ${sql.raw(KST)})::date dd
               from raid_attacks ra join raids r on r.id=ra.raid_id
               where ra.user_id=${u} and r.server_id=${s}
-                and ra.created_at >= (select c.created_at from characters c where c.user_id=${u} and c.server_id=${s})`;
+                and ra.created_at >= (select c.created_at from characters c where c.user_id=${u} and c.server_id=${s})
+                and ra.created_at >= (${since}::timestamp at time zone 'Asia/Seoul')`;
       const [r] = (await db.execute(sql`
         with d as (${src}),
              runs as (select dd, dd - (row_number() over (order by dd))::int as g from d),
@@ -240,7 +246,7 @@ async function verifyHeavyConditional(code: string, userId: string, serverId: nu
                      where g = (select g from runs order by dd desc limit 1))
         select coalesce((select case when mx >= (now() ${sql.raw(KST)})::date - 1 then len else 0 end from cur),0)::int as len
       `)) as unknown as { len: number }[];
-      return Number(r?.len ?? 0) >= (code === 'streak_king' ? 30 : 7);
+      return Number(r?.len ?? 0) >= need;
     }
     if (code === 'smooth_sail') {
       // 누적 행(0219)이 준비돼 있으면 끝에서부터 무하락 연속으로, 아니면 로그 최근 20건으로.

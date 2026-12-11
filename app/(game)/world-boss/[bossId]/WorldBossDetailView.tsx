@@ -238,6 +238,11 @@ export function WorldBossDetailView({
     else return;
     if (ms > 0x7fffffff) return;
     const t = setTimeout(() => {
+      // 숨은 탭은 묻지 않고 다음 틱만 다시 건다(2026-12-11) — 돌아오면 같은 간격으로 이어서 확인한다.
+      if (document.visibilityState !== 'visible') {
+        setTick((v) => v + 1);
+        return;
+      }
       // 상태 1쿼리로 먼저 보고 바뀌었을 때만 전체를 다시 읽는다(10-11 3차 결정 ⑧: 종료 순간 열어 둔 탭이 일제히 24쿼리씩 읽던 것).
       bossStatusAction(d.id)
         .then((r) => {
