@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { after } from 'next/server';
 
 import { AppStoreMenuRow } from './AppStoreMenuRow';
 import { sql } from 'drizzle-orm';
@@ -80,8 +81,10 @@ export default async function ProfilePage() {
     avatars: { id: string; rotations: unknown }[];
   };
   // 새 칭호 배지(0187) — 판정은 칭호 페이지 진입이 기본이지만 배지가 먼저 보이려면 여기서도 이따금
-  // 판정해야 한다. 1시간 스로틀·2.5s 타임아웃·실패 무시(maybeJudgeTitlesForBadge 주석).
-  await maybeJudgeTitlesForBadge(userId, serverId);
+  // 판정해야 한다. 1시간 스로틀·실패 무시(maybeJudgeTitlesForBadge 주석).
+  // 응답 뒤에 돈다(2026-12-11 렉 조사) — 종전엔 판정을 최대 2.5초 기다린 뒤 화면을 그려 그 순간 /me가 늦게 열렸다.
+  // 대가: 이번 판정으로 생긴 새 칭호 점은 다음에 /me를 열 때 보인다(칭호 화면 진입 판정은 그대로 즉시).
+  after(() => maybeJudgeTitlesForBadge(userId, serverId, 20_000));
 
   const _r = await withTimeout(
     Promise.all([
