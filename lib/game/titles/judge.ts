@@ -764,18 +764,25 @@ async function collectMetrics(
     () => db.execute(enhDeepSql(u, s)),
     // 무하락 90→100(정밀) + 무단축 +50(보석 단축 이력 대조) — 누적 표(0219).
     () => db.execute(enhEquipSql(u, s)),
-    // 보급 심화 — 3연속 동일·하루 3슬롯 일수
+    // 보급 심화 — 3연속 동일·5연속 동일·하루 3슬롯 일수.
+    // 세 갈래를 따로 읽는다(2026-12-11 렉 점검) — 종전엔 한 CTE를 세 번 참조해 보급 기록 전체(많으면 16만 건)에 창 함수를
+    // 계산·저장한 뒤 다시 읽었다. 따로 두면 '있는가' 판정은 (user_id, server_id, id) 인덱스 순서로 흐르다 찾는 즉시 멈추고,
+    // 끼니 일수는 정렬 대신 (날짜, 슬롯) 해시로 센다. 결과는 같다(프로덕션 255명 대조 차이 0).
     () => db.execute(sql`
-      with sl as (select catalog_item_id cid, slot, (created_at ${sql.raw(KST)})::date dd,
-                         lag(catalog_item_id) over (order by id) p1,
-                         lag(catalog_item_id, 2) over (order by id) p2,
-                         lag(catalog_item_id, 3) over (order by id) p3,
-                         lag(catalog_item_id, 4) over (order by id) p4
-                  from supply_open_logs where user_id=${u} and server_id=${s})
-      select (exists(select 1 from sl where cid=p1 and cid=p2))::int as same_pull_ok,
-             (exists(select 1 from sl where cid=p1 and cid=p2 and cid=p3 and cid=p4))::int as same_pull5_ok,
-             (select count(*)::int from (select dd from sl group by dd
-                having count(distinct slot)=3) t) as meals_days
+      select
+        (select exists(select 1 from (
+            select catalog_item_id cid, lag(catalog_item_id) over w p1, lag(catalog_item_id, 2) over w p2
+            from supply_open_logs where user_id=${u} and server_id=${s} window w as (order by id)) t
+          where cid=p1 and cid=p2))::int as same_pull_ok,
+        (select exists(select 1 from (
+            select catalog_item_id cid, lag(catalog_item_id) over w p1, lag(catalog_item_id, 2) over w p2,
+                   lag(catalog_item_id, 3) over w p3, lag(catalog_item_id, 4) over w p4
+            from supply_open_logs where user_id=${u} and server_id=${s} window w as (order by id)) t
+          where cid=p1 and cid=p2 and cid=p3 and cid=p4))::int as same_pull5_ok,
+        (select count(*)::int from (
+            select dd from (select distinct (created_at ${sql.raw(KST)})::date dd, slot from supply_open_logs
+                            where user_id=${u} and server_id=${s}) x
+            group by dd having count(*)=3) t) as meals_days
     `),
     // 대난투 심화 — 연속 참가일·연속 우승일
     () => db.execute(sql`
@@ -798,35 +805,38 @@ async function collectMetrics(
                   from (select dd, final_rank, participant_count pc from p) q) t where top10) r
           group by g) x),0)::int as sprint_run
     `),
-    // 교차 — 레이드 최장 연속일·친구 합동 레이드·풀코스·가입 100일째 활동
+    // 교차 — 레이드 최장 연속일·친구 합동 레이드·풀코스·가입 100일째 활동.
+    // 친구 합동은 친구 목록(fr)을 먼저 뽑아 친구들의 레이드 id와 맞춘다(2026-12-11 렉 점검) — 종전엔 OR 조건 친구 조인 때문에
+    // 내 레이드의 공격 전체를 해시로 만들었다(무거운 유저 350ms). 풀코스는 보급 기록 전체의 날짜 대신 레이드 날(rd)에서 출발해
+    // 그날 보급이 있었는지를 날짜 범위로 묻는다. 결과는 같다(프로덕션 255명 대조 차이 0).
     () => db.execute(sql`
       with rd as (select distinct (ra.created_at ${sql.raw(KST)})::date dd
                   from raid_attacks ra join raids r on r.id=ra.raid_id
-                  where ra.user_id=${u} and r.server_id=${s} and ra.created_at >= ${cAt})
+                  where ra.user_id=${u} and r.server_id=${s} and ra.created_at >= ${cAt}),
+           fr as (select addressee_id f from friend_links where server_id=${s} and status='accepted' and requester_id=${u}
+                  union
+                  select requester_id from friend_links where server_id=${s} and status='accepted' and addressee_id=${u})
       select
         coalesce((select max(len) from (select count(*) len from (
             select dd - (row_number() over (order by dd))::int g from rd) r group by g) x),0)::int as raid_day_run,
         (select count(distinct ra.raid_id)::int from raid_attacks ra
            join raids r on r.id=ra.raid_id
-           where ra.user_id=${u} and r.server_id=${s} and ra.created_at >= ${cAt} and exists(
-             select 1 from raid_attacks ra2
-             join friend_links fl on fl.server_id=${s} and fl.status='accepted'
-               and ((fl.requester_id=${u} and fl.addressee_id=ra2.user_id)
-                 or (fl.addressee_id=${u} and fl.requester_id=ra2.user_id))
-             where ra2.raid_id=ra.raid_id)) as fire_support_cnt,
+           where ra.user_id=${u} and r.server_id=${s} and ra.created_at >= ${cAt}
+             and ra.raid_id in (select ra2.raid_id from raid_attacks ra2 where ra2.user_id in (select f from fr))) as fire_support_cnt,
         (select count(distinct ra.raid_id)::int from raid_attacks ra join raids r on r.id=ra.raid_id
            where ra.user_id=${u} and r.server_id=${s} and ra.created_at >= ${cAt}
              and extract(isodow from ra.created_at ${sql.raw(KST)}) in (6,7)) as weekend_raid_cnt,
         -- 강화일은 날짜 범위로 묻는다(0219 — 로그 전체의 날짜를 뽑지 않는다).
         (select exists(
            select 1
-           from (select distinct (created_at ${sql.raw(KST)})::date dd from supply_open_logs
-                 where user_id=${u} and server_id=${s}) sp
-           join rd on rd.dd=sp.dd
+           from rd
            join (select distinct mb.battle_date dd from melee_participants mp
                  join melee_battles mb on mb.id=mp.battle_id
-                 where mp.user_id=${u} and mb.server_id=${s} and mb.status='revealed') m on m.dd=sp.dd
-           where ${enhancedOnDaySql(u, s, sql`sp.dd`)}))::int as fullcourse_ok,
+                 where mp.user_id=${u} and mb.server_id=${s} and mb.status='revealed') m on m.dd=rd.dd
+           where exists(select 1 from supply_open_logs so where so.user_id=${u} and so.server_id=${s}
+                          and so.created_at >= (rd.dd::timestamp at time zone 'Asia/Seoul')
+                          and so.created_at < ((rd.dd + 1)::timestamp at time zone 'Asia/Seoul'))
+             and ${enhancedOnDaySql(u, s, sql`rd.dd`)}))::int as fullcourse_ok,
         (select exists(
            select 1 from characters c where c.user_id=${u} and c.server_id=${s} and (
              ${enhancedOnDaySql(u, s, sql`(c.created_at ${sql.raw(KST)})::date + 99`)}
