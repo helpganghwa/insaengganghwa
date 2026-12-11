@@ -410,7 +410,7 @@ export default async function HomePage() {
         if (towerBest < towerOpenFloorsNow()) counts['/tower'] = Math.max(0, TOWER_DAILY_ATTEMPTS + Number(row.tower_extra ?? 0) - Number(row.tower_losses ?? 0));
         // CBT 일반 유저는 상점 전체가 '준비 중'(ShopClosed) — 무료 수령 뱃지가 상시 3으로 떠서
         // 들어가면 닫혀 있는 오표시 방지(2026-07-13). 심사/어드민·정식 출시에는 정상 계산.
-        counts['/shop'] = (await shouldHidePaidContent())
+        counts['/shop'] = hidePaid // 위에서 구한 값(같은 요청에서 두 번 묻던 것)
           ? 0
           : Object.values(
               freeStatusFromClaims(

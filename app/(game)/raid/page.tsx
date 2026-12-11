@@ -188,18 +188,14 @@ export default async function RaidPage() {
   const concurrentCap = RAID_MAX_CONCURRENT_PER_USER + raidExtra;
 
   // 내가 보낸 참가 요청(pending) — 목록에 '요청중' 배지 표시용(2026-07-27 피드백 5).
-  const myPendingReqIds = new Set(
-    (
-      await withTimeout(
-        db
-          .select({ raidId: raidJoinRequests.raidId })
-          .from(raidJoinRequests)
-          .where(and(eq(raidJoinRequests.userId, userId), eq(raidJoinRequests.status, 'pending'))),
-        3000,
-        'raid.myReqs',
-      ).catch(() => [])
-    ).map((r) => r.raidId.toString()),
-  );
+  const myReqsP = withTimeout(
+    db
+      .select({ raidId: raidJoinRequests.raidId })
+      .from(raidJoinRequests)
+      .where(and(eq(raidJoinRequests.userId, userId), eq(raidJoinRequests.status, 'pending'))),
+    3000,
+    'raid.myReqs',
+  ).catch(() => []);
 
   // 친구/길드 목록 상한(2026-10-23 핫픽스, 진주 문의) — 종전 정렬 없는 limit 20은 만료 이른 순으로 잘려,
   // 큰 길드가 하루 20건 넘게 소환하면 **가장 최근 소환한 레이드가 길드원에게 안 보였다**(Winners 21건째).
@@ -207,13 +203,12 @@ export default async function RaidPage() {
   const RAID_LIST_LIMIT = 60;
 
   // 친구가 소환한 레이드 — 친구 공개·활성·미만료, 내가 이미 참여 중인 건 제외.
-  const friendIds = await withTimeout(getFriendIds(userId, serverId), 3500, 'raid.friendIds').catch(
-    () => [] as string[],
-  );
-  let friendRaids: FriendRaid[] = [];
-  if (friendIds.length) {
-    const myRaidIds = new Set(rows.map((r) => r.id.toString()));
-    const fr = await withTimeout(
+  const friendRaidsP = (async () => {
+    const friendIds = await withTimeout(getFriendIds(userId, serverId), 3500, 'raid.friendIds').catch(
+      () => [] as string[],
+    );
+    if (!friendIds.length) return [];
+    return withTimeout(
       db
         .select({
           id: raids.id,
@@ -250,6 +245,37 @@ export default async function RaidPage() {
       3500,
       'raid.friendRaids',
     ).catch(() => [] as never[]);
+  })();
+
+  // 길드가 소환한 레이드 — guild_share != 'off' + 호스트가 나와 같은 길드. 내 레이드 제외.
+  const guildRaidsP = withTimeout(
+    db.execute(sql`
+      select r.id::text as id, r.boss_code as boss_code, r.tier as tier, r.share_code as share_code,
+             r.expire_at as expire_at, r.opened_at as opened_at, r.phases_cleared as phases_cleared,
+             coalesce(hc.nickname, '탈퇴한 대장장이') as host_nickname, r.guild_share as guild_share,
+             (select count(*) from raid_participants rp where rp.raid_id = r.id)::int as participant_count
+      from raids r
+      join guild_members hg on hg.user_id = r.host_user_id and hg.server_id = r.server_id
+      join guild_members mg on mg.guild_id = hg.guild_id and mg.user_id = ${userId}::uuid and mg.server_id = ${serverId}
+      left join characters hc on hc.user_id = r.host_user_id and hc.server_id = r.server_id
+      where r.server_id = ${serverId} and r.status = 'active' and r.guild_share <> 'off' and r.expire_at > now()
+        and (select count(*) from raid_participants rp2 where rp2.raid_id = r.id) < ${RAID_MAX_PARTICIPANTS}
+      order by r.opened_at desc
+      limit ${RAID_LIST_LIMIT}
+    `),
+    3500,
+    'raid.guildRaids',
+  ).catch(() => []);
+
+  // 받은 지목 초대(0146) — 실패해도 목록은 떠야 하므로 폴백.
+  const invitedP = withTimeout(getReceivedInvites(userId, serverId), 2000, 'raid.invites').catch(() => []);
+
+  // 위 네 조회는 서로 의존이 없어 함께 기다린다(2026-12-11) — 종전엔 차례로 4~5왕복. 화면은 모두 모인 뒤 한 번에 그린다.
+  const [myReqs, fr, guildRaw, invited] = await Promise.all([myReqsP, friendRaidsP, guildRaidsP, invitedP]);
+  const myPendingReqIds = new Set(myReqs.map((r) => r.raidId.toString()));
+  let friendRaids: FriendRaid[] = [];
+  {
+    const myRaidIds = new Set(rows.map((r) => r.id.toString()));
     friendRaids = fr
       .filter((r) => !myRaidIds.has(r.id.toString()))
       .map((r) => ({
@@ -268,27 +294,9 @@ export default async function RaidPage() {
       }));
   }
 
-  // 길드가 소환한 레이드 — guild_share != 'off' + 호스트가 나와 같은 길드. 내 레이드 제외.
   const myRaidIds2 = new Set(rows.map((r) => r.id.toString()));
   const guildRaids: FriendRaid[] = (
-    (await withTimeout(
-      db.execute(sql`
-        select r.id::text as id, r.boss_code as boss_code, r.tier as tier, r.share_code as share_code,
-               r.expire_at as expire_at, r.opened_at as opened_at, r.phases_cleared as phases_cleared,
-               coalesce(hc.nickname, '탈퇴한 대장장이') as host_nickname, r.guild_share as guild_share,
-               (select count(*) from raid_participants rp where rp.raid_id = r.id)::int as participant_count
-        from raids r
-        join guild_members hg on hg.user_id = r.host_user_id and hg.server_id = r.server_id
-        join guild_members mg on mg.guild_id = hg.guild_id and mg.user_id = ${userId}::uuid and mg.server_id = ${serverId}
-        left join characters hc on hc.user_id = r.host_user_id and hc.server_id = r.server_id
-        where r.server_id = ${serverId} and r.status = 'active' and r.guild_share <> 'off' and r.expire_at > now()
-          and (select count(*) from raid_participants rp2 where rp2.raid_id = r.id) < ${RAID_MAX_PARTICIPANTS}
-        order by r.opened_at desc
-        limit ${RAID_LIST_LIMIT}
-      `),
-      3500,
-      'raid.guildRaids',
-    ).catch(() => [])) as unknown as {
+    (guildRaw as unknown) as {
       id: string;
       boss_code: string;
       tier: string;
@@ -317,12 +325,6 @@ export default async function RaidPage() {
       free: r.guild_share === 'free',
     }));
 
-  // 받은 지목 초대(0146) — 실패해도 목록은 떠야 하므로 폴백.
-  const invited = await withTimeout(
-    getReceivedInvites(userId, serverId),
-    2000,
-    'raid.invites',
-  ).catch(() => []);
   const invitedRaids: FriendRaid[] = invited.map((i) => ({
     raidId: i.raidId,
     shareCode: i.shareCode,

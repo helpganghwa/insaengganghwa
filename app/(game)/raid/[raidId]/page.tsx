@@ -86,6 +86,27 @@ export default async function RaidDetail({
     }
   }
 
+  // 참가자·내 결산 보상·참가 요청(개설자)은 서로 의존이 없어 함께 띄운다(2026-12-11) — 종전엔 차례로 기다렸다.
+  // 화면은 모두 모인 뒤 한 번에 그린다.
+  const isHost = raid.hostUserId === userId;
+  const rewardP =
+    raid.status === 'settled'
+      ? withTimeout(
+          db
+            .select({
+              boxes: raidRewards.boxes,
+              claimedAt: raidRewards.claimedAt,
+            })
+            .from(raidRewards)
+            .where(and(eq(raidRewards.raidId, BigInt(raidId)), eq(raidRewards.userId, userId)))
+            .limit(1),
+          3000,
+          'raid.reward',
+        ).catch(() => [])
+      : Promise.resolve([]);
+  // 개설자만 — pending 참가요청(수락/거절 UI).
+  const pendingP = isHost ? getPendingJoinRequests(BigInt(raidId)).catch(() => []) : Promise.resolve([]);
+
   const parts = await withTimeout(
     db
       .select({
@@ -121,7 +142,7 @@ export default async function RaidDetail({
   // 참가자 길드 문양 일괄(닉네임 옆 노출용) — 실패해도 레이드는 표시.
   // 레이드의 서버 기준(감사 B5) — 관전자(활성 서버가 다를 수 있음) 기준이면 참가자 길드가
   // 안 뜨거나 동명 유저의 타 서버 길드 문양이 잘못 붙는다.
-  const guildBriefs = await getGuildBriefsByUsers(parts.map((p) => p.userId), raid.serverId).catch(
+  const guildBriefsP = getGuildBriefsByUsers(parts.map((p) => p.userId), raid.serverId).catch(
     () => new Map<string, { emblemUrl: string | null; name: string }>(),
   );
 
@@ -165,34 +186,15 @@ export default async function RaidDetail({
     join = { scope, mode, requested: req?.status === 'pending' };
   }
 
-  // 정산된 레이드면 내 결산 보상(미수령/수령 여부 포함) 조회.
+  const [guildBriefs, [rw], pendingRequests] = await Promise.all([guildBriefsP, rewardP, pendingP]);
+  // 정산된 레이드면 내 결산 보상(미수령/수령 여부 포함).
   let myReward: RaidView['myReward'] = null;
-  if (raid.status === 'settled') {
-    const [rw] = await withTimeout(
-      db
-        .select({
-          boxes: raidRewards.boxes,
-          claimedAt: raidRewards.claimedAt,
-        })
-        .from(raidRewards)
-        .where(and(eq(raidRewards.raidId, BigInt(raidId)), eq(raidRewards.userId, userId)))
-        .limit(1),
-      3000,
-      'raid.reward',
-    ).catch(() => []);
-    if (rw) {
-      myReward = {
-        boxes: rw.boxes,
-        claimed: rw.claimedAt != null,
-      };
-    }
+  if (rw) {
+    myReward = {
+      boxes: rw.boxes,
+      claimed: rw.claimedAt != null,
+    };
   }
-
-  const isHost = raid.hostUserId === userId;
-  // 개설자만 — pending 참가요청(수락/거절 UI).
-  const pendingRequests = isHost
-    ? await getPendingJoinRequests(BigInt(raidId)).catch(() => [])
-    : [];
 
   // 취소(11-16) — 서버가 지금 취소할 수 있는지만 정해 넘긴다(공격하면 카드가 낙관적으로 숨긴다).
   // 참여 취소: 남의 레이드·참여 10분 안·공격 0회 / 소환 취소: 다른 참가자 0명·내 공격 0회(시간 제한 없음).
