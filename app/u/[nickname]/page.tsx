@@ -2,6 +2,7 @@ import { Suspense, cache } from 'react';
 import { DEFAULT_SERVER_ID } from '@/lib/game/servers';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { unstable_cache } from 'next/cache';
 import type { Metadata } from 'next';
 import { and, eq, inArray, isNotNull } from 'drizzle-orm';
 
@@ -44,7 +45,15 @@ const SLOT_LABEL: Record<Slot, string> = { weapon: '무기', armor: '방어구',
  * React cache로 generateMetadata + page render 사이 dedupe — 한 요청 내
  * DB 쿼리 1번만 실행(이전엔 무한 로딩 원인이었음, 2026-06-01).
  */
-const loadProfile = cache(async (handle: string, serverId: number) => {
+class DegradedProfileError extends Error {}
+
+async function loadProfileRaw(handle: string, serverId: number, opts: { strict: boolean }) {
+  // strict: 캐시에 넣을 결과면 조회 하나라도 실패(시간 초과 폴백)했을 때 던진다 — 빈 장비 같은 폴백이 60초 동안 굳지 않게.
+  let degraded = false;
+  const soft = <T,>(fallback: T) => () => {
+    degraded = true;
+    return fallback;
+  };
   const [prof] = await db
     .select({
       id: profiles.id,
@@ -65,30 +74,27 @@ const loadProfile = cache(async (handle: string, serverId: number) => {
     .limit(1);
   if (!prof) return null;
 
-  // 대표 프로필 캐릭터 이미지(있으면).
-  let profileId: string | null = null;
-  let charImg: string | null = null;
-  if (prof.activeProfileId) {
-    const [up] = await db
-      .select({
-        id: userProfiles.id,
-        rotations: userProfiles.rotations,
-      })
-      .from(userProfiles)
-      .where(eq(userProfiles.id, prof.activeProfileId))
-      .limit(1);
-    if (up) {
-      profileId = up.id;
-      const rot = up.rotations as Record<string, string>;
-      charImg = rot.south ?? Object.values(rot)[0] ?? null; // 항상 정면(south)
-    }
-  }
+  // 대표 프로필 캐릭터 이미지(있으면) — 아래 장비 조회들과 함께 기다린다(2026-12-11, 종전엔 차례로).
+  const activeProfileId = prof.activeProfileId;
+  const upP = activeProfileId
+    ? db
+        .select({
+          id: userProfiles.id,
+          rotations: userProfiles.rotations,
+        })
+        .from(userProfiles)
+        .where(eq(userProfiles.id, activeProfileId))
+        .limit(1)
+    : Promise.resolve([]);
+  const guildP = getUserGuildBrief(prof.id, serverId);
 
   // 각 쿼리 **개별** withTimeout — 한 쿼리가 느려도 다른 결과를 살린다.
   // 이전: 5개를 한 묶음으로 3.5s 가드 → 가장 느린 쿼리(주로 ranks: unstable_cache 콜드
   // ~3s)에 도달하면 _r=null로 전부 비어버려 장비도 안 보였음(2026-06-01 수정).
   // ranks는 이 함수에서 빼고 페이지에서 <Suspense>로 stream(첫 페인트 지연 제거).
-  const [equipped, ownedAll, libMap] = await Promise.all([
+  const [[up], guild, equipped, ownedAll, libMap] = await Promise.all([
+    upP,
+    guildP,
     withTimeout(
       db
         .select({
@@ -110,14 +116,14 @@ const loadProfile = cache(async (handle: string, serverId: number) => {
         ),
       2500,
       'u.equipped',
-    ).catch(() => [] as Array<{
+    ).catch(soft([] as Array<{
       slot: Slot;
       catalogItemId: number;
       code: string;
       name: string;
       enhanceLevel: number;
       transcendLevel: number;
-    }>),
+    }>)),
     withTimeout(
       db
         .select({
@@ -132,12 +138,19 @@ const loadProfile = cache(async (handle: string, serverId: number) => {
       2000,
       'u.owned',
     ).catch(
-      () => [] as { catalogItemId: number; enhanceLevel: number; transcendLevel: number }[],
+      soft([] as { catalogItemId: number; enhanceLevel: number; transcendLevel: number }[]),
     ),
     withTimeout(liberatedItemRanks(prof.id, serverId), 2000, 'u.liberated').catch(
-      () => new Map<number, number>(),
+      soft(new Map<number, number>()),
     ),
   ]);
+  let profileId: string | null = null;
+  let charImg: string | null = null;
+  if (up) {
+    profileId = up.id;
+    const rot = up.rotations as Record<string, string>;
+    charImg = rot.south ?? Object.values(rot)[0] ?? null; // 항상 정면(south)
+  }
 
   const sumEnhance = ownedAll.reduce((a, r) => a + r.enhanceLevel, 0);
   const maxEnhance = ownedAll.reduce((a, r) => Math.max(a, r.enhanceLevel), 0);
@@ -160,11 +173,12 @@ const loadProfile = cache(async (handle: string, serverId: number) => {
           .where(inArray(catalogItems.id, libIds)),
         1500,
         'u.profile.liberated',
-      ).catch(() => [] as { id: number; slot: Slot; code: string; name: string }[])
+      ).catch(soft([] as { id: number; slot: Slot; code: string; name: string }[]))
     : [];
   const champItems = libMeta
     .map((c) => ({ ...c, rank: libMap.get(c.id) ?? 1 }))
     .sort((a, b) => a.rank - b.rank);
+  if (degraded && opts.strict) throw new DegradedProfileError('degraded');
 
   return {
     nickname: prof.nickname,
@@ -178,10 +192,34 @@ const loadProfile = cache(async (handle: string, serverId: number) => {
     sumEnhance,
     maxEnhance,
     champItems,
-    guild: await getUserGuildBrief(prof.id, serverId),
+    guild,
     repTitleCode: prof.representativeTitleCode ?? null,
   };
+}
+
+/**
+ * 공개 프로필 60초 캐시(2026-12-11 렉 조사) — 종전엔 캐시가 없어 요청마다 쿼리 약 10개(미국 수집기도 /u/를 돈다).
+ * 남의 프로필은 최대 60초 예전 모습일 수 있다(사용자 확정). 내 프로필은 페이지에서 캐시 없이 다시 읽는다.
+ * 조회 하나라도 시간 초과로 폴백되면 캐시에 넣지 않고 그 요청만 캐시 없이 다시 읽는다.
+ */
+const loadProfileCached = unstable_cache(
+  (handle: string, serverId: number) => loadProfileRaw(handle, serverId, { strict: true }),
+  ['u-profile-v1'],
+  { revalidate: 60 },
+);
+
+/** React cache — generateMetadata와 page render가 한 요청 안에서 한 번만 읽는다. */
+const loadProfile = cache(async (handle: string, serverId: number) => {
+  try {
+    return await loadProfileCached(handle, serverId);
+  } catch (e) {
+    if (!(e instanceof DegradedProfileError)) throw e;
+    return loadProfileRaw(handle, serverId, { strict: false });
+  }
 });
+const loadProfileFresh = cache((handle: string, serverId: number) =>
+  loadProfileRaw(handle, serverId, { strict: false }),
+);
 
 function parseServerParam(v: string | string[] | undefined): number {
   const n = Number(Array.isArray(v) ? v[0] : v);
@@ -329,12 +367,15 @@ export default async function PublicProfilePage({
 }) {
   const { nickname: raw } = await params;
   const serverId = await resolveServerId((await searchParams).s);
-  const data = await loadProfile(decodeURIComponent(raw), serverId);
-  if (!data) notFound();
-
-  const bySlot = new Map(data.equipped.map((e) => [e.slot, e]));
+  const handle = decodeURIComponent(raw);
+  const cached = await loadProfile(handle, serverId);
+  if (!cached) notFound();
   // 조회자 + 운영자 여부를 한 번에(getAdminStatus는 미로그인 시 조회 없이 단락).
   const { userId: viewerId, isAdmin } = await getAdminStatus();
+  // 내 프로필은 캐시 없이 — 방금 바꾼 장비·대표 칭호가 바로 보이게.
+  const data = viewerId && viewerId === cached.ownerId ? ((await loadProfileFresh(handle, serverId)) ?? cached) : cached;
+
+  const bySlot = new Map(data.equipped.map((e) => [e.slot, e]));
   const mode: 'guest' | 'self' | 'other' = !viewerId
     ? 'guest'
     : viewerId === data.ownerId
