@@ -103,13 +103,21 @@ export async function recalcTaxBonus(serverId: number, executor: TaxExecutor = d
   await executor.execute(sql`
     -- 방치 구역(abandoned_day, 0180)은 **계산식에서만** 빠진다(2026-09-01): 구역 수(+1%/구역)·완전장악
     -- 집계에서 제외하되, 산출된 길드 세율은 방치 구역 자체에도 그대로 적용(소유 구역 전체 동일 배율).
-    update zones z set tax_bonus = (case when z.owner_guild_id is null then 1 else
-      1 + (select count(*) from zones z2 where z2.server_id = z.server_id and z2.owner_guild_id = z.owner_guild_id and z2.abandoned_day is null)::numeric * ${GUILD_ZONE_TAX_BONUS}
-        + (select count(*) from (
-             select 1 from zones z3 where z3.server_id = z.server_id
-             group by z3.region having count(*) = count(*) filter (where z3.owner_guild_id = z.owner_guild_id and z3.abandoned_day is null)
-           ) t)::numeric * ${GUILD_FULL_REGION_TAX_BONUS}
-      end)
-    where z.server_id = ${serverId}
+    -- 값이 바뀌는 구역만 쓴다(2026-12-11 렉 점검) — 자정 연대기 크론이 5분마다 부르는데 매번 서버 전 구역 행을
+    -- 다시 써 그 시간 세금·점령 쓰기와 행 잠금을 다퉜다. 계산식은 그대로라 결과는 같다.
+    with calc as (
+      select z.id, (case when z.owner_guild_id is null then 1 else
+        1 + (select count(*) from zones z2 where z2.server_id = z.server_id and z2.owner_guild_id = z.owner_guild_id and z2.abandoned_day is null)::numeric * ${GUILD_ZONE_TAX_BONUS}
+          + (select count(*) from (
+               select 1 from zones z3 where z3.server_id = z.server_id
+               group by z3.region having count(*) = count(*) filter (where z3.owner_guild_id = z.owner_guild_id and z3.abandoned_day is null)
+             ) t)::numeric * ${GUILD_FULL_REGION_TAX_BONUS}
+        end) as v
+      from zones z
+      where z.server_id = ${serverId}
+    )
+    update zones z set tax_bonus = calc.v
+    from calc
+    where z.id = calc.id and z.tax_bonus is distinct from calc.v::real -- 칸이 real이라 같은 정밀도로 비교(numeric과 비교하면 1.01 등이 늘 다르다고 나온다)
   `);
 }

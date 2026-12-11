@@ -17,7 +17,7 @@
   "crons": [
     {
       "path": "/api/cron/payment-recon",
-      "schedule": "*/10 * * * *"
+      "schedule": "6-56/10 * * * *"
     },
     {
       "path": "/api/cron/mail-expire",
@@ -37,7 +37,7 @@
     },
     {
       "path": "/api/cron/push-flush",
-      "schedule": "*/5 * * * *"
+      "schedule": "2-57/5 * * * *"
     },
     {
       "path": "/api/cron/push-daily-supply",
@@ -81,7 +81,7 @@
     },
     {
       "path": "/api/cron/leaderboard-snapshot",
-      "schedule": "11 * * * *"
+      "schedule": "11 0-14,16-23 * * *"
     },
     {
       "path": "/api/cron/guild-leader-handover",
