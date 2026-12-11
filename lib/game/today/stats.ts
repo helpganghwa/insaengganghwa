@@ -263,15 +263,27 @@ export async function getLifetimeStats(userId: string, serverId: number): Promis
         from leaderboard_ranks where server_id=${serverId} and metric in ('combat','max','sum')
       ) t where user_id=${userId}::uuid
     ),
+    -- 강화 횟수·단련 시간은 누적 표(enhance_stats, 0261 train_ms)에서 한 행으로 읽는다. 기록 전체를 다시 세면
+    -- 기록 200만 건 계정이 5~6초 걸려 탭 제한을 넘었다(2026-12-11 렉 조사). 누적 행이 준비 전(ready=false)일 때만
+    -- 예전처럼 기록을 센다 — not exists가 한 번만 평가되는 조건이라 준비된 유저는 기록 표를 읽지 않는다.
+    es as (
+      select total, ok, down, train_ms from enhance_stats
+      where user_id=${userId}::uuid and server_id=${serverId} and ready
+    ),
     el as (
-      select count(*)::int attempts,
-             count(*) filter (where result in ('success','mega'))::int success,
-             count(*) filter (where result='hold')::int hold,
-             count(*) filter (where result='down')::int down,
-             -- 단련 시간 = 자연 대기(elapsed) + 다이아 단축(reduced) — 화면 정의("확률을 채우며
-             -- 보낸 시간")와 일치. 자동강화(전량 단축)에서 단련 시간이 안 늘던 문제 수정(2026-07-27).
-             coalesce(sum(elapsed_ms + reduced_ms),0)::bigint total_elapsed_ms
-      from enhancement_logs where user_id=${userId}::uuid and server_id=${serverId}
+      select total::int attempts, ok::int success, (total - ok - down)::int hold, down::int down,
+             train_ms::bigint total_elapsed_ms
+      from es
+      union all
+      select count(*)::int,
+             count(*) filter (where result in ('success','mega'))::int,
+             count(*) filter (where result='hold')::int,
+             count(*) filter (where result='down')::int,
+             -- 단련 시간 = 자연 대기(elapsed) + 다이아 단축(reduced) — 화면 정의("확률을 채우며 보낸 시간").
+             coalesce(sum(elapsed_ms + reduced_ms),0)::bigint
+      from enhancement_logs
+      where user_id=${userId}::uuid and server_id=${serverId} and not exists (select 1 from es)
+      having not exists (select 1 from es)
     ),
     melee as (
       select count(*)::int joined,
