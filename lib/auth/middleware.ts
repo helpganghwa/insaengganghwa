@@ -19,8 +19,54 @@ import { NextResponse, type NextRequest } from 'next/server';
 // 매 요청 원격 getUser RTT만 내고 회전은 안 일어난다(리뷰 2026-07-07: 10분→2분 축소).
 const REFRESH_MARGIN_MS = 2 * 60 * 1000;
 
+/**
+ * 갱신이 거부된 세션 쿠키 기억(2026-12-11 렉 조사) — 미국에서 도는 수집기가 만료된 옛 로그인 쿠키를 계속 보내
+ * 매 요청 Auth 갱신이 429(over_request_rate_limit)로 거부됐다(23시간 약 5천 요청·에러 로그 1만 줄). SDK는 거부 때
+ * 쿠키를 지우라고 응답하지만 수집기는 Set-Cookie를 무시하고 같은 쿠키를 다시 보낸다. 그래서 거부된 쿠키(값의 해시)를
+ * 인스턴스 메모리에 잠시 기억해 두고, 같은 쿠키가 오면 Auth를 부르지 않고 쿠키만 다시 지운다.
+ * 실제 유저는 잃는 게 없다 — 거부된 그 순간 SDK가 이미 세션을 지웠으므로(로그아웃) 결과가 같다.
+ */
+const REJECTED_TTL_MS = 30 * 60 * 1000;
+const REJECTED_MAX = 2000;
+const rejected = new Map<string, number>(); // 쿠키 해시 → 기억 만료 시각
+
+function authCookies(request: NextRequest) {
+  return request.cookies.getAll().filter((c) => c.name.startsWith('sb-') && c.name.includes('-auth-token'));
+}
+
+async function cookieKey(request: NextRequest): Promise<string | null> {
+  const parts = authCookies(request)
+    .sort((x, y) => x.name.localeCompare(y.name))
+    .map((c) => c.value);
+  if (parts.length === 0) return null;
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(parts.join('|')));
+  return Array.from(new Uint8Array(buf.slice(0, 12)), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function remember(key: string) {
+  if (rejected.size >= REJECTED_MAX) {
+    const now = Date.now();
+    for (const [k, until] of rejected) if (until <= now) rejected.delete(k);
+    // 다 살아 있으면 가장 오래 넣은 것부터 버린다(Map은 넣은 순서).
+    while (rejected.size >= REJECTED_MAX) rejected.delete(rejected.keys().next().value!);
+  }
+  rejected.set(key, Date.now() + REJECTED_TTL_MS);
+}
+
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
+
+  const key = await cookieKey(request).catch(() => null);
+  if (key) {
+    const until = rejected.get(key);
+    if (until && until > Date.now()) {
+      // 이미 거부된 쿠키 — Auth를 부르지 않고 지우라는 응답만 다시 보낸다(하류 getClaims는 만료 토큰을 비로그인으로 본다).
+      for (const c of authCookies(request)) response.cookies.set(c.name, '', { maxAge: 0, path: '/' });
+      return response;
+    }
+    if (until) rejected.delete(key);
+  }
+  let sessionRemoved = false;
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -31,6 +77,8 @@ export async function updateSession(request: NextRequest) {
           return request.cookies.getAll();
         },
         setAll(cookiesToSet) {
+          // SDK가 세션을 지울 때(갱신 거부·무효 토큰)는 인증 쿠키를 전부 빈 값으로 내린다.
+          if (cookiesToSet.length > 0 && cookiesToSet.every((c) => c.value === '')) sessionRemoved = true;
           for (const { name, value } of cookiesToSet) {
             request.cookies.set(name, value);
           }
@@ -79,5 +127,6 @@ export async function updateSession(request: NextRequest) {
       // best-effort — 통과.
     }
   }
+  if (sessionRemoved && key) remember(key);
   return response;
 }
