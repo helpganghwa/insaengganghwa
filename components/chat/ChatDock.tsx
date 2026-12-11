@@ -457,9 +457,20 @@ export function ChatDock() {
   const recomputeDot = useCallback(() => {
     const ids = latestIdsRef.current;
     const s = seenRef.current;
-    const guildNew = !!ids.guild && ids.guild !== s.guild;
+    // '서버 최신 id가 본 id보다 크면' 새 것(2026-12-11) — 종전 '다르면'은 서버 값이 늦게 오면(노티점 30초 캐시)
+    // 방금 실시간으로 본 메시지보다 옛 id가 와 가짜 점이 켜졌다. 숫자가 아니면 종전처럼 '다르면'.
+    const isNew = (latest: string | null, seen: string | null) => {
+      if (!latest) return false;
+      if (!seen) return true;
+      try {
+        return BigInt(latest) > BigInt(seen);
+      } catch {
+        return latest !== seen;
+      }
+    };
+    const guildNew = isNew(ids.guild, s.guild);
     setGuildDot(guildNew);
-    setNotiDot((!!ids.all && ids.all !== s.all) || guildNew || (!!ids.whisper && ids.whisper !== s.whisper));
+    setNotiDot(isNew(ids.all, s.all) || guildNew || isNew(ids.whisper, s.whisper));
   }, []);
   const setSeen = useCallback(
     (ch: keyof LatestIds, id: string | null) => {

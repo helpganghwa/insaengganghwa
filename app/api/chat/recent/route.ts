@@ -35,12 +35,39 @@ type LatestWithGuard = LatestIds & { hasChar: boolean };
  * 본문·소속 어느 것도 새지 않는다. 실제 길드 메시지 조회 경로(getMyGuildChannel)는 그대로
  * 소속 검증을 거치므로, 여기 검증 1쿼리는 폴링 비용만 늘리고 얻는 게 없다.
  */
+/**
+ * 노티점 30초 캐시(2026-12-11 렉 점검, 사용자 확정) — 열린 도크마다 15초 폴링에 이 문장이 붙었다. 인스턴스 메모리에
+ * (유저·서버·길드)별로 30초 둔다. 점은 최대 30초 늦게 켜질 수 있다. 보고 있는 채널의 새 메시지는 실시간·폴링 본문으로
+ * 오고, 클라는 '서버 최신 id > 본 id'일 때만 점을 켜므로 늦은 값이 가짜 점을 만들지 않는다(ChatDock recomputeDot).
+ */
+const LATEST_TTL_MS = 30_000;
+const LATEST_MAX = 5000;
+const latestCache = new Map<string, { at: number; v: LatestWithGuard }>();
+
 async function latestChannelIds(
   userId: string,
   serverId: number,
   gidRaw: string | null,
 ): Promise<LatestWithGuard> {
   const gid = gidRaw && /^\d{1,19}$/.test(gidRaw) ? BigInt(gidRaw) : null;
+  const key = `${userId}:${serverId}:${gid ?? ''}`;
+  const hit = latestCache.get(key);
+  if (hit && Date.now() - hit.at < LATEST_TTL_MS) return hit.v;
+  const v = await readLatestChannelIds(userId, serverId, gid);
+  if (latestCache.size >= LATEST_MAX) {
+    const now = Date.now();
+    for (const [k, e] of latestCache) if (now - e.at >= LATEST_TTL_MS) latestCache.delete(k);
+    if (latestCache.size >= LATEST_MAX) latestCache.clear();
+  }
+  latestCache.set(key, { at: Date.now(), v });
+  return v;
+}
+
+async function readLatestChannelIds(
+  userId: string,
+  serverId: number,
+  gid: bigint | null,
+): Promise<LatestWithGuard> {
   const [row] = (await db.execute(sql`
     select
       (select max(id)::text from chat_messages
