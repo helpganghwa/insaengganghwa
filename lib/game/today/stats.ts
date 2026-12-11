@@ -293,8 +293,9 @@ export async function getLifetimeStats(userId: string, serverId: number): Promis
              ${sql.raw(meleeDecayedPointsSumSql('mp.final_rank', 'pc.n', 'mb.battle_date'))} ranking_points
       from melee_participants mp
       join melee_battles mb on mb.id=mp.battle_id
-      join (select battle_id, count(*)::int as n from melee_participants group by battle_id) pc
-        on pc.battle_id=mp.battle_id
+      -- 인원은 내가 참가한 회차만 센다(2026-12-11) — 종전엔 모든 회차를 group by로 다 세 한 번에 최대 1.5초.
+      -- melee_battles.participant_count는 실제 참가 행 수와 다른 회차가 많아(109 중 104) 쓰지 않는다.
+      cross join lateral (select count(*)::int as n from melee_participants x where x.battle_id=mp.battle_id) pc
       where mp.user_id=${userId}::uuid and mb.server_id=${serverId} and mb.status='revealed'
     )
     select

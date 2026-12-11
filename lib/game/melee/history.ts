@@ -1,10 +1,10 @@
 import 'server-only';
 
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 
 import { db } from '@/lib/db/client';
 import { withTimeout } from '@/lib/db/with-timeout';
-import { meleeBattles, meleeParticipants, type MeleeFinale } from '@/lib/db/schema/melee';
+import { meleeBattles, meleeParticipants } from '@/lib/db/schema/melee';
 import { profiles } from '@/lib/db/schema/profiles';
 import { characters } from '@/lib/db/schema/server';
 import { userProfiles } from '@/lib/db/schema/avatar';
@@ -36,20 +36,25 @@ export async function loadMeleeHistory(serverId: number): Promise<MeleeHistoryRo
         id: meleeBattles.id,
         pc: meleeBattles.participantCount,
         champ: meleeBattles.championUserId,
-        finale: meleeBattles.finale,
+        // 우승자 스냅샷(아바타·닉네임)만 DB에서 뽑는다(2026-12-11) — finale 전체(회차당 평균 67kB, 명단+전 이벤트)를
+        // 매번 전 회차 받아 오던 자리. 값은 종전 roster.find(rank===1)의 avatar·nickname과 같다.
+        champAvatar: sql<string | null>`(select r->>'avatar' from jsonb_array_elements(${meleeBattles.finale}->'roster') r
+                                          where r->>'rank' = '1' limit 1)`,
+        champNick: sql<string | null>`(select r->>'nickname' from jsonb_array_elements(${meleeBattles.finale}->'roster') r
+                                        where r->>'rank' = '1' limit 1)`,
       })
       .from(meleeBattles)
       .where(and(eq(meleeBattles.serverId, serverId), eq(meleeBattles.status, 'revealed')))
       .orderBy(asc(meleeBattles.battleDate)),
     3000,
     'melee.history.battles',
-  ).catch(() => [] as { id: bigint; pc: number; champ: string | null; finale: MeleeFinale | null }[]);
+  ).catch(() => [] as { id: bigint; pc: number; champ: string | null; champAvatar: string | null; champNick: string | null }[]);
 
   // 역대 우승자 아바타 = 그 회차 우승 당시 스냅샷(roster[챔피언].avatar). 트로피 아바타 폐기(2026-07-24).
   // 스냅샷 아바타는 폴백 크롭(전용 faceBox 없음). 스냅샷 없는 옛 배틀만 아래 live 아바타로 폴백.
   const champAvatarOf = new Map<string, string>();
   for (const b of battles) {
-    const t = b.finale?.roster?.find((r) => r.rank === 1)?.avatar ?? null;
+    const t = b.champAvatar ?? null;
     if (t) champAvatarOf.set(b.id.toString(), t);
   }
 
@@ -105,7 +110,7 @@ export async function loadMeleeHistory(serverId: number): Promise<MeleeHistoryRo
     .map((b, i) => {
       const c = b.champ ? champOf.get(b.champ) : undefined;
       // 우승자 닉네임은 그 회차 스냅샷(finale.roster rank 1) 우선 — 현재 닉 변경과 무관히 고정.
-      const snapNick = b.finale?.roster?.find((r) => r.rank === 1)?.nickname ?? null;
+      const snapNick = b.champNick ?? null;
       return {
         battleId: b.id.toString(),
         edition: i + 1,
