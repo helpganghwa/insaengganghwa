@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { and, desc, eq, gt, ilike, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { unstable_cache } from 'next/cache';
 
 import { db } from '@/lib/db/client';
 import { withTimeout } from '@/lib/db/with-timeout';
@@ -401,12 +402,24 @@ export async function getGuildRanking(serverId: number, limit = 50, sort: GuildR
  *
  * myRank는 top-N 밖이어도 진짜 순위를 준다(내 길드 고정 카드용).
  */
+/**
+ * 랭킹 화면용 base 60초 캐시(2026-12-11 렉 점검, 사용자 확정) — 길드 홈·랭킹·미가입 첫 화면이 열릴 때마다
+ * 서버 전체 길드·멤버 전투력·점령 구역을 다시 셌다. 화면의 순위·전투력·이름은 최대 60초 늦을 수 있다.
+ * 칭호·이벤트 판정(getGuildRanking)은 캐시를 거치지 않는다. bigint id는 캐시 직렬화가 안 돼 문자열로 넣고 되돌린다.
+ */
+const rankingBaseCached = unstable_cache(
+  async (serverId: number) =>
+    (await buildGuildRankingBase(serverId)).map((g) => ({ ...g, id: g.id.toString() })),
+  ['guild-ranking-base-v1'],
+  { revalidate: 60 },
+);
+
 export async function getGuildRankingBoard(
   serverId: number,
   myGuildId: bigint | null,
   limit = 50,
 ) {
-  const base = await buildGuildRankingBase(serverId);
+  const base = (await rankingBaseCached(serverId)).map((g) => ({ ...g, id: BigInt(g.id) }));
   const key = myGuildId?.toString() ?? null;
   const lists = {} as Record<GuildRankSort, typeof base>;
   const myRank = {} as Record<GuildRankSort, number | null>;
