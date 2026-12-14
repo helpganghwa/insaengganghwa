@@ -59,10 +59,10 @@ const POSES = [
   // 쌍무기 전용 — 양손에 하나씩 든 상태를 포즈 단계에서 못 박는다.
   { desc: 'standing calm and balanced with one weapon held in each hand, both lowered and relaxed at the sides', weight: 0, only: 'pair' },
   { desc: 'standing composed with one weapon in each hand, the right one held slightly forward and the left drawn back close to the body', weight: 0, only: 'pair' },
-  // 쌍무기 전용(2차, 12-14) — 3종 중 2종이 '아래로 내림'이라 늘 같은 포즈로 읽혔다. 정면·어깨 아래·두 자루 시인성 유지.
-  { desc: 'standing composed with one weapon in each hand, the two crossed in an X low in front of the body at waist height, both clearly visible', weight: 0, only: 'pair' },
-  { desc: 'standing with relaxed confidence, the right-hand weapon resting back on the right shoulder and the left-hand weapon held lowered at the left side, one in each hand', weight: 0, only: 'pair' },
-  { desc: 'standing in a calm ready guard with one weapon in each hand, the right one angled forward at chest height and the left held low and slightly back, still facing the viewer', weight: 0, only: 'pair' },
+  // 쌍무기 전용(2차, 12-14) — 3종 중 2종이 '아래로 내림'이라 늘 같은 포즈로 읽혔다. 검증 18장: 어깨 걸침만 칼·총 모두 통했고,
+  // X자 교차는 칼에서 생성기가 '양옆으로 내림'으로 되돌려 뺐다. 가드는 쌍권총에서만 통해 pair+ranged 한정.
+  { desc: 'the right elbow bent high with the right hand raised beside the right shoulder, gripping one weapon whose blade rests back on top of the right shoulder; the left hand grips the second weapon at the left hip; standing with relaxed confidence', weight: 0, only: 'pair' },
+  { desc: 'a calm ready guard: the right elbow bent and the right hand raised in front of the chest, pointing one weapon diagonally upward across the body; the left hand grips the second weapon in front of the left hip, its tip angled outward; knees slightly bent, still facing the viewer', weight: 0, only: ['pair', 'ranged'] },
   // 원거리 전용 — 수평 파지·팔 안쪽 거치(석궁이 세로 활로 읽히던 문제).
   { desc: 'standing calm and composed, the weapon carried level in both hands at chest height, parallel to the ground', weight: 0, only: 'ranged' },
   { desc: 'standing at ease with the weapon resting level across one forearm, the other hand steadying it, quiet confidence in the stance', weight: 0, only: 'ranged' },
@@ -75,20 +75,25 @@ const pick = <T>(a: readonly T[]): T => a[rng(a.length)]!;
 /** 가중치 추출(종족·표정 공용) — weight 합 기준 비례 random. */
 type Weighted = { desc: string; weight: number };
 /** 무기 종류 태그 — skip=이 종류엔 부적합, only=이 종류 전용(기본 가중치 0). */
-type PoseEntry = Weighted & { skip?: readonly string[]; only?: string };
+/** only — 문자열이면 그 태그, 배열이면 태그를 **모두** 가진 무기만(쌍권총 = pair+ranged). */
+type PoseEntry = Weighted & { skip?: readonly string[]; only?: string | readonly string[] };
 
 /**
  * 무기 종류에 맞는 포즈 추출 — 부적합 포즈를 빼고, 전용 포즈에 가중치를 부여한다.
  * 전용 포즈 가중치 24는 남은 일반 포즈(원거리 44) 대비 과반이 되게 잡았다 —
  * 원거리는 일반 포즈 대부분이 빠져 선택지가 좁아지므로 전용 포즈가 주력이 된다.
- * 쌍무기(12-14~)는 일반 포즈가 모두 빠지고 전용 5종이 같은 비율(각 20%)로 뽑힌다.
+ * 쌍무기(12-14~)는 일반 포즈가 모두 빠지고 전용 포즈만 같은 비율로 뽑힌다 — 칼 종류 3종(각 1/3), 쌍권총은 가드를 더한 4종에
+ * 원거리 전용 2종까지 섞인다.
  */
 const ONLY_WEIGHT = 24;
 function pickPose(kind: { pair?: boolean; ranged?: boolean } | null): string {
   const tags = [kind?.pair ? 'pair' : null, kind?.ranged ? 'ranged' : null].filter((t): t is string => t !== null);
   const usable = POSES.flatMap((p): Weighted[] => {
     const e = p as PoseEntry;
-    if (e.only) return tags.includes(e.only) ? [{ desc: e.desc, weight: ONLY_WEIGHT }] : [];
+    if (e.only) {
+      const need = typeof e.only === 'string' ? [e.only] : e.only;
+      return need.every((t) => tags.includes(t)) ? [{ desc: e.desc, weight: ONLY_WEIGHT }] : [];
+    }
     if (e.skip?.some((t) => tags.includes(t))) return [];
     return [{ desc: e.desc, weight: e.weight }];
   });

@@ -134,6 +134,7 @@ export async function composeV3Description(input: ComposeV3Input): Promise<strin
   const label: Record<SlotKind, string> = { weapon: 'WEAPON', armor: 'ARMOR', accessory: 'ACCESSORY' };
   // 무기 종류 앵커(2026-08-06) — wornDesc·스프라이트만으로는 종류가 소실되는 아이템이 있다
   // (날개꼴 칼→날개, 활대 큰 석궁→활 실측). 사전 값을 블록에 실어 프롬프트에 남게 한다.
+  // 쌍무기 포즈(12-14): 포즈가 무기 묘사 뒤에 묻히면 생성기가 '양옆으로 내림'으로 되돌아갔다(검증 9장 중 5장) — 팔 자세를 앞에 둔다.
   const kind = weaponKindOf(input.weaponKey);
   const content: Anthropic.MessageParam['content'] = [];
   for (const it of items) {
@@ -144,7 +145,7 @@ export async function composeV3Description(input: ComposeV3Input): Promise<strin
   }
   content.push({
     type: 'text',
-    text: `Race: ${ap.race}. Hair: ${ap.hair} hair. Eyes: ${ap.eyeColor} glossy anime eyes — follow this iris color faithfully (it defines this character's identity). Expression: ${ap.expression}. Pose: ${ap.pose}. Reproduce the WEAPON faithfully and in high detail from its image, rendered LARGE and prominent, firmly gripped in a hand and clearly held, described part by part with its proportions relative to the body (if it is a matched pair, one in each hand, both fully drawn and IDENTICAL — same length, same shape, mirror twins).${
+    text: `Race: ${ap.race}. Hair: ${ap.hair} hair. Eyes: ${ap.eyeColor} glossy anime eyes — follow this iris color faithfully (it defines this character's identity). Expression: ${ap.expression}. Pose: ${ap.pose}.${kind?.pair ? ` ARM POSE UP FRONT: state this exact arm and hand position in the SECOND sentence, right after the proportion statement, naming what the right hand and the left hand each do and where each of the two weapons sits, then repeat it briefly when describing the weapons — the generator gives the most weight to what it reads first.` : ''} Reproduce the WEAPON faithfully and in high detail from its image, rendered LARGE and prominent, firmly gripped in a hand and clearly held, described part by part with its proportions relative to the body (if it is a matched pair, one in each hand, both fully drawn and IDENTICAL — same length, same shape, mirror twins).${
       kind ? ` Name the weapon by its TYPE early in the weapon sentence — write it as ${kind.noun} — so the weapon reads unmistakably as that kind of weapon held in the hand, and keep every decorative motif (feathers, wings, flames, crystals) as surface ornament on that weapon's own parts.` : ''
     } Render the ARMOR and ACCESSORY so they stay clearly RECOGNIZABLE as the SAME items from their images — silhouette, main colors, signature ornaments — anime-styled and blended in, keeping each item's identity; keep a head-worn accessory (helmet, crown, mask, headdress, horns) ON THE HEAD, and vary placement only for hand-or-belt pieces (a fan may sit in a free hand, at the belt or as an ornament); a shield sits on one forearm, or slung across the back when the weapon fills both hands. Draw diversity from the CHARACTER (race, hair, expression, pose, base clothing, color accents, mood) while keeping the items faithful. Keep the subject a good-looking young adult in their early twenties (about 20-24) with a fresh youthful early-twenties face, in strong Japanese anime style. Write the prompt richly detailed toward the ~1900-character budget with all three items fully described, using positive affirmative wording throughout.`,
   });
