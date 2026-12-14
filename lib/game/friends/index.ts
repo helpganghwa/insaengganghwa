@@ -544,7 +544,9 @@ export async function getRequests(
       ),
     )
     // 수신함 폭주 방어(전수 감사 2026-08-21) — 무제한 조회는 요청 살포 어뷰징의 증폭기였다.
-    .limit(100);
+    // 상한 = CAP×2: 발신 pending은 CAP건까지라, 정렬 없는 limit이어도 수신이 최소 CAP건은 남는다
+    // (12-14 CAP 100 상향 때 limit 100이면 발신 100건이 수신을 통째로 밀어낼 수 있었다).
+    .limit(FRIEND_CAP * 2);
   const incomingIds = rows.filter((r) => r.addresseeId === meId).map((r) => r.requesterId);
   const outgoingIds = rows.filter((r) => r.requesterId === meId).map((r) => r.addresseeId);
   // 차단 관계의 pending은 목록에서 뺀다 — 방향 무관. 내가 차단한 상대의 요청은 보일 이유가
