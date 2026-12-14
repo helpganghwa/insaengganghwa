@@ -87,7 +87,7 @@ FAIL if any of these is clearly true in the front view:
 
 NOT a defect (PASS) — do NOT fail for these:
 - A body part hidden by the viewing angle (a turned/three-quarter pose or the body itself hides one arm or one eye). Fewer-than-normal parts due to perspective is NORMAL.
-- Eyes (or one eye) covered by a worn MASK whose eyeholes are dark — a mask worn on the face is NORMAL, not missing eyes.
+- Eyes (or one eye) covered by a worn MASK, seen through its eyeholes or with dark eyeholes — a mask worn on the face is NORMAL, not missing eyes.
 - Body proportions different from description (chibi, big head, short legs) — DISTINCT from a body CROPPED by the frame (feet sliced off by the bottom edge), which IS a quality fail (see FRAMING above): short legs with feet visible = PASS, legs running off the canvas bottom = FAIL
 - Art style softer/harder/different than expected; missing/simplified ACCESSORY or ARMOR details or colors (the WIELDED WEAPON is the exception — a fully missing weapon is a quality fail, see above)
 - Character looks "off" but is still a coherent single humanoid with correct part counts
