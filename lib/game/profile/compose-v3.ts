@@ -128,8 +128,10 @@ export interface ComposeV3Input {
  * 눈을 가리고(눈구멍은 어둡게) 입·턱은 드러낸다 — 얼굴 윤곽이 남아야 AI 검수 얼굴 기준점·크롭이 잡힌다.
  */
 const MASK_PLACEMENT: Record<string, { face: string; up: string }> = {
+  // 반가면은 '오른쪽 위 절반'만 적으면 생성기가 머리 옆(귀 쪽)에 붙였다(12-14 검증·실서비스 6장 중 2장) —
+  // 콧등·눈 위 정렬로 얼굴 정면 위치를 못 박는다.
   phantom_half_mask: {
-    face: 'worn snugly ON THE FACE like a real masquerade disguise, covering the upper right half of the face and the right eye, its eyehole dark and shadowed, fitted closely to the face',
+    face: 'worn ON THE FRONT OF THE FACE like a real masquerade disguise: the mask sits across the middle of the face, its inner edge reaching the bridge of the nose, its eyehole lying directly over the right eye and dark and shadowed, covering the right eye, the right brow and the right cheekbone, the face seen head-on with the mask on it',
     up: 'pushed up and worn at the side of the head above the right temple, tilted, the whole face clearly visible',
   },
   kingdom_masque_mask: {
