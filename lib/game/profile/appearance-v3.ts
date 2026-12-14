@@ -41,7 +41,8 @@ const EYE_COLORS = [
  */
 const POSES = [
   // 정적 — 차분한 정면 스탠스
-  { desc: 'standing tall and composed, the weapon held quietly at one side', weight: 20 },
+  // 쌍무기는 아래 전용 '양옆으로 내림'과 같은 그림이 돼 제외(12-14 지인 문의: 쌍검이 늘 같은 포즈).
+  { desc: 'standing tall and composed, the weapon held quietly at one side', weight: 20, skip: ['pair'] },
   // 콘트라포스토는 자유손 위치를 명시하지 않으면 LLM이 고전 관습대로 "손은 허리에"로
   // 완성한다(CBT 실측 66%) — 자유팔을 문구에 못 박는다.
   { desc: 'standing with the weight shifted onto one leg in a relaxed contrapposto, the weapon resting at one side, the free arm hanging loose and relaxed at the other side', weight: 20, skip: ['pair'] },
@@ -58,6 +59,10 @@ const POSES = [
   // 쌍무기 전용 — 양손에 하나씩 든 상태를 포즈 단계에서 못 박는다.
   { desc: 'standing calm and balanced with one weapon held in each hand, both lowered and relaxed at the sides', weight: 0, only: 'pair' },
   { desc: 'standing composed with one weapon in each hand, the right one held slightly forward and the left drawn back close to the body', weight: 0, only: 'pair' },
+  // 쌍무기 전용(2차, 12-14) — 3종 중 2종이 '아래로 내림'이라 늘 같은 포즈로 읽혔다. 정면·어깨 아래·두 자루 시인성 유지.
+  { desc: 'standing composed with one weapon in each hand, the two crossed in an X low in front of the body at waist height, both clearly visible', weight: 0, only: 'pair' },
+  { desc: 'standing with relaxed confidence, the right-hand weapon resting back on the right shoulder and the left-hand weapon held lowered at the left side, one in each hand', weight: 0, only: 'pair' },
+  { desc: 'standing in a calm ready guard with one weapon in each hand, the right one angled forward at chest height and the left held low and slightly back, still facing the viewer', weight: 0, only: 'pair' },
   // 원거리 전용 — 수평 파지·팔 안쪽 거치(석궁이 세로 활로 읽히던 문제).
   { desc: 'standing calm and composed, the weapon carried level in both hands at chest height, parallel to the ground', weight: 0, only: 'ranged' },
   { desc: 'standing at ease with the weapon resting level across one forearm, the other hand steadying it, quiet confidence in the stance', weight: 0, only: 'ranged' },
@@ -74,8 +79,9 @@ type PoseEntry = Weighted & { skip?: readonly string[]; only?: string };
 
 /**
  * 무기 종류에 맞는 포즈 추출 — 부적합 포즈를 빼고, 전용 포즈에 가중치를 부여한다.
- * 전용 포즈 가중치 24는 남은 일반 포즈(쌍무기 20 / 원거리 44) 대비 과반이 되게 잡았다 —
- * 쌍무기·원거리는 일반 포즈 대부분이 빠져 선택지가 좁아지므로 전용 포즈가 주력이 된다.
+ * 전용 포즈 가중치 24는 남은 일반 포즈(원거리 44) 대비 과반이 되게 잡았다 —
+ * 원거리는 일반 포즈 대부분이 빠져 선택지가 좁아지므로 전용 포즈가 주력이 된다.
+ * 쌍무기(12-14~)는 일반 포즈가 모두 빠지고 전용 5종이 같은 비율(각 20%)로 뽑힌다.
  */
 const ONLY_WEIGHT = 24;
 function pickPose(kind: { pair?: boolean; ranged?: boolean } | null): string {
