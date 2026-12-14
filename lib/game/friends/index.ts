@@ -16,8 +16,8 @@ import { parseFaceBox, type FaceBox } from '@/components/faceCrop';
  * 친구 — 검색→요청→수락(친구 선물 없음). 방향 1행 저장(requester→addressee).
  * 친구 = status='accepted' & (requester or addressee = 나). 받은 요청 = pending & addressee=나.
  */
-/** 친구 상한 — 30→50(2026-10-21, 글라시안 #488 요청·30명 도달 7명). 위키·탭 안내는 이 값을 읽는다. */
-export const FRIEND_CAP = 50;
+/** 친구 상한 — 30→50(2026-10-21, 글라시안 #488)→100(2026-12-14, 글라시안·휴지인형 요청). 위키·탭 안내는 이 값을 읽는다. */
+export const FRIEND_CAP = 100;
 import { FRIEND_REAPPLY_COOLDOWN_HOURS } from '@/lib/game/balance';
 
 export class FriendError extends Error {
