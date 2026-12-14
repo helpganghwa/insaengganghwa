@@ -84,8 +84,13 @@ export function guildLogMessage(e: GuildLogEntry): ReactNode {
     case 'tax_collect':
       // 💎는 '다이아'로 읽으므로 뒤 조사는 '를' 고정 — 숫자로 판정하면 줄마다 달라진다(2026-09-23 결정).
       return <>{actor}님이 세금 {hl(`${amt}💎`, C.sky)}를 수금했습니다</>;
-    case 'tax_distribute':
-      return <>{target}님에게 세금 {hl(`${amt}💎`, C.sky)}를 지급했습니다</>;
+    case 'tax_distribute': {
+      // 상자도 함께 나눌 수 있다(10-11 통합) — 💎만 적으면 상자만 나눈 줄이 '0💎'로 보였다(12-14 베르 문의).
+      const bx = Number(e.detail?.boxes ?? 0);
+      const dia = amt !== '0' ? `${amt}💎` : '';
+      const box = bx > 0 ? `📦${bx.toLocaleString('ko-KR')}` : '';
+      return <>{target}님에게 세금 {hl([dia, box].filter(Boolean).join(' · ') || '0💎', C.sky)}를 지급했습니다</>;
+    }
     case 'world_boss_loot':
       // 월드보스 전리품이 길드 세금에 들어옴(10-11) — 수금·분배와 같은 줄 모양.
       return <>월드보스 전리품이 길드 세금에 들어왔습니다 · {hl(`${Number(e.detail?.diamond ?? 0).toLocaleString('ko-KR')}💎 📦${Number(e.detail?.boxes ?? 0).toLocaleString('ko-KR')}`, C.sky)}</>;
