@@ -128,10 +128,11 @@ export interface ComposeV3Input {
  * 눈을 가리고(눈구멍은 어둡게) 입·턱은 드러낸다 — 얼굴 윤곽이 남아야 AI 검수 얼굴 기준점·크롭이 잡힌다.
  */
 const MASK_PLACEMENT: Record<string, { face: string; up: string }> = {
-  // 반가면은 '오른쪽 위 절반'만 적으면 생성기가 머리 옆(귀 쪽)에 붙였다(12-14 검증·실서비스 6장 중 2장) —
-  // 콧등·눈 위 정렬로 얼굴 정면 위치를 못 박는다.
+  // 반가면은 이름과 달리 실제 그림이 두 눈·이마·콧등을 덮고 한쪽만 턱까지 내려오는 비대칭 가면(입·턱 노출)이다.
+  // '오른쪽 위 절반'만 적으면 생성기가 머리 옆에 붙이거나 한쪽 눈만 가렸고, 비대칭을 적으면 한쪽 눈 반가면으로 돌아갔다
+  // (12-14 검증 3·4차) — 두 눈·이마·콧등을 덮는 모양만 적는다.
   phantom_half_mask: {
-    face: 'worn ON THE FRONT OF THE FACE like a real masquerade disguise: the mask sits across the middle of the face, its inner edge reaching the bridge of the nose, its eyehole lying directly over the right eye and dark and shadowed, covering the right eye, the right brow and the right cheekbone, the face seen head-on with the mask on it',
+    face: 'worn ON THE FACE like a real masquerade disguise: its smooth porcelain surface covers the whole forehead, both brows, both eye areas and the nose down to the nostrils; its two eyeholes are solid black empty openings filled with deep shadow; the lips and chin show below the mask, the face seen head-on with the mask on it',
     up: 'pushed up and worn at the side of the head above the right temple, tilted, the whole face clearly visible',
   },
   kingdom_masque_mask: {
@@ -144,11 +145,12 @@ const MASK_PLACEMENT: Record<string, { face: string; up: string }> = {
   },
 };
 
-function maskLine(accessoryKey: string | undefined): string {
+/** 가면 위치를 고른다(서버 RNG 반반). onFace면 눈 색 지시도 바꾼다 — '눈 색을 충실히'가 남으면 눈구멍 안에 눈이 그려졌다. */
+function pickMask(accessoryKey: string | undefined): { line: string; onFace: boolean } {
   const m = accessoryKey ? MASK_PLACEMENT[accessoryKey] : undefined;
-  if (!m) return '';
+  if (!m) return { line: '', onFace: false };
   const onFace = crypto.getRandomValues(new Uint32Array(1))[0]! % 2 === 0;
-  return ` MASK: the accessory mask is ${onFace ? m.face : m.up}. State this placement explicitly in the accessory sentence.`;
+  return { line: ` MASK: the accessory mask is ${onFace ? m.face : m.up}. State this placement explicitly in the accessory sentence.`, onFace };
 }
 
 /** Claude로 v3용 description 생성. 비전(스프라이트)+로어 아트디렉팅. 실패(빈 응답)는 throw. */
@@ -166,6 +168,7 @@ export async function composeV3Description(input: ComposeV3Input): Promise<strin
   // (날개꼴 칼→날개, 활대 큰 석궁→활 실측). 사전 값을 블록에 실어 프롬프트에 남게 한다.
   // 쌍무기 포즈(12-14): 포즈가 무기 묘사 뒤에 묻히면 생성기가 '양옆으로 내림'으로 되돌아갔다(검증 9장 중 5장) — 팔 자세를 앞에 둔다.
   const kind = weaponKindOf(input.weaponKey);
+  const mask = pickMask(input.accessoryKey);
   const content: Anthropic.MessageParam['content'] = [];
   for (const it of items) {
     const lore = it.lore ? `\nlore: ${it.lore}` : '';
@@ -175,9 +178,9 @@ export async function composeV3Description(input: ComposeV3Input): Promise<strin
   }
   content.push({
     type: 'text',
-    text: `Race: ${ap.race}. Hair: ${ap.hair} hair. Eyes: ${ap.eyeColor} glossy anime eyes — follow this iris color faithfully (it defines this character's identity). Expression: ${ap.expression}. Pose: ${ap.pose}.${kind?.pair ? ` ARM POSE UP FRONT: state this exact arm and hand position in the SECOND sentence, right after the proportion statement, naming what the right hand and the left hand each do and where each of the two weapons sits, then repeat it briefly when describing the weapons — the generator gives the most weight to what it reads first.` : ''} Reproduce the WEAPON faithfully and in high detail from its image, rendered LARGE and prominent, firmly gripped in a hand and clearly held, described part by part with its proportions relative to the body (if it is a matched pair, one in each hand, both fully drawn and IDENTICAL — same length, same shape, mirror twins).${
+    text: `Race: ${ap.race}. Hair: ${ap.hair} hair. ${mask.onFace ? 'Eyes: hidden behind the worn mask, whose eyeholes are solid black shadow; describe the face through the mask, the lips and chin.' : `Eyes: ${ap.eyeColor} glossy anime eyes — follow this iris color faithfully (it defines this character's identity).`} Expression: ${ap.expression}. Pose: ${ap.pose}.${kind?.pair ? ` ARM POSE UP FRONT: state this exact arm and hand position in the SECOND sentence, right after the proportion statement, naming what the right hand and the left hand each do and where each of the two weapons sits, then repeat it briefly when describing the weapons — the generator gives the most weight to what it reads first.` : ''} Reproduce the WEAPON faithfully and in high detail from its image, rendered LARGE and prominent, firmly gripped in a hand and clearly held, described part by part with its proportions relative to the body (if it is a matched pair, one in each hand, both fully drawn and IDENTICAL — same length, same shape, mirror twins).${
       kind ? ` Name the weapon by its TYPE early in the weapon sentence — write it as ${kind.noun} — so the weapon reads unmistakably as that kind of weapon held in the hand, and keep every decorative motif (feathers, wings, flames, crystals) as surface ornament on that weapon's own parts.` : ''
-    } Render the ARMOR and ACCESSORY so they stay clearly RECOGNIZABLE as the SAME items from their images — silhouette, main colors, signature ornaments — anime-styled and blended in, keeping each item's identity; keep a head-worn accessory (helmet, crown, headdress, horns) ON THE HEAD, and vary placement only for hand-or-belt pieces (a fan may sit in a free hand, at the belt or as an ornament); a shield sits on one forearm, or slung across the back when the weapon fills both hands. Draw diversity from the CHARACTER (race, hair, expression, pose, base clothing, color accents, mood) while keeping the items faithful. Keep the subject a good-looking young adult in their early twenties (about 20-24) with a fresh youthful early-twenties face, in strong Japanese anime style. Write the prompt richly detailed toward the ~1900-character budget with all three items fully described, using positive affirmative wording throughout.${maskLine(input.accessoryKey)}`,
+    } Render the ARMOR and ACCESSORY so they stay clearly RECOGNIZABLE as the SAME items from their images — silhouette, main colors, signature ornaments — anime-styled and blended in, keeping each item's identity; keep a head-worn accessory (helmet, crown, headdress, horns) ON THE HEAD, and vary placement only for hand-or-belt pieces (a fan may sit in a free hand, at the belt or as an ornament); a shield sits on one forearm, or slung across the back when the weapon fills both hands. Draw diversity from the CHARACTER (race, hair, expression, pose, base clothing, color accents, mood) while keeping the items faithful. Keep the subject a good-looking young adult in their early twenties (about 20-24) with a fresh youthful early-twenties face, in strong Japanese anime style. Write the prompt richly detailed toward the ~1900-character budget with all three items fully described, using positive affirmative wording throughout.${mask.line}`,
   });
 
   // 캐시 TTL 1시간(10-12 비용 점검): 잡 간격이 5분을 넘는 비율이 성별별 48%·90%라 5분 캐시는 호출마다 다시 쓰고 있었다(쓰기 1.25배). 1시간 캐시는 쓰기 2배지만 한 시간 안에 다음 잡이 오는 비율이 98%·69%.

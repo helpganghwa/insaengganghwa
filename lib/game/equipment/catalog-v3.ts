@@ -491,7 +491,7 @@ export const CATALOG_V3: CatalogItem[] = [
     "region": "왕국",
     "lore": "상아빛 반가면. 얼굴 위쪽을 가리고, 금빛 세공이 눈가를 따라 덩굴처럼 뻗는다. 한쪽엔 검은 술. 가면무도회에선 자정이 되면 다들 가면을 벗는다. 그런데 이 가면을 쓴 손님만은 끝까지 얼굴을 보인 적이 없다. 그러고는 다음 무도회 같은 자리에, 또 앉아 있었다.",
     "art": "a phantom's ornate half-mask of white porcelain and gold filigree — elegant, mysterious and iconic",
-    "wornDesc": "small white porcelain half-mask covering the upper right half of the face, gold scroll filigree, a black tassel on a gold chain at one side"
+    "wornDesc": "white porcelain masquerade mask with two eyeholes covering the forehead, both eyes and the nose bridge, one side sweeping down over the cheek to the jaw, mouth and chin left open, gold scroll filigree, a black tassel on a gold chain at the other side"
   },
   {
     "key": "valkyrie_winged_circlet",
