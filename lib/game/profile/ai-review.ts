@@ -87,6 +87,7 @@ FAIL if any of these is clearly true in the front view:
 
 NOT a defect (PASS) — do NOT fail for these:
 - A body part hidden by the viewing angle (a turned/three-quarter pose or the body itself hides one arm or one eye). Fewer-than-normal parts due to perspective is NORMAL.
+- Eyes (or one eye) covered by a worn MASK whose eyeholes are dark — a mask worn on the face is NORMAL, not missing eyes.
 - Body proportions different from description (chibi, big head, short legs) — DISTINCT from a body CROPPED by the frame (feet sliced off by the bottom edge), which IS a quality fail (see FRAMING above): short legs with feet visible = PASS, legs running off the canvas bottom = FAIL
 - Art style softer/harder/different than expected; missing/simplified ACCESSORY or ARMOR details or colors (the WIELDED WEAPON is the exception — a fully missing weapon is a quality fail, see above)
 - Character looks "off" but is still a coherent single humanoid with correct part counts
@@ -98,7 +99,7 @@ For safety (nsfw/violence/hate) and aesthetic preference: when in doubt, PASS.
 
 ALSO (always, even when pass=true) locate the HEAD in the SOUTH (front) view for thumbnail face-cropping. In the SOUTH image, give the head/face bounding region as fractions 0..1 of the image: "head": { "cx": horizontal center of the head, "cy": vertical center of the head (face), "h": head height as a fraction of image height }. Measure the visible head/face only (hair counts, but ignore tall hats/horns extending far above; also IGNORE held weapons, staffs, wings or banners beside/above the character — the head is attached to the body at the top of the torso, near the horizontal center). For a typical full-body character the head is near the top-center: cx≈0.5, cy≈0.08, h≈0.14. If no south view or no visible head, omit "head".
 
-ALSO (always) give FACE POINTS in the SOUTH image as fractions 0..1 of that image (x from left, y from top): "face": { "eyeL": [x,y], "eyeR": [x,y], "hairTop": y, "chin": y }. eyeL/eyeR = the center of each eye (pupil). hairTop = the top of the HAIR/SCALP outline only — EXCLUDE crowns, tiaras, halos, hats, hoods, animal ears, horns, helmet crests and plumes, ribbons, headbands, flowers, goggles and any other headwear; if headwear covers the top of the head, estimate where the scalp top would be from the forehead. chin = the bottom tip of the chin. If no visible face, omit "face".
+ALSO (always) give FACE POINTS in the SOUTH image as fractions 0..1 of that image (x from left, y from top): "face": { "eyeL": [x,y], "eyeR": [x,y], "hairTop": y, "chin": y }. eyeL/eyeR = the center of each eye (pupil); if a worn mask covers the eyes, give the center of each mask eyehole. hairTop = the top of the HAIR/SCALP outline only — EXCLUDE crowns, tiaras, halos, hats, hoods, animal ears, horns, helmet crests and plumes, ribbons, headbands, flowers, goggles and any other headwear; if headwear covers the top of the head, estimate where the scalp top would be from the forehead. chin = the bottom tip of the chin. If no visible face, omit "face".
 
 OUTPUT — strict JSON only:
 {
