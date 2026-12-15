@@ -10,12 +10,12 @@ import { join } from 'node:path';
 
 import { config } from 'dotenv';
 
-import { scriptKeyFor } from './pixellab-script-key';
+import { scriptKeyFor, scriptKeyLabel } from './pixellab-script-key';
 
 config({ path: '.env.local' });
 config({ path: '.env', override: false });
 
-const LABEL = 'key3' as const;
+const LABEL = scriptKeyLabel('key3'); // GEN_KEY=4 등으로 바꿀 수 있다(12-15 key3 소진 → 순록 2장은 key4)
 const PIX = 'https://api.pixellab.ai/v2';
 const SIZE = 256;
 const ROOT = process.cwd();

@@ -1798,5 +1798,13 @@
   "xm_deer_whip": {
     "key": "key3",
     "objectId": "c63df258-f3c4-4f23-bf25-13640015eb49"
+  },
+  "xm_deer_cape": {
+    "key": "key4",
+    "objectId": "caa5e69a-50b4-436c-b743-e8e2dd9649d2"
+  },
+  "xm_deer_antlers": {
+    "key": "key4",
+    "objectId": "f906887a-dd08-475d-9bf9-675003d17c53"
   }
 }
