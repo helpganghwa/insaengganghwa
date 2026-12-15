@@ -1878,5 +1878,49 @@
   "xm2_deer_hood": {
     "key": "key4",
     "objectId": "f651353c-ae07-49cf-b674-3f542e4d6934"
+  },
+  "xm3_santa_sack": {
+    "key": "key4",
+    "objectId": "ee1d04b7-6483-4b4a-8c80-656ba83f9f3e"
+  },
+  "xm3_santa_hat": {
+    "key": "key4",
+    "objectId": "0fdf8662-dba5-4af3-9e77-ca7a29c9aff6"
+  },
+  "xm3_santa_coat": {
+    "key": "key4",
+    "objectId": "8b265738-eeec-436e-856d-0b56adea7491"
+  },
+  "xm3_appr_hammer": {
+    "key": "key4",
+    "objectId": "24b48e97-4bb0-4fde-a1da-3af7091d2f3e"
+  },
+  "xm3_ginger_lance": {
+    "key": "key4",
+    "objectId": "c5c24af3-1ec2-40ab-9915-631a5fe26d23"
+  },
+  "xm3_ginger_dress": {
+    "key": "key4",
+    "objectId": "978fa495-88f1-4b18-91a5-9eb1f342b8ff"
+  },
+  "xm3_ginger_pin": {
+    "key": "key4",
+    "objectId": "5a382f72-2da8-41e1-aed0-e4ff7324c30f"
+  },
+  "xm3_snow_coat": {
+    "key": "key4",
+    "objectId": "f09c9d2b-2b41-40c0-8efb-3ce32fe3c357"
+  },
+  "xm3_snow_tophat": {
+    "key": "key4",
+    "objectId": "3863344f-9574-482c-ba0f-a7c2c71774f0"
+  },
+  "xm3_deer_suit": {
+    "key": "key4",
+    "objectId": "75ea316c-642d-490e-bdac-edef2a4c1c91"
+  },
+  "xm3_deer_antlers": {
+    "key": "key4",
+    "objectId": "8192c493-c6d5-43eb-801e-a696d057234b"
   }
 }
