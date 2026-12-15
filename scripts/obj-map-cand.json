@@ -1734,5 +1734,69 @@
   "hw9_smith_kerchief": {
     "key": "key3",
     "objectId": "8a6707ab-0a53-440d-b32c-4349980d4cb1"
+  },
+  "xm_santa_hat": {
+    "key": "key3",
+    "objectId": "3ef68faa-5e5e-442e-a9e5-e676da6e94d0"
+  },
+  "xm_santa_coat": {
+    "key": "key3",
+    "objectId": "12e86ea0-83a0-4de8-b2ae-c66d30d723d6"
+  },
+  "xm_appr_sack": {
+    "key": "key3",
+    "objectId": "0597b4c4-2c02-4e50-9b02-29c1b4883620"
+  },
+  "xm_santa_staff": {
+    "key": "key3",
+    "objectId": "3d79f7f8-a092-4dbc-ac39-8d15c6d9c55b"
+  },
+  "xm_appr_coat": {
+    "key": "key3",
+    "objectId": "4b542ff6-4b4b-470f-b856-49724a6ae6e0"
+  },
+  "xm_appr_list": {
+    "key": "key3",
+    "objectId": "dd8545d6-4d5c-4c29-a433-2ebb10a6d9e7"
+  },
+  "xm_ginger_cane": {
+    "key": "key3",
+    "objectId": "ee1d7778-5b98-4ccb-8051-3cf8f853c6fb"
+  },
+  "xm_ginger_dress": {
+    "key": "key3",
+    "objectId": "3f1ee59f-aa02-4ff0-bd31-a65a60e32fe3"
+  },
+  "xm_ginger_house": {
+    "key": "key3",
+    "objectId": "ad57b3a0-cf17-4082-b201-bcd1465a17b2"
+  },
+  "xm_snow_broom": {
+    "key": "key3",
+    "objectId": "01f8abca-8226-45ce-b8d0-2900db45dd13"
+  },
+  "xm_snow_coat": {
+    "key": "key3",
+    "objectId": "312e82aa-6cbb-4c6a-a48c-4fbe221534b4"
+  },
+  "xm_snow_bucket": {
+    "key": "key3",
+    "objectId": "13f9017f-2841-4343-90be-27ba4ef6bf0e"
+  },
+  "xm_tree_staff": {
+    "key": "key3",
+    "objectId": "ee5f74c0-20fe-4eb3-9236-0e3e727a7927"
+  },
+  "xm_tree_dress": {
+    "key": "key3",
+    "objectId": "99c03af0-8e85-4ef9-84a6-21f21447d2bf"
+  },
+  "xm_tree_wreath": {
+    "key": "key3",
+    "objectId": "32dbe184-de13-4b97-b5a9-e313ee927d0c"
+  },
+  "xm_deer_whip": {
+    "key": "key3",
+    "objectId": "c63df258-f3c4-4f23-bf25-13640015eb49"
   }
 }
