@@ -29,5 +29,6 @@ export * from './leaderboard'; // §21 리더보드 사전계산 스냅샷 (cron
 export * from './points';
 export * from './chuseok'; // §22 한가위 이벤트 — 송편(강화 성공 적립), 0213
 export * from './halloween'; // §22 할로윈 이벤트 — 사탕(강화 성공 적립)·대회 결과, 0247
+export * from './christmas'; // 크리스마스 이벤트 — 장식볼(강화 성공 적립)·대회 결과, 0263
 export * from './milestone-firsts';
 export * from './world-boss'; // §23 월드보스(0228·0229) — WORLD-BOSS.md. ⚠ 마이그레이션 미적용 시 inert // §13 최초 이정표 기록(0218) — 서버·이정표별 첫 세 사람

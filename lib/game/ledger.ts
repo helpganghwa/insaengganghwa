@@ -37,6 +37,10 @@ export type LedgerReason =
   | 'halloween_ladder'
   /** 할로윈 사탕 교환(다이아 상품) — ref=ex:<uuid>. */
   | 'halloween_exchange'
+  /** 크리스마스 장식볼 도달 보상(2026-12) — ref=step:<n>. */
+  | 'christmas_ladder'
+  /** 크리스마스 장식볼 교환(다이아 상품) — ref=ex:<uuid>. */
+  | 'christmas_exchange'
   /** 상점 무료 수령(일일/주간/월간). */
   | 'shop_free'
   /** 결제 상품 지급 — ref=주문 id. */

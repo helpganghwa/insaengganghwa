@@ -19,6 +19,7 @@ export type RlBucket =
   | 'enhance'
   | 'chuseok'
   | 'halloween'
+  | 'christmas'
   | 'enhanceCancel'
   | 'enhancePreset'
   | 'expedition'
@@ -68,6 +69,7 @@ const WINDOWS: Record<RlBucket, [limit: number, window: `${number} s`]> = {
   challenge: [40, '10 s'],
   chuseok: [30, '10 s'],
   halloween: [30, '10 s'],
+  christmas: [30, '10 s'],
   battlepass: [20, '10 s'],
   friend: [20, '10 s'], // 검색·요청·수락 스팸 방어
   guild: [20, '10 s'], // 기부·배치·가입·문양생성 자동화 방어

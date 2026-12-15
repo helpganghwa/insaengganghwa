@@ -10,6 +10,7 @@ import {
 import { accrueResidenceTax } from '@/lib/game/guild/tax';
 import { accrueSongpyeon } from '@/lib/game/chuseok/songpyeon';
 import { accrueCandy } from '@/lib/game/halloween/candy';
+import { accrueOrnament } from '@/lib/game/christmas/ornament';
 import { grantEnhanceMomentTitles } from '@/lib/game/titles/event-grants';
 import { grantEquipmentTitles } from '@/lib/game/titles/equipment-titles';
 import { recordError } from '@/lib/ops/record-error';
@@ -278,6 +279,17 @@ export async function applyEnhancePostEffects(r: ResolveResult): Promise<void> {
       console.error(`[enhance.resolve] 사탕 적립 실패 job=${String(r.jobId)} user=${userId} server=${serverId} level=${toLevel} at=${postAt.toISOString()}`, e);
       try {
         await recordError({ kind: 'halloween-accrue', message: `job=${String(r.jobId)} user=${userId} server=${serverId} level=${toLevel} ${(e as Error)?.message ?? ''}` });
+      } catch {
+        // 기록 실패는 무시.
+      }
+    }
+    // 크리스마스 장식볼(2026-12, lib/game/christmas) — 사탕과 같은 적립식. 기간 밖이면 0(쿼리 없음).
+    try {
+      await accrueOrnament({ userId, serverId, jobId: r.jobId, level: toLevel, at: postAt });
+    } catch (e) {
+      console.error(`[enhance.resolve] 장식볼 적립 실패 job=${String(r.jobId)} user=${userId} server=${serverId} level=${toLevel} at=${postAt.toISOString()}`, e);
+      try {
+        await recordError({ kind: 'christmas-accrue', message: `job=${String(r.jobId)} user=${userId} server=${serverId} level=${toLevel} ${(e as Error)?.message ?? ''}` });
       } catch {
         // 기록 실패는 무시.
       }

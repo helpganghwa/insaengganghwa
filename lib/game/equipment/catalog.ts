@@ -81,5 +81,6 @@ import { CATALOG_V4 } from './catalog-v4';
 import { CATALOG_V5 } from './catalog-v5';
 import { CATALOG_V6 } from './catalog-v6';
 import { CATALOG_V7 } from './catalog-v7';
+import { CATALOG_V8 } from './catalog-v8';
 
-export const CATALOG_ITEMS: CatalogItem[] = [...CATALOG_V3, ...CATALOG_V2_LIVE, ...CATALOG_V4, ...CATALOG_V5, ...CATALOG_V6, ...CATALOG_V7];
+export const CATALOG_ITEMS: CatalogItem[] = [...CATALOG_V3, ...CATALOG_V2_LIVE, ...CATALOG_V4, ...CATALOG_V5, ...CATALOG_V6, ...CATALOG_V7, ...CATALOG_V8];

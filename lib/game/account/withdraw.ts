@@ -79,6 +79,10 @@ export const WITHDRAW_PRESERVED: Record<string, string> = {
   halloween_candy: '할로윈 사탕 지갑(0247) — 원장 캐시, 이벤트 종료 뒤 일괄 정리. 순위·수령은 withdrawn_at으로 이미 제외',
   halloween_candy_ledger: '할로윈 사탕 원장(0247) — 강화 성공 적립·교환 감사 기록, 이벤트 종료 뒤 일괄 정리',
   halloween_candy_claims: '할로윈 사탕 도달 보상 수령 기록(0247) — 재가입 재수령 방지(이벤트 한정)',
+  christmas_contest_results: '크리스마스 강화 대회 정산 결과(0263) — 확정 순위 기록, 탈퇴자는 화면에 "(탈퇴)"로 표시',
+  christmas_ornament: '크리스마스 장식볼 지갑(0263) — 원장 캐시, 이벤트 종료 뒤 일괄 정리. 순위·수령은 withdrawn_at으로 이미 제외',
+  christmas_ornament_ledger: '크리스마스 장식볼 원장(0263) — 강화 성공 적립·교환 감사 기록, 이벤트 종료 뒤 일괄 정리',
+  christmas_ornament_claims: '크리스마스 장식볼 도달 보상 수령 기록(0263) — 재가입 재수령 방지(이벤트 한정)',
 };
 
 export async function withdrawAccount(userId: string): Promise<void> {

@@ -300,6 +300,10 @@ export const ASSET_VERSIONS: Record<string, string> = {
   "/sprites/halloween/pumpkin-node.png": "7050ee81",
   "/sprites/halloween/banner-contest.png": "0952b7e3",
   "/sprites/halloween/banner-candy.png": "0cdeceb7",
+  "/sprites/christmas/tree-node.png": "7050ee81",
+  "/sprites/christmas/banner-ornament.png": "0cdeceb7",
+  "/sprites/christmas/ornament.png": "b8fec916",
+  "/sprites/christmas/banner-contest.png": "0952b7e3",
   "/og/og-8.png": "a7340279",
   "/og/og-6.png": "7496bf44",
   "/og/og-7.png": "f2f0644d",
@@ -314,6 +318,6 @@ export const ASSET_VERSIONS: Record<string, string> = {
   "/og/raid/dragon_west.png": "bde7ad86",
   "/og/og-3.png": "f9e55cce",
   "/og/og-2.png": "cf937c31",
-  "/sprites/atlas.webp": "c076364b",
-  "/sprites/atlas-128.webp": "695490c6"
+  "/sprites/atlas.webp": "f6cd367e",
+  "/sprites/atlas-128.webp": "98fe9b6c"
 };
