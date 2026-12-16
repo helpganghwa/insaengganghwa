@@ -5550,7 +5550,7 @@ export const TITLE_DEFS: TitleDef[] = [
  {
   code: "xmas26_orn1",
   kind: "permanent",
-  label: "(임시)장식볼1",
+  label: "첫눈 오는 밤",
   hidden: false,
   cat: "크리스마스",
   style: {
@@ -5561,7 +5561,7 @@ export const TITLE_DEFS: TitleDef[] = [
  {
   code: "xmas26_orn2",
   kind: "permanent",
-  label: "(임시)장식볼2",
+  label: "산타클로스",
   hidden: false,
   cat: "크리스마스",
   style: {
@@ -5572,7 +5572,7 @@ export const TITLE_DEFS: TitleDef[] = [
  {
   code: "xmas26_rank3",
   kind: "permanent",
-  label: "(임시)순위3",
+  label: "CHRISTMAS",
   hidden: false,
   cat: "크리스마스",
   style: {
@@ -5583,7 +5583,7 @@ export const TITLE_DEFS: TitleDef[] = [
  {
   code: "xmas26_rank2",
   kind: "permanent",
-  label: "(임시)순위2",
+  label: "WINTER",
   hidden: false,
   cat: "크리스마스",
   style: {
@@ -5594,7 +5594,7 @@ export const TITLE_DEFS: TitleDef[] = [
  {
   code: "xmas26_rank1",
   kind: "permanent",
-  label: "(임시)순위1",
+  label: "POLARIS",
   hidden: false,
   cat: "크리스마스",
   style: {
