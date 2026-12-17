@@ -26,7 +26,7 @@ export function ChristmasBanner({ claimable, phase }: { claimable: number; phase
   }, []);
   const hot = claimable > 0;
   const href = hot ? '/event/christmas?tab=ornament' : '/event/christmas';
-  // 배경(2026-10-27 확정, pixflux 384×128): (임시: 할로윈 그림 복사) 평소 대회 배경, 받을 보상이 있으면 장식볼 배경.
+  // 배경(2026-10-27 확정, pixflux 384×128): 평소 대회 배경(12-17 확정: 마을 광장 트리), 받을 보상이 있으면 장식볼 배경.
   const bg = hot ? '/sprites/christmas/banner-ornament.png' : '/sprites/christmas/banner-contest.png';
   const right =
     hot ? '받기' : phase === 'accrue' && !(now !== null && CHRISTMAS_ACCRUE_END_MS - now <= 0) ? (now === null ? '' : fmtLeft(CHRISTMAS_ACCRUE_END_MS - now)) : `${CHRISTMAS_ACCRUE_END_LABEL} 확정`;

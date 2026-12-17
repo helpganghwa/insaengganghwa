@@ -33,7 +33,7 @@ export type XmasCand = {
   tone: 'grand' | 'costume';
   concept: string;
   art: string;
-  batch: 1 | 2 | 3;
+  batch: 1 | 2 | 3 | 4;
 };
 
 const TAIL_GRAND: Record<Slot, string> = {
@@ -52,6 +52,13 @@ const TAIL_COSTUME: Record<Slot, string> = {
   accessory: 'a beautiful clean fantasy anime RPG gacha-game Christmas costume item, cute and festive, a single isolated object on a plain flat empty background, pixel art',
 };
 
+// 4차(12-17): 사용자 '실제 의상 같다 → 게임 아바타 코스튬처럼 예쁘고 멋있게'. 산타는 산타 그대로, 표현만 게임식(또렷한 실루엣·큰 포인트·채도·굵은 외곽선·광택, 천 주름·질감 묘사 덜기).
+const TAIL_GAME: Record<Slot, string> = {
+  weapon: 'a stylized mobile game avatar costume weapon, cute and stunning, simple bold readable silhouette, oversized charming details, vibrant saturated festive colors, bold clean dark outline, glossy highlights, cel shaded, not realistic, a single isolated object on a plain flat empty background, large, pixel art',
+  armor: 'a stylized mobile game avatar costume outfit, cute and stunning, shown as the worn outfit on its own with no head and no neck, a slim full-length figure with stylish game proportions, simple bold readable silhouette, oversized charming details, vibrant saturated festive colors, bold clean dark outline, glossy highlights, cel shaded, not realistic, a single isolated object on a plain flat empty background, pixel art',
+  accessory: 'a stylized mobile game avatar costume accessory, cute and stunning, simple bold readable silhouette, oversized charming details, vibrant saturated festive colors, bold clean dark outline, glossy highlights, cel shaded, not realistic, a single isolated object on a plain flat empty background, pixel art',
+};
+
 export const SET_NAME: Record<XmasCand['set'], string> = {
   santa: '산타클로스',
   apprentice: '산타 견습생',
@@ -62,6 +69,60 @@ export const SET_NAME: Record<XmasCand['set'], string> = {
 };
 
 export const CANDIDATES: XmasCand[] = [
+  { key: 'xm4_santa_sack', nameKo: '산타의 선물 자루', set: 'santa', slot: 'weapon', tone: 'grand', batch: 4,
+    concept: '산타 선물 자루 무기, 큰 금 리본',
+    art: "a big round red Santa gift sack with white fur trim and a big gold ribbon bow, colorful presents peeking out, held by a long gold cord, clearly a held sack weapon, diagonal" },
+  { key: 'xm4_santa_coat', nameKo: '산타클로스 코스튬', set: 'santa', slot: 'armor', tone: 'grand', batch: 4,
+    concept: '산타 코스튬, 흰 털 테두리, 금 버클',
+    art: "a classic Santa Claus costume: a red coat with thick white fur trim, a wide black belt with a big shiny gold buckle, red pants, black boots, white gloves" },
+  { key: 'xm4_santa_hat', nameKo: '산타 모자', set: 'santa', slot: 'accessory', tone: 'grand', batch: 4,
+    concept: '산타 모자, 큰 털방울',
+    art: "a classic red Santa hat with a thick white fur brim and a big fluffy white pompom on the bent tip, a little gold bell" },
+  { key: 'xm4_appr_hammer', nameKo: '선물 상자 망치', set: 'apprentice', slot: 'weapon', tone: 'costume', batch: 4,
+    concept: '사탕 줄무늬 자루, 선물 상자 머리',
+    art: "a toy hammer with a red and white candy-striped handle and a head shaped like a red gift box with a big gold bow, clearly a held hammer weapon, diagonal" },
+  { key: 'xm4_appr_dress', nameKo: '산타 견습생 원피스', set: 'apprentice', slot: 'armor', tone: 'costume', batch: 4,
+    concept: '털 테두리 빨간 원피스, 짧은 망토, 줄무늬 스타킹',
+    art: "a cute Santa girl costume: a short red dress with white fur trim, a little red capelet with a fur-trimmed hood, a black belt with a gold buckle, red and white striped stockings, red fur-cuffed boots" },
+  { key: 'xm4_appr_minihat', nameKo: '꼬마 산타 모자 머리띠', set: 'apprentice', slot: 'accessory', tone: 'costume', batch: 4,
+    concept: '머리띠 위 작은 산타 모자',
+    art: "a headband with a tiny tilted red Santa hat with a white fur brim and pompom, a small gold bell" },
+  { key: 'xm4_ginger_lance', nameKo: '사탕 지팡이 창', set: 'ginger', slot: 'weapon', tone: 'costume', batch: 4,
+    concept: '빨강 흰 사탕 지팡이 창, 쿠키 장식',
+    art: "a long spear whose shaft is a red and white striped candy cane, a gingerbread man cookie charm and a green ribbon near the tip, clearly a held spear weapon, diagonal" },
+  { key: 'xm4_ginger_dress', nameKo: '진저브레드 쿠키 드레스', set: 'ginger', slot: 'armor', tone: 'costume', batch: 4,
+    concept: '쿠키색 드레스, 흰 아이싱 테두리, 젤리 단추',
+    art: "a cute gingerbread cookie costume dress: cookie brown dress with wavy white icing trim, three gumdrop buttons, a little cream apron, striped stockings" },
+  { key: 'xm4_ginger_pin', nameKo: '진저브레드 리본 머리핀', set: 'ginger', slot: 'accessory', tone: 'costume', batch: 4,
+    concept: '진저브레드맨 쿠키 달린 빨간 리본',
+    art: "a big red ribbon hair bow with a smiling gingerbread man cookie in the center, white icing details, a tiny candy cane" },
+  { key: 'xm4_snow_twig', nameKo: '눈사람 나뭇가지 팔', set: 'snow', slot: 'weapon', tone: 'costume', batch: 4,
+    concept: '나뭇가지 지팡이, 끝에 빨간 털장갑',
+    art: "a long forked brown twig staff with a red knitted mitten on the end and a little snow on the branches, clearly a held staff weapon, diagonal" },
+  { key: 'xm4_snow_coat', nameKo: '눈사람 코트', set: 'snow', slot: 'armor', tone: 'costume', batch: 4,
+    concept: '흰 털 코트, 숯 단추, 줄무늬 목도리',
+    art: "a cute snowman costume: a puffy white coat with three black coal buttons, a red and green striped knitted scarf, white boots" },
+  { key: 'xm4_snow_tophat', nameKo: '눈사람 실크햇', set: 'snow', slot: 'accessory', tone: 'costume', batch: 4,
+    concept: '작은 검은 실크햇, 빨간 띠, 당근',
+    art: "a small black top hat with a red band, a sprig of holly and a tiny carrot on the side, a little snow on the brim" },
+  { key: 'xm4_tree_star', nameKo: '전구 별 지팡이', set: 'tree', slot: 'weapon', tone: 'costume', batch: 4,
+    concept: '큰 금별 머리, 전구 감은 초록 지팡이',
+    art: "a magic wand staff with a big shining gold star on top, a green shaft wrapped in a spiral of colorful lights, clearly a held staff weapon, diagonal" },
+  { key: 'xm4_tree_dress', nameKo: '크리스마스 트리 드레스', set: 'tree', slot: 'armor', tone: 'costume', batch: 4,
+    concept: '층진 초록 트리 드레스, 장식볼, 금줄',
+    art: "a cute Christmas tree costume dress: a tiered green dress shaped like a tree, decorated with colorful ornament balls, gold tinsel garland and little lights" },
+  { key: 'xm4_tree_topper', nameKo: '트리 별 머리띠', set: 'tree', slot: 'accessory', tone: 'costume', batch: 4,
+    concept: '금별 머리띠, 호랑가시',
+    art: "a headband with a big shining gold star on top and holly leaves with red berries at the sides" },
+  { key: 'xm4_deer_lantern', nameKo: '빨간 코 등불 지팡이', set: 'reindeer', slot: 'weapon', tone: 'costume', batch: 4,
+    concept: '순록 뿔 갈래 지팡이 끝에 빨간 등불',
+    art: "a wooden staff with a small antler fork at the top holding a glowing red round lantern, a gold jingle bell, clearly a held staff weapon, diagonal" },
+  { key: 'xm4_deer_suit', nameKo: '순록 코스튬', set: 'reindeer', slot: 'armor', tone: 'costume', batch: 4,
+    concept: '갈색 순록 털옷, 흰 털 배, 방울 목걸이',
+    art: "a cute reindeer costume: a fluffy brown fur outfit with a cream belly patch, a red collar with a big gold jingle bell, brown hoof boots and mittens" },
+  { key: 'xm4_deer_antlers', nameKo: '순록 뿔 머리띠', set: 'reindeer', slot: 'accessory', tone: 'costume', batch: 4,
+    concept: '순록 뿔 머리띠, 작은 귀, 빨간 방울',
+    art: "a reindeer antler headband with two brown antlers, small fluffy ears and a red pompom, a holly sprig" },
   // 2차(12-15): "크리스마스 코스튬 느낌이 확실히" — 장신구=분장 머리, 갑옷=전신 코스튬, 무기=캐릭터 소품.
   { key: 'xm3_santa_sack', nameKo: '금실 수놓은 선물 자루', set: 'santa', slot: 'weapon', tone: 'grand', batch: 3,
     concept: '진홍 벨벳 선물 자루, 금실 별 자수, 흰 털 테두리, 리본 상자가 살짝, 긴 금빛 끈',
@@ -120,7 +181,7 @@ export const CANDIDATES: XmasCand[] = [
 ];
 
 export function promptOf(c: XmasCand): string {
-  const tail = (c.batch === 3 ? TAIL_PRETTY : c.tone === 'grand' ? TAIL_GRAND : TAIL_COSTUME)[c.slot];
+  const tail = (c.batch === 4 ? TAIL_GAME : c.batch === 3 ? TAIL_PRETTY : c.tone === 'grand' ? TAIL_GRAND : TAIL_COSTUME)[c.slot];
   return `${c.art}, ${tail}`;
 }
 

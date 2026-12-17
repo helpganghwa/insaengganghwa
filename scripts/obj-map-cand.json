@@ -1922,5 +1922,77 @@
   "xm3_deer_antlers": {
     "key": "key4",
     "objectId": "8192c493-c6d5-43eb-801e-a696d057234b"
+  },
+  "xm4_santa_sack": {
+    "key": "key1",
+    "objectId": "79b09ee6-3117-43b9-bced-0084995816db"
+  },
+  "xm4_santa_coat": {
+    "key": "key1",
+    "objectId": "3977f045-f8ae-45f3-8b87-1df7795499a5"
+  },
+  "xm4_santa_hat": {
+    "key": "key1",
+    "objectId": "906240d1-ae03-48a4-afea-8a54d7a08c75"
+  },
+  "xm4_appr_hammer": {
+    "key": "key1",
+    "objectId": "1486f685-e151-458b-b748-e263a1188f6a"
+  },
+  "xm4_appr_dress": {
+    "key": "key1",
+    "objectId": "39e4322a-d1e1-46dd-8399-72af5f8accc6"
+  },
+  "xm4_appr_minihat": {
+    "key": "key1",
+    "objectId": "391cc95f-21cb-4eb7-8234-73393c204431"
+  },
+  "xm4_ginger_lance": {
+    "key": "key1",
+    "objectId": "dfa45510-a2db-40ff-96c5-1dfd2723850a"
+  },
+  "xm4_ginger_dress": {
+    "key": "key1",
+    "objectId": "624543ea-0ed4-4711-92ed-6d41f640c291"
+  },
+  "xm4_ginger_pin": {
+    "key": "key1",
+    "objectId": "a424f187-5ad1-4db1-8301-39eda7a82c41"
+  },
+  "xm4_snow_twig": {
+    "key": "key1",
+    "objectId": "d4fe9b38-c84c-4e74-92e8-74d57ea287a3"
+  },
+  "xm4_snow_coat": {
+    "key": "key1",
+    "objectId": "2f38184c-bd49-4cd1-89e1-f3683067215a"
+  },
+  "xm4_snow_tophat": {
+    "key": "key1",
+    "objectId": "f8827092-8728-43d3-9eed-1339c325d6e4"
+  },
+  "xm4_tree_star": {
+    "key": "key1",
+    "objectId": "0cd6cf2c-753d-4af7-bf54-f5dedb98a3da"
+  },
+  "xm4_tree_dress": {
+    "key": "key1",
+    "objectId": "0fa0b9e2-f391-4a56-9212-f6f5933435f2"
+  },
+  "xm4_tree_topper": {
+    "key": "key1",
+    "objectId": "e47908bb-0d27-4a46-a3a5-ae02c25a482c"
+  },
+  "xm4_deer_lantern": {
+    "key": "key1",
+    "objectId": "168ddf8a-dde3-49da-bde1-70ce4b09e765"
+  },
+  "xm4_deer_suit": {
+    "key": "key1",
+    "objectId": "ed95e0fe-7be1-4c1e-8c7f-4916a37fd8e2"
+  },
+  "xm4_deer_antlers": {
+    "key": "key1",
+    "objectId": "db0819b2-5f39-42e1-ac71-157c1a6ddd33"
   }
 }
