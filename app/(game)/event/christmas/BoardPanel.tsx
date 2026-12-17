@@ -1,0 +1,833 @@
+'use client';
+
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+
+import { useDiamondActions } from '@/components/DiamondContext';
+import { ModalShell } from '@/components/ModalShell';
+import { ModalButton, ModalLayout } from '@/components/ModalLayout';
+import { useResourceToast } from '@/components/ResourceToast';
+import { assetUrl } from '@/lib/asset-versions';
+import { MILEAGE_PER_MELEE_POINT } from '@/lib/game/balance';
+import type { BoardOverview, BoardRollResult, BoardRollRow } from '@/lib/game/christmas/board';
+import {
+  BOARD_BUY_POINT_PRICES,
+  BOARD_CARDS,
+  BOARD_GIFTS,
+  BOARD_MILESTONES,
+  BOARD_MULTI,
+  BOARD_SIZE,
+  BOARD_SOCK,
+  BOARD_SOCK_STEP,
+  BOARD_TILES,
+  boardLapOrnament,
+  nextBoardMilestone,
+} from '@/lib/game/christmas/board-config';
+import type { BoardEvent } from '@/lib/game/christmas/board-engine';
+import { CHRISTMAS_ACCRUE_END_LABEL } from '@/lib/game/christmas/config';
+
+import { buyBoardDiceAction, claimBoardDiceAction, rollBoardAction } from './actions';
+import s from './board.module.css';
+import { BOARD_IMG, cardLabel, describeRoll, n, tileIcon, tileInfo, tileTag, type LogPart } from './board-view';
+
+/**
+ * 성탄 보드 탭(12-17 시안 H2 + G 확정). 결과는 서버가 한 번에 정하고(rollBoardAction), 이 화면은 이벤트 목록을 순서대로 재생만 한다.
+ * 한 번 굴리기는 주사위·이동·보상 카드·날아가기를 다 보여 주고, 5·10번은 빠르게 이동만 보여 준 뒤 요약 팝업을 띄운다.
+ */
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** 칸 번호 → 7×7 격자 [행, 열]. 0번(출발)은 오른쪽 아래, 시계 방향. */
+function cell(i: number): [number, number] {
+  if (i <= 6) return [7, 7 - i];
+  if (i <= 12) return [7 - (i - 6), 1];
+  if (i <= 18) return [1, 1 + (i - 12)];
+  return [1 + (i - 18), 7];
+}
+
+const PIPS: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
+const FACE: Record<number, [number, number]> = { 1: [0, 0], 6: [0, 180], 3: [0, -90], 4: [0, 90], 2: [-90, 0], 5: [90, 0] };
+
+type LogRow = { no: number; die: number; parts: LogPart[] };
+type Reward = { kind: '' | 'tax' | 'card'; img?: string; emoji?: string; big: string; label: string };
+type Popup = 'tot' | 'get' | 'log' | 'info' | null;
+
+const toRow = (r: BoardRollRow): LogRow => ({ no: r.no, die: r.die, parts: describeRoll(r.events) });
+
+const KC: Record<LogPart['k'], string> = {
+  lap: 'font-bold text-[#9a5b00]',
+  tax: 'text-[#1f6b34]',
+  card: 'text-[#a3281c]',
+  move: 'text-[#2a5d8f]',
+  reward: 'text-[#3b2412]',
+  none: 'text-[#8a6a45]',
+};
+
+function Img({ k, className = '' }: { k: string; className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={assetUrl(BOARD_IMG(k))} alt="" aria-hidden draggable={false} className={`${s.px} ${className}`} />;
+}
+
+function LogLine({ r }: { r: LogRow }) {
+  return (
+    <div className="flex items-center gap-2 border-b border-[#3b2412]/10 py-1 text-[12px] last:border-0">
+      <span className="w-8 flex-none text-[10.5px] tabular-nums text-[#8a6a45]">{r.no}회</span>
+      <span className="inline-flex h-5 w-5 flex-none items-center justify-center rounded bg-[#b3261e] text-[11px] font-black text-white">{r.die}</span>
+      <span className="min-w-0 flex-1 truncate">
+        {r.parts.map((p, i) => (
+          <span key={i}>
+            {i > 0 && <span className="text-[#8a6a45]"> · </span>}
+            <span className={KC[p.k]}>{p.t}</span>
+          </span>
+        ))}
+      </span>
+    </div>
+  );
+}
+
+export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; onDiceChange?: (dice: number, claimable: number) => void }) {
+  const { showError, showHeaderToast } = useResourceToast();
+  const { optimisticAdjust } = useDiamondActions();
+
+  const [ov, setOv] = useState(initial);
+  const [pos, setPos] = useState(initial.state.pos);
+  const [lap, setLap] = useState(initial.state.lap);
+  const [sock, setSock] = useState(initial.state.sock);
+  const [dice, setDice] = useState(initial.dice);
+  const [rows, setRows] = useState<LogRow[]>(() => initial.recent.map(toRow));
+  const [busy, setBusy] = useState(false);
+  const [mult, setMult] = useState(1);
+  const [popup, setPopup] = useState<Popup>(null);
+  const [summary, setSummary] = useState<{ times: number; r: BoardRollResult } | null>(null);
+  const [dim, setDim] = useState(false);
+  const [dieShow, setDieShow] = useState(false);
+  const [dieToss, setDieToss] = useState(0);
+  const [cubeT, setCubeT] = useState({ t: 'rotateX(0deg) rotateY(0deg)', d: '.9s' });
+  const [big, setBig] = useState<{ v: number; k: number } | null>(null);
+  const [reward, setReward] = useState<Reward | null>(null);
+  const [gift, setGift] = useState<(() => void) | null>(null);
+  const [hidePawn, setHidePawn] = useState(false);
+  const [bumpKey, setBumpKey] = useState(0);
+  const [pawnBox, setPawnBox] = useState<{ left: number; top: number; size: number; flip: boolean } | null>(null);
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
+  const centerRef = useRef<HTMLDivElement>(null);
+  const totRef = useRef<HTMLButtonElement>(null);
+  const logRef = useRef<HTMLDivElement>(null);
+  const tileRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const spin = useRef({ x: 0, y: 0 });
+  const posRef = useRef(initial.state.pos);
+  const pawnRef = useRef<HTMLDivElement>(null);
+  const dirRef = useRef(-1);
+  const alive = useRef(true);
+  const reduced = useRef(false);
+
+  useEffect(() => {
+    alive.current = true;
+    reduced.current = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+
+  const live = ov.phase === 'accrue';
+  const claimable = ov.tasks.filter((t) => t.done && !t.claimed).length;
+  useEffect(() => {
+    onDiceChange?.(dice, live ? claimable : 0);
+  }, [dice, claimable, live, onDiceChange]);
+
+  // 말 위치 — 칸 요소의 실제 위치에서 계산(화면 폭이 바뀌어도 맞게).
+  const place = useCallback(() => {
+    const el = tileRefs.current[pos];
+    if (!el) return;
+    if (pos > 0 && pos < 6) dirRef.current = -1;
+    else if (pos > 12 && pos < 18) dirRef.current = 1;
+    const size = Math.round(el.offsetWidth * 1.12);
+    setPawnBox({ left: el.offsetLeft + el.offsetWidth / 2 - size / 2, top: el.offsetTop + el.offsetHeight / 2 - size * 0.74, size, flip: dirRef.current < 0 });
+  }, [pos]);
+  useLayoutEffect(() => {
+    place();
+  }, [place]);
+  useEffect(() => {
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [place]);
+
+  useEffect(() => {
+    if (logRef.current) logRef.current.scrollTop = 1e5;
+  }, [rows]);
+
+  // ─── 연출 ───────────────────────────────────────────
+  const throwDie = async (v: number, fast: boolean) => {
+    setDim(true);
+    setDieShow(true);
+    setDieToss((k) => k + 1);
+    spin.current.x += 720 + 360 * (v % 2);
+    spin.current.y += 720;
+    const [fx, fy] = FACE[v]!;
+    setCubeT({ t: `rotateX(${spin.current.x - (spin.current.x % 360) + fx}deg) rotateY(${spin.current.y - (spin.current.y % 360) + fy}deg)`, d: fast ? '.35s' : '.9s' });
+    await sleep(fast ? 380 : 950);
+    if (!fast) setBig({ v, k: Date.now() });
+    await sleep(fast ? 80 : 420);
+    setDieShow(false);
+    setDim(false);
+  };
+
+  const showReward = async (rw: Reward) => {
+    setDim(true);
+    setReward(rw);
+    await sleep(780);
+    setReward(null);
+    setDim(false);
+    await sleep(160);
+  };
+
+  const fly = async (rw: { img?: string; emoji?: string }) => {
+    const root = rootRef.current;
+    const c = centerRef.current;
+    const to = totRef.current;
+    if (!root || !c || !to) return;
+    const ph = root.getBoundingClientRect();
+    const cb = c.getBoundingClientRect();
+    const tb = to.getBoundingClientRect();
+    const ps: Promise<unknown>[] = [];
+    for (let i = 0; i < 5; i++) {
+      const f = document.createElement('div');
+      f.className = s.flyer!;
+      if (rw.img) {
+        const im = document.createElement('img');
+        im.src = assetUrl(BOARD_IMG(rw.img));
+        im.className = s.px!;
+        im.alt = '';
+        f.appendChild(im);
+      } else {
+        f.textContent = rw.emoji ?? '';
+        f.style.fontSize = '20px';
+      }
+      root.appendChild(f);
+      const x0 = cb.left - ph.left + cb.width / 2 - 14 + (Math.random() * 60 - 30);
+      const y0 = cb.top - ph.top + cb.height / 2 - 14 + (Math.random() * 40 - 20);
+      const x1 = tb.left - ph.left + tb.width / 2 - 14;
+      const y1 = tb.top - ph.top + tb.height / 2 - 14;
+      ps.push(
+        f
+          .animate(
+            [
+              { transform: `translate(${x0}px,${y0}px) scale(1)`, opacity: 1 },
+              { transform: `translate(${(x0 + x1) / 2 + 30}px,${Math.min(y0, y1) - 30}px) scale(.9)`, opacity: 1, offset: 0.5 },
+              { transform: `translate(${x1}px,${y1}px) scale(.5)`, opacity: 0.9 },
+            ],
+            { duration: 520 + i * 70, easing: 'ease-in', fill: 'forwards' },
+          )
+          .finished.then(() => f.remove()),
+      );
+    }
+    setTimeout(() => setBumpKey((k) => k + 1), 560);
+    await Promise.all(ps);
+  };
+
+  const hop = (fast: boolean) => {
+    pawnRef.current?.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-12px)' }, { transform: 'translateY(0)' }], { duration: fast ? 90 : 170 });
+  };
+
+  /** 굴림 하나의 이벤트 재생. fast = 연속 굴리기(카드·날아가기 생략). */
+  const playRoll = async (row: BoardRollRow, fast: boolean) => {
+    const ev = row.events;
+    await throwDie(row.die, fast);
+    if (!alive.current) return;
+    setRows((rs) => [...rs, { no: row.no, die: row.die, parts: [] }].slice(-60));
+    const addPart = (p: LogPart[]) => setRows((rs) => rs.map((r, i) => (i === rs.length - 1 ? { ...r, parts: [...r.parts, ...p] } : r)));
+    for (let i = 0; i < ev.length; i++) {
+      if (!alive.current) return;
+      const e = ev[i] as BoardEvent;
+      switch (e.e) {
+        case 'die':
+          if (e.x2) addPart(describeRoll([e]));
+          break;
+        case 'step': {
+          const fwd = e.to === (posRef.current + 1) % BOARD_SIZE;
+          // 양말은 앞으로 '지나칠' 때만 쌓인다 — 다음 이벤트가 또 한 칸 이동이면 지나친 것(엔진과 같은 규칙).
+          const nextStep = ev.slice(i + 1).find((x) => x.e !== 'lap' && x.e !== 'mile');
+          if (fwd && e.to === BOARD_SOCK && nextStep?.e === 'step') setSock((v) => v + BOARD_SOCK_STEP);
+          posRef.current = e.to;
+          setPos(e.to);
+          hop(fast);
+          await sleep(fast ? 95 : 185);
+          break;
+        }
+        case 'warp':
+          setHidePawn(true);
+          await sleep(fast ? 60 : 220);
+          posRef.current = e.to;
+          setPos(e.to);
+          setHidePawn(false);
+          await sleep(fast ? 60 : 240);
+          break;
+        case 'lap':
+          setLap(e.lap);
+          addPart(describeRoll([e]));
+          if (!fast) {
+            await showReward({ kind: '', img: 'ornament', big: `+${n(e.orn)}`, label: `${e.lap}바퀴 완주` });
+            await fly({ img: 'ornament' });
+          }
+          break;
+        case 'mile':
+          addPart(describeRoll([e]));
+          if (e.title) showHeaderToast({ title: `${e.lap}바퀴 완주!`, detail: '한정 칭호를 받았어요' });
+          if (!fast) {
+            if (e.diamond) await showReward({ kind: '', emoji: '💎', big: `+${n(e.diamond)}`, label: `${e.lap}바퀴 보상` });
+            if (e.boxes) await showReward({ kind: '', emoji: '📦', big: `+${n(e.boxes)}`, label: `${e.lap}바퀴 보상` });
+            await fly({ emoji: e.diamond ? '💎' : '📦' });
+          }
+          break;
+        case 'card':
+          addPart(describeRoll([e]));
+          if (!fast) await showReward({ kind: 'card', img: 'letter', big: cardLabel(e.card), label: '산타의 편지' });
+          break;
+        case 'tile':
+          if (e.kind === 'nose') {
+            addPart(describeRoll([e]));
+            if (!fast) await showReward({ kind: 'card', img: 'nose', big: '다음 이동 2배', label: '순록 질주' });
+          } else if (e.kind !== 'start') addPart(describeRoll([e]));
+          break;
+        case 'gain': {
+          addPart(describeRoll([e]));
+          if (e.src === 'sock') setSock(0);
+          if (e.kind === 'dice') setDice((d) => d + 1);
+          if (fast) break;
+          if (e.src === 'gift') {
+            setDim(true);
+            await new Promise<void>((res) => setGift(() => res));
+            setGift(null);
+          }
+          if (e.kind === 'tax') {
+            await showReward({ kind: 'tax', img: 'tax', big: `💎 +${n(e.amount)}`, label: '우리 길드 곳간으로' });
+            await fly({ img: 'tax' });
+          } else if (e.kind === 'dice') {
+            await showReward({ kind: '', img: 'dice', big: '+1', label: '주사위' });
+          } else {
+            const icon = e.kind === 'orn' ? { img: 'ornament' } : { emoji: e.kind === 'gem' ? '💎' : '📦' };
+            const label = e.src === 'sock' ? '양말에 쌓인 장식볼' : e.src === 'gift' ? '선물 상자' : e.kind === 'orn' ? '장식볼' : e.kind === 'gem' ? '다이아' : '보급 상자';
+            await showReward({ kind: '', ...icon, big: `+${n(e.amount)}${e.x2 ? ' (2배)' : ''}`, label });
+            await fly(icon);
+          }
+          break;
+        }
+      }
+    }
+    await sleep(fast ? 120 : 200);
+  };
+
+  const roll = async () => {
+    if (busy || dice < 1 || !live) return;
+    const times = Math.min(mult, dice);
+    setBusy(true);
+    const r = await rollBoardAction(times);
+    if (r.status !== 'success') {
+      setBusy(false);
+      showError(r.message);
+      return;
+    }
+    const res = r.r;
+    const fast = res.rolls.length > 1 || reduced.current;
+    for (const row of res.rolls) {
+      if (!alive.current) return;
+      setDice((d) => d - 1);
+      await playRoll(row, fast);
+    }
+    if (!alive.current) return;
+    if (res.gained.gem > 0) optimisticAdjust(BigInt(res.gained.gem));
+    // 재생이 끝나면 서버 값으로 맞춘다(재생 중 어긋남이 있어도 여기서 정본으로).
+    posRef.current = res.state.pos;
+    setPos(res.state.pos);
+    setLap(res.state.lap);
+    setSock(res.state.sock);
+    setDice(res.dice);
+    setOv((o) => ({
+      ...o,
+      state: res.state,
+      dice: res.dice,
+      totals: res.totals,
+      guild: o.guild && res.guildTotal !== null ? { ...o.guild, total: res.guildTotal, members: bumpMe(o.guild.members, res.totals.tax) } : o.guild,
+    }));
+    setRows((rs) => {
+      const keep = rs.slice(0, Math.max(0, rs.length - res.rolls.length));
+      return [...keep, ...res.rolls.map(toRow)].slice(-60);
+    });
+    if (res.rolls.length > 1) setSummary({ times: res.rolls.length, r: res });
+    setBusy(false);
+  };
+
+  // ─── 주사위 얻기 ───────────────────────────────────
+  const [getBusy, setGetBusy] = useState(false);
+  const claim = async (task?: (typeof ov.tasks)[number]['task']) => {
+    if (getBusy) return;
+    setGetBusy(true);
+    const r = await claimBoardDiceAction(task);
+    setGetBusy(false);
+    if (r.status !== 'success') return showError(r.message);
+    setOv(r.overview);
+    setDice(r.dice);
+    if (r.gained > 0) showHeaderToast({ title: `주사위 ${r.gained}개 받기`, detail: `남은 주사위 ${r.dice}개` });
+  };
+  const buy = async (kind: 'melee' | 'mileage' | 'orn') => {
+    if (getBusy) return;
+    const price = kind === 'orn' ? ov.buy.ornPrice : ov.buy.nextPointPrice;
+    if (price === null) return;
+    setGetBusy(true);
+    const key = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const r = await buyBoardDiceAction(kind, key, price);
+    setGetBusy(false);
+    if (r.status !== 'success') return showError(r.message);
+    setOv(r.overview);
+    setDice(r.dice);
+    showHeaderToast({ title: '주사위 1개 구매', detail: `남은 주사위 ${r.dice}개` });
+  };
+
+  const tapTile = (i: number) => {
+    if (busy) return;
+    const t = tileInfo(BOARD_TILES[i]!);
+    showHeaderToast(t);
+  };
+
+  // ─── 화면 ───────────────────────────────────────────
+  const next = nextBoardMilestone(lap);
+  const nextText = next ? `다음 ${next.title ? '칭호' : next.diamond ? `💎 ${n(next.diamond)}` : `📦 ${n(next.boxes!)}`}까지 ${next.lap - lap}바퀴` : '모두 받음';
+  // 이정표는 같은 간격 — 채움은 마지막으로 지난 이정표와 다음 이정표 사이를 비율로.
+  const M = BOARD_MILESTONES.length;
+  const passed = BOARD_MILESTONES.filter((m) => lap >= m.lap).length;
+  const prevLap = passed > 0 ? BOARD_MILESTONES[passed - 1]!.lap : 0;
+  const seg = passed >= M ? 1 : (passed - 1 + (lap - prevLap) / (BOARD_MILESTONES[passed]!.lap - prevLap)) / (M - 1);
+  const fillRatio = Math.max(0, Math.min(1, passed === 0 ? 0 : seg));
+  const nodeLeft = (i: number) => `calc(15px + (100% - 30px) * ${i / (M - 1)})`;
+
+  return (
+    <div ref={rootRef} className="relative mt-3">
+      <div className={s.wood}>
+        {/* 지붕: 완주 바퀴 · 다음 이정표 · 총 획득 */}
+        <div>
+          <div className={s.head}>
+            <span className="min-w-0 truncate text-[12.5px] font-extrabold text-[#f3e8cf]">
+              완주 <b className="text-[15px] text-white">{lap}</b>바퀴
+              <span className="ml-1.5 text-[11px] font-bold text-[#e9d6ae]/70">{nextText}</span>
+            </span>
+            <button
+              key={bumpKey}
+              ref={totRef}
+              type="button"
+              onClick={() => setPopup('tot')}
+              className={`${s.tbtn} ${s.cream} ${bumpKey ? s.bump : ''} flex-none px-3 py-1.5 text-[11.5px] font-extrabold`}
+            >
+              총 획득
+            </button>
+          </div>
+          <div className={s.track}>
+            <div className={s.bar} />
+            <div className={s.fill} style={{ width: `calc((100% - 30px) * ${fillRatio})` }} />
+            {BOARD_MILESTONES.map((m, i) => (
+              <button
+                key={m.lap}
+                type="button"
+                aria-label={`${m.lap}바퀴 보상`}
+                onClick={() =>
+                  showHeaderToast({
+                    title: `${m.lap}바퀴 완주 보상`,
+                    detail: [m.diamond ? `💎 ${n(m.diamond)}` : '', m.boxes ? `📦 ${n(m.boxes)}` : '', m.title ? '한정 칭호' : ''].filter(Boolean).join(' · '),
+                  })
+                }
+                className={`${s.nd} ${lap >= m.lap ? s.ndOk : ''}`}
+                style={{ left: nodeLeft(i) }}
+              >
+                {m.title ? <small>칭호</small> : m.diamond ? '💎' : '📦'}
+              </button>
+            ))}
+          </div>
+          <div className={s.ndLabels}>
+            {BOARD_MILESTONES.map((m, i) => (
+              <span key={m.lap} style={{ left: nodeLeft(i) }}>
+                {m.lap}바퀴
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* 보드 */}
+        <div ref={boardRef} className={s.brd}>
+          {BOARD_TILES.map((t, i) => {
+            const [r, c] = cell(i);
+            const ic = tileIcon(t);
+            const corner = t.kind === 'start' || t.kind === 'chim' || t.kind === 'sock';
+            return (
+              <button
+                key={i}
+                ref={(el) => {
+                  tileRefs.current[i] = el;
+                }}
+                type="button"
+                aria-label={tileInfo(t).title}
+                onClick={() => tapTile(i)}
+                className={`${s.tile} ${corner ? s.cor : ''} ${pos === i ? s.on : ''}`}
+                style={{ gridRow: r, gridColumn: c }}
+              >
+                {ic.img ? <Img k={ic.img} /> : <span className={s.em}>{ic.emoji}</span>}
+                <span className={s.tag}>{tileTag(t, i, sock)}</span>
+              </button>
+            );
+          })}
+          <div ref={centerRef} className={`${s.center} ${dim ? s.dim : ''}`}>
+            <Img k="center" />
+            <div className={s.shade} />
+            <div key={dieToss} className={`${s.dicewrap} ${dieShow ? `${s.show} ${s.toss}` : ''}`}>
+              <div className={s.cube} style={{ transform: cubeT.t, transitionDuration: cubeT.d }}>
+                {[1, 2, 3, 4, 5, 6].map((f) => (
+                  <div key={f} className={`${s.f} ${s[`f${f}` as 'f1']}`}>
+                    {Array.from({ length: 9 }, (_, i) => (
+                      <i key={i} className={PIPS[f]!.includes(i) ? s.o : ''} />
+                    ))}
+                  </div>
+                ))}
+              </div>
+              <div className={s.dshadow} />
+            </div>
+            {big && (
+              <div key={big.k} className={`${s.bignum} ${s.go}`}>
+                {big.v}
+              </div>
+            )}
+            {reward && (
+              <div className={`${s.rw} ${reward.kind === 'tax' ? s.rwTax : reward.kind === 'card' ? s.rwCard : ''}`}>
+                <div className={s.ray} />
+                <div className={s.ic}>{reward.img ? <Img k={reward.img} /> : <span className={s.emBig}>{reward.emoji}</span>}</div>
+                <b>{reward.big}</b>
+                <span>{reward.label}</span>
+              </div>
+            )}
+            {gift && (
+              <div className={s.gifts}>
+                <p className="text-[13px] font-extrabold text-[#fff2d6] drop-shadow-[0_1px_1px_#000]">선물 상자를 골라 주세요</p>
+                <div className="flex gap-3">
+                  {['#b3261e', '#1f6b34', '#2a5d8f'].map((bg, i) => (
+                    <button key={i} type="button" aria-label={`${i + 1}번 상자`} onClick={() => gift()} className={s.gbox} style={{ background: bg }} />
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          {pawnBox && (
+            <div
+              ref={pawnRef}
+              className={s.pawn}
+              style={{ left: pawnBox.left, top: pawnBox.top, width: pawnBox.size, height: pawnBox.size, opacity: hidePawn ? 0 : 1 }}
+            >
+              <Img k="sleigh" className={pawnBox.flip ? '-scale-x-100' : ''} />
+            </div>
+          )}
+        </div>
+
+        {/* 기록 */}
+        <div>
+          <div className="mb-1 flex items-center justify-between px-0.5 text-[11px] font-bold text-[#e9d6ae]">
+            <span>내 기록</span>
+            <span className="flex gap-3">
+              <button type="button" onClick={() => setPopup('info')} className="text-[#e9d6ae]/80">
+                안내
+              </button>
+              <button type="button" onClick={() => setPopup('log')} className="text-[#e9d6ae]/80">
+                전체 기록 ›
+              </button>
+            </span>
+          </div>
+          <div className={`${s.parch} px-2.5 py-0.5`}>
+            <div ref={logRef} className="h-[78px] overflow-y-auto overscroll-contain">
+              {rows.length === 0 ? (
+                <p className="py-6 text-center text-[11.5px] text-[#8a6a45]">아직 굴린 기록이 없어요</p>
+              ) : (
+                rows.slice(-20).map((r) => <LogLine key={r.no} r={r} />)
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* 버튼: 얻기 · 굴리기 · 연속 — 세 버튼 높이를 맞춘다 */}
+        <div className="flex h-[60px] items-stretch gap-[var(--in)] pb-[5px]">
+          <button type="button" onClick={() => setPopup('get')} className={`${s.tbtn} ${s.cream} relative flex w-[60px] flex-none flex-col items-center justify-center text-[10.5px] font-extrabold`}>
+            <span className="h-7 w-7">
+              <Img k="dice" className="h-full w-full" />
+            </span>
+            얻기
+            {live && claimable > 0 && (
+              <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold text-white">{claimable}</span>
+            )}
+          </button>
+          <button type="button" onClick={roll} disabled={busy || dice < 1 || !live} className={`${s.tbtn} ${s.red} flex flex-1 flex-col items-center justify-center`}>
+            <b className="text-[19px] font-black leading-none">{!live ? '이벤트 종료' : mult > 1 ? `${mult}회 굴리기` : '굴리기'}</b>
+            <span className="mt-1 text-[11px] font-bold opacity-85">남은 주사위 {dice}</span>
+          </button>
+          <button
+            type="button"
+            aria-label="연속 굴리기 횟수"
+            disabled={busy}
+            onClick={() => setMult((m) => BOARD_MULTI[(BOARD_MULTI.indexOf(m) + 1) % BOARD_MULTI.length]!)}
+            className={`${s.tbtn} ${s.cream} flex w-[60px] flex-none flex-col items-center justify-center`}
+          >
+            <span className="text-[10px] font-bold text-[#8a6a45]">연속</span>
+            <b className="text-[16px] font-black">×{mult}</b>
+          </button>
+        </div>
+      </div>
+
+      {popup === 'tot' && <TotalPopup ov={ov} onClose={() => setPopup(null)} />}
+      {popup === 'get' && <GetPopup ov={ov} busy={getBusy} live={live} onClaim={claim} onBuy={buy} onClose={() => setPopup(null)} />}
+      {popup === 'log' && <LogPopup rows={rows} onClose={() => setPopup(null)} />}
+      {popup === 'info' && <InfoPopup onClose={() => setPopup(null)} />}
+      {summary && <SummaryPopup times={summary.times} r={summary.r} onClose={() => setSummary(null)} />}
+    </div>
+  );
+}
+
+/** 내 세금이 바뀌었을 때 길드원 목록의 내 줄만 새 값으로(순위는 다시 정렬). */
+function bumpMe(members: NonNullable<BoardOverview['guild']>['members'], myTax: number) {
+  const list = members.map((m) => (m.me ? { ...m, tax: myTax } : m));
+  return list.sort((a, b) => b.tax - a.tax);
+}
+
+// ─── 팝업들(공용 ModalShell + ModalLayout) ───────────────
+
+function Row({ icon, label, value, cls = '' }: { icon: React.ReactNode; label: string; value: string; cls?: string }) {
+  return (
+    <div className="flex items-center gap-2.5 border-b border-white/[.06] py-2 last:border-0">
+      <span className="flex h-7 w-7 flex-none items-center justify-center text-[18px]">{icon}</span>
+      <span className="flex-1 text-[12.5px] text-zinc-300">{label}</span>
+      <b className={`text-[15px] tabular-nums ${cls}`}>{value}</b>
+    </div>
+  );
+}
+
+function CloseFooter({ onClose }: { onClose: () => void }) {
+  return (
+    <ModalButton tone="neutral" onClick={onClose}>
+      닫기
+    </ModalButton>
+  );
+}
+
+function TotalPopup({ ov, onClose }: { ov: BoardOverview; onClose: () => void }) {
+  const g = ov.guild;
+  return (
+    <ModalShell onClose={onClose} label="총 획득">
+      <ModalLayout title="총 획득" subtitle="성탄 보드에서 얻은 것" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[460px]">
+        <h3 className="text-[12px] font-extrabold text-zinc-400">개인 획득</h3>
+        <div className="mt-1">
+          <Row icon={<Img k="ornament" className="h-7 w-7" />} label="장식볼" value={n(ov.totals.orn)} cls="text-amber-200" />
+          <Row icon="💎" label="다이아" value={n(ov.totals.gem)} cls="text-sky-200" />
+          <Row icon="📦" label="보급 상자" value={n(ov.totals.box)} cls="text-zinc-100" />
+        </div>
+        <p className="mt-1 text-[11px] text-zinc-500">보드에서 받은 장식볼은 교환에만 쓰이고, 장식볼 도달 보상에는 더해지지 않아요.</p>
+        <h3 className="mt-5 text-[12px] font-extrabold text-zinc-400">길드 획득</h3>
+        {g ? (
+          <>
+            <div className="mt-1">
+              <Row icon={<Img k="tax" className="h-7 w-7" />} label="우리 길드 곳간에 쌓인 세금" value={n(g.total)} cls="text-emerald-300" />
+              <Row icon="💎" label="그중 내가 보낸 세금" value={n(ov.totals.tax)} cls="text-emerald-200" />
+            </div>
+            {g.members.length > 0 && (
+              <>
+                <p className="mt-3 text-[11px] font-bold text-zinc-500">길드원 기여</p>
+                <ol className="mt-1 text-[12px]">
+                  {g.members.map((m, i) => (
+                    <li key={`${m.nickname}-${i}`} className={`flex items-center gap-2 py-1 ${m.me ? 'text-amber-200' : 'text-zinc-300'}`}>
+                      <span className="w-5 text-[11px] tabular-nums text-zinc-500">{i + 1}</span>
+                      <span className="min-w-0 flex-1 truncate">
+                        {m.nickname}
+                        {m.me && <span className="ml-1 text-[10.5px] text-zinc-500">나</span>}
+                      </span>
+                      <span className="tabular-nums">💎 {n(m.tax)}</span>
+                    </li>
+                  ))}
+                </ol>
+              </>
+            )}
+          </>
+        ) : (
+          <p className="mt-2 text-[12px] text-zinc-400">길드에 들어가면 세금 칸의 💎이 길드 곳간에 쌓여요. 지금은 세금 칸에서 장식볼을 받아요.</p>
+        )}
+      </ModalLayout>
+    </ModalShell>
+  );
+}
+
+function GetPopup({
+  ov,
+  busy,
+  live,
+  onClaim,
+  onBuy,
+  onClose,
+}: {
+  ov: BoardOverview;
+  busy: boolean;
+  live: boolean;
+  onClaim: (task?: BoardOverview['tasks'][number]['task']) => void;
+  onBuy: (kind: 'melee' | 'mileage' | 'orn') => void;
+  onClose: () => void;
+}) {
+  const b = ov.buy;
+  const claimable = ov.tasks.filter((t) => t.done && !t.claimed).length;
+  const pt = b.nextPointPrice;
+  const btn = 'rounded-lg bg-amber-500 px-2.5 py-1.5 text-[11.5px] font-extrabold text-[#2a1a05] disabled:bg-zinc-700 disabled:text-zinc-400';
+  return (
+    <ModalShell onClose={onClose} label="주사위 얻기">
+      <ModalLayout
+        title="주사위 얻기"
+        subtitle={`남은 주사위 ${ov.dice}개 · ${CHRISTMAS_ACCRUE_END_LABEL}에 사라져요`}
+        maxBodyClass="max-h-[480px]"
+        footer={
+          <>
+            <ModalButton tone="neutral" onClick={onClose}>
+              닫기
+            </ModalButton>
+            <ModalButton tone="primary" onClick={() => onClaim()} disabled={!live || busy || claimable === 0}>
+              {claimable > 0 ? `모두 받기 (${claimable})` : '모두 받음'}
+            </ModalButton>
+          </>
+        }
+      >
+        <h3 className="text-[12px] font-extrabold text-zinc-400">오늘 할 일</h3>
+        <ul className="mt-1">
+          {ov.tasks.map((t) => (
+            <li key={t.task} className="flex items-center gap-2 border-b border-white/[.06] py-2 last:border-0">
+              <span className="flex-1 text-[12.5px] text-zinc-200">{t.label}</span>
+              <span className="text-[11.5px] tabular-nums text-zinc-400">주사위 {t.dice}</span>
+              {t.claimed ? (
+                <span className="w-[52px] text-center text-[11.5px] font-bold text-zinc-500">받음</span>
+              ) : t.done ? (
+                <button type="button" disabled={!live || busy} onClick={() => onClaim(t.task)} className={`${btn} w-[52px]`}>
+                  받기
+                </button>
+              ) : (
+                <span className="w-[52px] text-center text-[11.5px] font-bold text-zinc-600">아직</span>
+              )}
+            </li>
+          ))}
+        </ul>
+        <h3 className="mt-5 text-[12px] font-extrabold text-zinc-400">사기</h3>
+        <div className="mt-1">
+          <div className="flex items-center gap-2 border-b border-white/[.06] py-2">
+            <div className="min-w-0 flex-1">
+              <p className="text-[12.5px] text-zinc-200">대난투 포인트</p>
+              <p className="text-[11px] text-zinc-500">
+                오늘 {b.pointBought}/{BOARD_BUY_POINT_PRICES.length} · 보유 {n(b.melee)}pt · 마일리지 {n(b.mileage)}
+              </p>
+            </div>
+            <button type="button" disabled={!live || busy || pt === null || b.melee < (pt ?? 0)} onClick={() => onBuy('melee')} className={btn}>
+              {pt === null ? '오늘 끝' : `${pt}pt`}
+            </button>
+            <button
+              type="button"
+              disabled={!live || busy || pt === null || b.mileage < (pt ?? 0) * MILEAGE_PER_MELEE_POINT}
+              onClick={() => onBuy('mileage')}
+              className={btn}
+            >
+              {pt === null ? '오늘 끝' : `마일리지 ${n(pt * MILEAGE_PER_MELEE_POINT)}`}
+            </button>
+          </div>
+          <div className="flex items-center gap-2 py-2">
+            <div className="min-w-0 flex-1">
+              <p className="text-[12.5px] text-zinc-200">장식볼</p>
+              <p className="text-[11px] text-zinc-500">
+                오늘 {b.ornBought}/{b.ornDaily} · 사용 가능 {n(b.ornAvailable)}
+              </p>
+            </div>
+            <button type="button" disabled={!live || busy || b.ornBought >= b.ornDaily || b.ornAvailable < b.ornPrice} onClick={() => onBuy('orn')} className={btn}>
+              {b.ornBought >= b.ornDaily ? '오늘 끝' : `장식볼 ${n(b.ornPrice)}`}
+            </button>
+          </div>
+          <p className="mt-1 text-[11px] text-zinc-500">포인트로 사는 값은 그날 산 순서대로 {BOARD_BUY_POINT_PRICES.join('·')}pt예요. 마일리지는 그 {MILEAGE_PER_MELEE_POINT}배예요.</p>
+        </div>
+      </ModalLayout>
+    </ModalShell>
+  );
+}
+
+function LogPopup({ rows, onClose }: { rows: LogRow[]; onClose: () => void }) {
+  return (
+    <ModalShell onClose={onClose} label="전체 기록">
+      <ModalLayout title="전체 기록" subtitle="최근 굴림부터" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[460px]" bodyPad="sm">
+        <div className={`${s.parch} px-2.5 py-1`}>
+          {rows.length === 0 ? (
+            <p className="py-6 text-center text-[12px] text-[#8a6a45]">아직 굴린 기록이 없어요</p>
+          ) : (
+            [...rows].reverse().map((r) => <LogLine key={r.no} r={r} />)
+          )}
+        </div>
+      </ModalLayout>
+    </ModalShell>
+  );
+}
+
+function InfoPopup({ onClose }: { onClose: () => void }) {
+  return (
+    <ModalShell onClose={onClose} label="성탄 보드 안내">
+      <ModalLayout title="성탄 보드 안내" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[480px]">
+        <div className="space-y-4 text-[12px] leading-relaxed text-zinc-300">
+          <section>
+            <h3 className="mb-1 text-[12px] font-extrabold text-zinc-100">주사위</h3>
+            <p>눈은 1~6이 각각 1/6이에요. 매일 접속하면 1개, 레이드 공격·파견 보내기·대난투 참가·무한의 탑 도전마다 1개씩 받아요. 12/24~26 저녁 8시부터 그날 안에 보급 주사위 5개를 받을 수 있어요.</p>
+            <p className="mt-1">남은 주사위는 {CHRISTMAS_ACCRUE_END_LABEL}에 사라져요.</p>
+          </section>
+          <section>
+            <h3 className="mb-1 text-[12px] font-extrabold text-zinc-100">완주 보상</h3>
+            <p>
+              출발 칸을 지날 때마다 장식볼 {n(boardLapOrnament(1))}개, 한 바퀴 더 돌 때마다 {n(boardLapOrnament(2) - boardLapOrnament(1))}개씩 늘어요. 보드에서 받은 장식볼은 교환에만 쓰이고 장식볼 도달 보상에는
+              더해지지 않아요.
+            </p>
+            <ul className="mt-1 grid grid-cols-2 gap-x-3 text-zinc-400">
+              {BOARD_MILESTONES.map((m) => (
+                <li key={m.lap}>
+                  {m.lap}바퀴 · {[m.diamond ? `💎 ${n(m.diamond)}` : '', m.boxes ? `📦 ${n(m.boxes)}` : '', m.title ? '칭호' : ''].filter(Boolean).join(' ')}
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section>
+            <h3 className="mb-1 text-[12px] font-extrabold text-zinc-100">산타의 편지 카드 확률</h3>
+            <table className="w-full text-[11.5px]">
+              <tbody>
+                {BOARD_CARDS.map((c) => (
+                  <tr key={c.card} className="border-b border-white/[.06] last:border-0">
+                    <td className="py-1">{c.label}</td>
+                    <td className="py-1 text-right tabular-nums">{c.weight}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+          <section>
+            <h3 className="mb-1 text-[12px] font-extrabold text-zinc-100">선물 고르기</h3>
+            <p>
+              {BOARD_GIFTS.map((g) => (g.kind === 'orn' ? `장식볼 ${n(g.amount)}` : g.kind === 'gem' ? `💎 ${n(g.amount)}` : `📦 ${n(g.amount)}`)).join(' · ')} 중 하나가 각각 1/3 확률로
+              나와요. 어느 상자를 골라도 확률은 같아요.
+            </p>
+          </section>
+        </div>
+      </ModalLayout>
+    </ModalShell>
+  );
+}
+
+function SummaryPopup({ times, r, onClose }: { times: number; r: BoardRollResult; onClose: () => void }) {
+  const g = r.gained;
+  const laps = r.rolls.flatMap((x) => x.events).filter((e) => e.e === 'lap').length;
+  return (
+    <ModalShell onClose={onClose} onSubmit={onClose} label={`${times}회 굴리기 결과`}>
+      <ModalLayout title={`${times}회 굴리기 결과`} subtitle={laps > 0 ? `${laps}바퀴 완주` : undefined} footer={<CloseFooter onClose={onClose} />}>
+        <Row icon={<Img k="ornament" className="h-7 w-7" />} label="장식볼" value={`+${n(g.orn)}`} cls="text-amber-200" />
+        {g.gem > 0 && <Row icon="💎" label="다이아" value={`+${n(g.gem)}`} cls="text-sky-200" />}
+        {g.box > 0 && <Row icon="📦" label="보급 상자" value={`+${n(g.box)}`} />}
+        {g.dice > 0 && <Row icon={<Img k="dice" className="h-7 w-7" />} label="주사위" value={`+${n(g.dice)}`} />}
+        {g.tax > 0 && <Row icon={<Img k="tax" className="h-7 w-7" />} label="길드 세금" value={`💎 +${n(g.tax)}`} cls="text-emerald-300" />}
+        {g.titles.length > 0 && <p className="mt-2 text-[12px] font-bold text-amber-200">한정 칭호를 받았어요</p>}
+      </ModalLayout>
+    </ModalShell>
+  );
+}

@@ -1,0 +1,135 @@
+/**
+ * 성탄 보드 화면용 순수 헬퍼 — 칸 그림·태그·설명, 굴림 이벤트 → 기록 한 줄. 서버가 정한 이벤트를 글로 옮기기만 한다.
+ */
+import {
+  BOARD_CARDS,
+  BOARD_CHIMNEYS,
+  BOARD_ORN,
+  BOARD_SOCK_STEP,
+  BOARD_TAX,
+  type BoardCard,
+  type BoardTile,
+} from '@/lib/game/christmas/board-config';
+import type { BoardEvent } from '@/lib/game/christmas/board-engine';
+
+export const n = (v: number) => v.toLocaleString('ko-KR');
+
+export const BOARD_IMG = (k: string) => `/sprites/christmas/board/${k}.png`;
+
+/** 칸 그림 키(없으면 이모지). */
+export function tileIcon(t: BoardTile): { img?: string; emoji?: string } {
+  switch (t.kind) {
+    case 'gem':
+      return { emoji: '💎' };
+    case 'box':
+      return { emoji: '📦' };
+    case 'orn':
+      return { img: 'ornament' };
+    case 'chim':
+      return { img: 'chimney' };
+    default:
+      return { img: t.kind };
+  }
+}
+
+export function tileTag(t: BoardTile, i: number, sock: number): string {
+  switch (t.kind) {
+    case 'start':
+      return '출발';
+    case 'orn':
+    case 'gem':
+    case 'box':
+    case 'tax':
+      return n(t.value!);
+    case 'dice':
+      return '+1';
+    case 'letter':
+      return '편지';
+    case 'chim':
+      return `→${i === BOARD_CHIMNEYS[0] ? BOARD_CHIMNEYS[1] : BOARD_CHIMNEYS[0]}`;
+    case 'hill':
+      return '+3칸';
+    case 'nose':
+      return '×2';
+    case 'gift':
+      return '선물';
+    case 'sock':
+      return n(sock);
+  }
+}
+
+export function tileInfo(t: BoardTile): { title: string; detail: string } {
+  switch (t.kind) {
+    case 'start':
+      return { title: '출발', detail: '지날 때마다 완주 보상을 받아요' };
+    case 'orn':
+      return { title: `장식볼 ${n(t.value!)}`, detail: '멈추면 장식볼을 받아요' };
+    case 'gem':
+      return { title: `💎 ${n(t.value!)}`, detail: '멈추면 다이아를 받아요' };
+    case 'box':
+      return { title: `📦 ${n(t.value!)}`, detail: '무기·방어구·장신구 보급 상자를 하나씩 받아요' };
+    case 'dice':
+      return { title: '주사위 +1', detail: '주사위를 하나 더 받아요' };
+    case 'tax':
+      return { title: `길드 세금 💎 ${n(BOARD_TAX)}`, detail: `우리 길드 곳간에 쌓여요. 길드가 없으면 장식볼 ${n(BOARD_ORN.m)}` };
+    case 'letter':
+      return { title: '산타의 편지', detail: '카드를 한 장 뽑아요' };
+    case 'chim':
+      return { title: '굴뚝', detail: '맞은편 굴뚝으로 건너가요' };
+    case 'hill':
+      return { title: '눈썰매', detail: '앞으로 3칸 미끄러져요' };
+    case 'nose':
+      return { title: '순록 질주', detail: '다음 굴림은 두 배로 움직여요' };
+    case 'gift':
+      return { title: '선물 고르기', detail: '상자 셋 중 하나를 골라요' };
+    case 'sock':
+      return { title: '양말', detail: `지나갈 때마다 장식볼 ${BOARD_SOCK_STEP}씩 쌓이고, 딱 멈추면 다 받아요` };
+  }
+}
+
+export const cardLabel = (c: BoardCard) => BOARD_CARDS.find((x) => x.card === c)?.label ?? '';
+
+export type LogPart = { t: string; k: 'lap' | 'tax' | 'card' | 'move' | 'reward' | 'none' };
+
+/** 굴림 한 번 → 기록 한 줄의 조각들. */
+export function describeRoll(events: BoardEvent[]): LogPart[] {
+  const parts: LogPart[] = [];
+  for (const e of events) {
+    switch (e.e) {
+      case 'die':
+        if (e.x2) parts.push({ t: `이동 2배 ${e.n * 2}칸`, k: 'move' });
+        break;
+      case 'lap':
+        parts.push({ t: `${e.lap}바퀴 완주 장식볼 +${n(e.orn)}`, k: 'lap' });
+        break;
+      case 'mile': {
+        const r = [e.diamond ? `💎 +${n(e.diamond)}` : '', e.boxes ? `📦 +${n(e.boxes)}` : '', e.title ? '칭호' : ''].filter(Boolean).join(' ');
+        parts.push({ t: `${e.lap}바퀴 보상 ${r}`, k: 'lap' });
+        break;
+      }
+      case 'gain': {
+        const x2 = e.x2 ? ' (2배)' : '';
+        if (e.kind === 'tax') parts.push({ t: `길드 세금 💎 +${n(e.amount)}`, k: 'tax' });
+        else if (e.kind === 'dice') parts.push({ t: '주사위 +1', k: 'reward' });
+        else {
+          const what = e.kind === 'orn' ? '장식볼' : e.kind === 'gem' ? '💎' : '📦';
+          const pre = e.src === 'sock' ? '양말 ' : e.src === 'gift' ? '선물 ' : '';
+          parts.push({ t: `${pre}${what} +${n(e.amount)}${x2}`, k: 'reward' });
+        }
+        break;
+      }
+      case 'card':
+        parts.push({ t: `편지: ${cardLabel(e.card)}`, k: e.card === 'none' ? 'none' : 'card' });
+        break;
+      case 'tile':
+        if (e.kind === 'chim') parts.push({ t: '굴뚝', k: 'move' });
+        else if (e.kind === 'hill') parts.push({ t: '눈썰매 앞으로 3칸', k: 'move' });
+        else if (e.kind === 'nose') parts.push({ t: '다음 이동 2배', k: 'move' });
+        break;
+      default:
+        break;
+    }
+  }
+  if (parts.length === 0) parts.push({ t: '아무 일 없음', k: 'none' });
+  return parts;
+}

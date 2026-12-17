@@ -1,0 +1,133 @@
+import { afterAll, describe, expect, it } from 'vitest';
+
+import { BOARD_BUY_ORN_PRICE } from '@/lib/game/christmas/board-config';
+import { BoardError, buyBoardDice, claimBoardTask, getBoardOverview, rollBoard } from '@/lib/game/christmas/board';
+import { CHRISTMAS_ACCRUE_END_MS, CHRISTMAS_START_MS } from '@/lib/game/christmas/config';
+import { getWalletDiamond, type WalletDb } from '@/lib/game/wallet';
+
+import { endTestDb, sql, testDb } from '../db';
+
+/**
+ * 성탄 보드 DB 통합(롤백 tx, 커밋 0) — 테스트 계정(TEST_USER_ID) 1서버 캐릭터.
+ * 서버가 정한 결과가 지갑·장식볼(bonus)·원장·보드 행에 한 트랜잭션으로 맞게 들어가는지 본다.
+ */
+const TEST_USER_ID = process.env.TEST_USER_ID ?? '';
+const skip = !TEST_USER_ID;
+const SERVER_ID = 1;
+const IN = new Date(CHRISTMAS_START_MS + 3_600_000);
+const AFTER = new Date(CHRISTMAS_ACCRUE_END_MS + 3_600_000);
+
+class Rollback extends Error {}
+async function inRollback(fn: (tx: WalletDb) => Promise<void>): Promise<void> {
+  try {
+    await testDb.transaction(async (tx) => {
+      await fn(tx as WalletDb);
+      throw new Rollback();
+    });
+  } catch (e) {
+    if (!(e instanceof Rollback)) throw e;
+  }
+}
+
+async function code(p: Promise<unknown>): Promise<string> {
+  try {
+    await p;
+    return 'OK';
+  } catch (e) {
+    if (e instanceof BoardError) return e.code;
+    throw e;
+  }
+}
+
+afterAll(async () => {
+  await endTestDb();
+});
+
+describe.skipIf(skip)('성탄 보드 통합(롤백 tx)', () => {
+  it('접속 주사위: 한 번만, 굴리기: 주사위 차감·결과가 지갑·장식볼 bonus·보드 행에 일치', async () => {
+    await inRollback(async (tx) => {
+      await tx.execute(sql`delete from christmas_board where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}`);
+      await tx.execute(sql`delete from christmas_board_daily where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}`);
+      expect(await code(rollBoard(TEST_USER_ID, SERVER_ID, 1, IN, tx))).toBe('NO_DICE');
+
+      const a = await claimBoardTask(TEST_USER_ID, SERVER_ID, 'login', IN, tx);
+      expect(a.gained).toBe(1);
+      expect(await code(claimBoardTask(TEST_USER_ID, SERVER_ID, 'login', IN, tx))).toBe('ALREADY');
+
+      // 넉넉히 채워 두고 10번.
+      await tx.execute(sql`update christmas_board set dice = dice + 20 where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}`);
+      const [o0] = (await tx.execute(sql`
+        select coalesce((select total from christmas_ornament where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}), 0)::int total,
+               coalesce((select bonus from christmas_ornament where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}), 0)::int bonus
+      `)) as unknown as { total: number; bonus: number }[];
+      const gem0 = await getWalletDiamond(tx, TEST_USER_ID, SERVER_ID);
+
+      const r = await rollBoard(TEST_USER_ID, SERVER_ID, 10, IN, tx);
+      expect(r.rolls).toHaveLength(10);
+      expect(r.dice).toBe(21 - 10 + r.gained.dice);
+      expect(r.totals.orn).toBe(r.gained.orn);
+      expect(r.totals.gem).toBe(r.gained.gem);
+
+      const [o1] = (await tx.execute(sql`
+        select total::int total, bonus::int bonus from christmas_ornament where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}
+      `)) as unknown as { total: number; bonus: number }[];
+      // 보드 장식볼은 bonus로만 — 도달 보상 누적(total)은 그대로.
+      expect(o1!.total).toBe(o0!.total);
+      expect(o1!.bonus - o0!.bonus).toBe(r.gained.orn);
+      expect((await getWalletDiamond(tx, TEST_USER_ID, SERVER_ID)) - gem0).toBe(BigInt(r.gained.gem));
+
+      const [led] = (await tx.execute(sql`
+        select coalesce(sum(delta), 0)::int d from christmas_board_dice_ledger where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}
+      `)) as unknown as { d: number }[];
+      // 원장 합 = 받은 1 + 굴림 −10 + 칸 주사위(직접 채운 20은 원장 밖).
+      expect(led!.d).toBe(1 - 10 + r.gained.dice);
+
+      const ov = await getBoardOverview(TEST_USER_ID, SERVER_ID, IN, tx);
+      expect(ov.rolls).toBe(10);
+      expect(ov.recent).toHaveLength(10);
+      expect(ov.state).toEqual(r.state);
+    });
+  });
+
+  it('장식볼로 사기: 하루 5개·잔액 부족 거절·같은 요청 키는 한 번만', async () => {
+    await inRollback(async (tx) => {
+      await tx.execute(sql`delete from christmas_board_daily where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}`);
+      await tx.execute(sql`
+        insert into christmas_ornament (user_id, server_id, total, spent, bonus) values (${TEST_USER_ID}::uuid, ${SERVER_ID}, 0, 0, 0)
+        on conflict (user_id, server_id) do update set total = 0, spent = 0, bonus = 0
+      `);
+      expect(await code(buyBoardDice(TEST_USER_ID, SERVER_ID, { kind: 'orn', key: 'k-orn-000a' }, IN, tx))).toBe('INSUFFICIENT');
+      await tx.execute(sql`update christmas_ornament set bonus = ${BOARD_BUY_ORN_PRICE * 10} where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}`);
+      for (let i = 0; i < 5; i++) expect(await code(buyBoardDice(TEST_USER_ID, SERVER_ID, { kind: 'orn', key: `k-orn-00${i}b` }, IN, tx))).toBe('OK');
+      expect(await code(buyBoardDice(TEST_USER_ID, SERVER_ID, { kind: 'orn', key: 'k-orn-006b' }, IN, tx))).toBe('MAX_REACHED');
+      const [w] = (await tx.execute(sql`
+        select spent::int spent from christmas_ornament where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}
+      `)) as unknown as { spent: number }[];
+      expect(w!.spent).toBe(BOARD_BUY_ORN_PRICE * 5);
+    });
+  });
+
+  it('포인트로 사기: 값이 3→4로 오르고, 화면 값과 다르면 거절', async () => {
+    await inRollback(async (tx) => {
+      await tx.execute(sql`delete from christmas_board_daily where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}`);
+      await tx.execute(sql`update characters set melee_points = 100 where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}`);
+      const a = await buyBoardDice(TEST_USER_ID, SERVER_ID, { kind: 'melee', key: 'k-pt-0001', expectedPrice: 3 }, IN, tx);
+      expect(a.spent).toBe(3);
+      expect(await code(buyBoardDice(TEST_USER_ID, SERVER_ID, { kind: 'melee', key: 'k-pt-0002', expectedPrice: 3 }, IN, tx))).toBe('PRICE_CHANGED');
+      const b = await buyBoardDice(TEST_USER_ID, SERVER_ID, { kind: 'melee', key: 'k-pt-0003', expectedPrice: 4 }, IN, tx);
+      expect(b.spent).toBe(4);
+      const [c] = (await tx.execute(sql`
+        select melee_points::int mp from characters where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}
+      `)) as unknown as { mp: number }[];
+      expect(c!.mp).toBe(93);
+    });
+  });
+
+  it('적립 마감 뒤에는 굴리기·받기·사기 모두 CLOSED', async () => {
+    await inRollback(async (tx) => {
+      expect(await code(rollBoard(TEST_USER_ID, SERVER_ID, 1, AFTER, tx))).toBe('CLOSED');
+      expect(await code(claimBoardTask(TEST_USER_ID, SERVER_ID, 'login', AFTER, tx))).toBe('CLOSED');
+      expect(await code(buyBoardDice(TEST_USER_ID, SERVER_ID, { kind: 'orn', key: 'k-closed-01' }, AFTER, tx))).toBe('CLOSED');
+    });
+  });
+});

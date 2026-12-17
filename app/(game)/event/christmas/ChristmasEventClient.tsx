@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { PageHeader } from '@/components/ui/PageHeader';
 import { assetUrl } from '@/lib/asset-versions';
@@ -10,19 +10,36 @@ import { fmtLeft } from '@/lib/game/christmas/countdown';
 import { serverNow } from '@/lib/client/server-clock';
 import type { ContestBoard } from '@/lib/game/christmas/contest';
 import type { OrnamentOverview } from '@/lib/game/christmas/ornament';
+import type { BoardOverview } from '@/lib/game/christmas/board';
+
+import { BoardPanel } from './BoardPanel';
 
 import { RankPanel } from './RankPanel';
 import { OrnamentPanel } from './OrnamentPanel';
 
-export type ChristmasTab = 'rank' | 'ornament';
+export type ChristmasTab = 'rank' | 'ornament' | 'board';
 
 
 /**
- * 크리스마스 강화 이벤트 페이지 — 헤더 오른쪽에 초 단위 남은 시간(홈 배너와 같은 형식), 세그먼트 두 개(순위 | 장식볼).
+ * 크리스마스 강화 이벤트 페이지 — 헤더 오른쪽에 초 단위 남은 시간(홈 배너와 같은 형식), 세그먼트 세 개(순위 | 장식볼 | 성탄 보드).
  * 전환은 상태만 바꾼다(무왕복). 마감 뒤에는 '12/31 23:59 확정'.
  */
-export function ChristmasEventClient({ initialTab, ornament, board }: { initialTab: ChristmasTab; ornament: OrnamentOverview; board: ContestBoard }) {
+export function ChristmasEventClient({
+  initialTab,
+  ornament,
+  board,
+  dice,
+}: {
+  initialTab: ChristmasTab;
+  ornament: OrnamentOverview;
+  board: ContestBoard;
+  dice: BoardOverview | null;
+}) {
   const [tab, setTab] = useState<ChristmasTab>(initialTab);
+  // 보드 탭 배지 = 받을 수 있는 주사위 할 일 수(보드 화면이 바뀌면 그 값으로).
+  const initClaim = dice && dice.phase === 'accrue' ? dice.tasks.filter((t) => t.done && !t.claimed).length : 0;
+  const [diceBadge, setDiceBadge] = useState(initClaim);
+  const onDiceChange = useCallback((_d: number, c: number) => setDiceBadge(c), []);
   const [now, setNow] = useState<number | null>(null);
   const live = board.phase === 'accrue';
   useEffect(() => {
@@ -49,6 +66,7 @@ export function ChristmasEventClient({ initialTab, ornament, board }: { initialT
   const tabs = [
     { key: 'rank' as const, label: '강화 순위' },
     { key: 'ornament' as const, label: '장식볼 교환', badge: claimable > 0 ? claimable : undefined },
+    { key: 'board' as const, label: '성탄 보드', badge: diceBadge > 0 ? diceBadge : undefined },
   ];
   return (
     // 이벤트 페이지만 밤보라 톤(2026-10-27 UI 시안 2) — 카드·테두리 색은 각 패널에서 같은 팔레트를 쓴다.
@@ -66,7 +84,17 @@ export function ChristmasEventClient({ initialTab, ornament, board }: { initialT
           </div>
         </div>
       </div>
-      <div className="px-4">{tab === 'rank' ? <RankPanel board={board} /> : <OrnamentPanel initial={ornament} />}</div>
+      <div className="px-4">
+        {tab === 'rank' ? (
+          <RankPanel board={board} />
+        ) : tab === 'ornament' ? (
+          <OrnamentPanel initial={ornament} />
+        ) : dice ? (
+          <BoardPanel initial={dice} onDiceChange={onDiceChange} />
+        ) : (
+          <p className="py-10 text-center text-sm text-zinc-500">잠시 후 다시 시도해 주세요.</p>
+        )}
+      </div>
     </div>
   );
 }

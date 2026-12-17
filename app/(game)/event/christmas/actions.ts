@@ -4,9 +4,20 @@ import { revalidatePath } from 'next/cache';
 
 import { getSessionUserId } from '@/lib/auth/session';
 import { actionBlock } from '@/lib/game/action-gate';
-import { makeErr, type ActionResult } from '@/lib/game/action-result';
+import { makeErr, type ActionResult, type ErrorResult } from '@/lib/game/action-result';
 import { ORNAMENT_EXCHANGE, type OrnamentExchangeKind } from '@/lib/game/christmas/config';
 import { claimOrnamentStep, exchangeOrnament, exchangeOrnamentForItem, type OrnamentItemState } from '@/lib/game/christmas/ornament';
+import {
+  BoardError,
+  buyBoardDice,
+  claimAllBoardTasks,
+  claimBoardTask,
+  getBoardOverview,
+  rollBoard,
+  type BoardOverview,
+  type BoardRollResult,
+} from '@/lib/game/christmas/board';
+import type { BoardDailyTask } from '@/lib/game/christmas/board-config';
 import { getActiveServerId } from '@/lib/game/servers';
 import { rateLimited } from '@/lib/ratelimit';
 
@@ -78,4 +89,76 @@ export async function exchangeOrnamentItemAction(
   revalidatePath('/');
   revalidatePath('/inventory');
   return { status: 'success', cost: r.cost, available: r.available, item: r.item, maxTranscend: r.maxTranscend, transcended: r.transcended, acquired: r.acquired };
+}
+
+// ─── 성탄 보드(12-17) ────────────────────────────────────────────────
+
+const BOARD_MSG: Record<string, string> = {
+  ...MSG,
+  NO_DICE: '주사위가 없어요.',
+  BAD_REQUEST: '요청을 다시 확인해 주세요.',
+  NOT_DONE: '아직 받을 수 없어요.',
+  MAX_REACHED: '오늘은 더 살 수 없어요.',
+  INSUFFICIENT: '포인트나 장식볼이 모자라요.',
+  PRICE_CHANGED: '값이 바뀌었어요. 다시 확인해 주세요.',
+  NO_CHARACTER: '이 서버에 캐릭터가 없어요.',
+};
+const boardErr = makeErr(BOARD_MSG);
+
+async function boardGate(): Promise<{ error: ErrorResult } | { error: null; userId: string; serverId: number }> {
+  const userId = await getSessionUserId();
+  if (!userId) return { error: boardErr('AUTH') };
+  const blocked = await actionBlock();
+  if (blocked) return { error: boardErr(blocked) };
+  if (await rateLimited(userId, 'christmas')) return { error: boardErr('RATE') };
+  return { error: null, userId, serverId: await getActiveServerId() };
+}
+
+function boardFail(e: unknown) {
+  if (e instanceof BoardError) return boardErr(e.code);
+  throw e;
+}
+
+/** 굴리기 — 1·5·10번. 결과(이벤트 목록)는 서버가 정하고 화면은 재생만 한다. */
+export async function rollBoardAction(times: number): Promise<ActionResult<{ r: BoardRollResult }>> {
+  const g = await boardGate();
+  if (g.error) return g.error;
+  try {
+    const r = await rollBoard(g.userId, g.serverId, Math.floor(Number(times)));
+    revalidatePath('/event/christmas');
+    return { status: 'success', r };
+  } catch (e) {
+    return boardFail(e);
+  }
+}
+
+/** 오늘의 할 일·보급 주사위 받기. task 없으면 받을 수 있는 것 전부. */
+export async function claimBoardDiceAction(task?: BoardDailyTask | 'mail'): Promise<ActionResult<{ dice: number; gained: number; overview: BoardOverview }>> {
+  const g = await boardGate();
+  if (g.error) return g.error;
+  try {
+    const r = task ? await claimBoardTask(g.userId, g.serverId, task) : await claimAllBoardTasks(g.userId, g.serverId);
+    const overview = await getBoardOverview(g.userId, g.serverId);
+    return { status: 'success', dice: r.dice, gained: r.gained, overview };
+  } catch (e) {
+    return boardFail(e);
+  }
+}
+
+/** 주사위 사기 — 포인트·마일리지·장식볼, 각 하루 5개. */
+export async function buyBoardDiceAction(
+  kind: 'melee' | 'mileage' | 'orn',
+  key: string,
+  expectedPrice?: number,
+): Promise<ActionResult<{ dice: number; spent: number; overview: BoardOverview }>> {
+  const g = await boardGate();
+  if (g.error) return g.error;
+  if (kind !== 'melee' && kind !== 'mileage' && kind !== 'orn') return boardErr('BAD_REQUEST');
+  try {
+    const r = await buyBoardDice(g.userId, g.serverId, { kind, key: String(key), expectedPrice: expectedPrice === undefined ? undefined : Number(expectedPrice) });
+    const overview = await getBoardOverview(g.userId, g.serverId);
+    return { status: 'success', dice: r.dice, spent: r.spent, overview };
+  } catch (e) {
+    return boardFail(e);
+  }
 }
