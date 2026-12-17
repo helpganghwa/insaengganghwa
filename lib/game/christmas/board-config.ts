@@ -96,21 +96,21 @@ export const BOARD_GIFTS: readonly BoardGift[] = [
 ];
 
 /**
- * 완주 보상 — n바퀴째 완주마다 장식볼 800 + 120×(n−1). 많이 도는 사람일수록 한 바퀴의 값이 커진다.
+ * 완주 보상 — n바퀴째 완주마다 장식볼 1,000 + 200×(n−1). 많이 도는 사람일수록 한 바퀴의 값이 커진다.
  */
 export function boardLapOrnament(lap: number): number {
-  return lap <= 0 ? 0 : 800 + 120 * (lap - 1);
+  return lap <= 0 ? 0 : 1_000 + 200 * (lap - 1);
 }
 
 /** 바퀴 이정표 — 도달 즉시 자동 지급. 칭호는 마지막 이정표(12-17 확정). */
 export const BOARD_MILESTONES: readonly { lap: number; diamond?: number; boxes?: number; title?: string }[] = [
   { lap: 3, boxes: 15 },
-  { lap: 6, diamond: 1_000 },
-  { lap: 9, boxes: 30 },
-  { lap: 12, diamond: 2_000 },
-  { lap: 16, boxes: 60 },
-  { lap: 20, diamond: 4_000 },
-  { lap: 25, diamond: 6_000, title: 'xmas26_board' },
+  { lap: 5, diamond: 1_000 },
+  { lap: 7, boxes: 30 },
+  { lap: 10, diamond: 2_000 },
+  { lap: 13, boxes: 60 },
+  { lap: 16, diamond: 4_000 },
+  { lap: 20, diamond: 6_000, title: 'xmas26_board' },
 ];
 
 /** 오늘의 할 일 — 각 하루 1개. 판정은 오늘(KST) 기록에서 파생한다(board.ts). */

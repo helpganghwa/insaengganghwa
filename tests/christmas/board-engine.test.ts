@@ -34,8 +34,8 @@ describe('성탄 보드 규칙 상수', () => {
     for (const m of BOARD_MILESTONES) expect((m.boxes ?? 0) % 3).toBe(0);
   });
   it('완주 보상은 바퀴마다 커진다', () => {
-    expect(boardLapOrnament(1)).toBe(800);
-    expect(boardLapOrnament(10)).toBe(1_880);
+    expect(boardLapOrnament(1)).toBe(1_000);
+    expect(boardLapOrnament(10)).toBe(2_800);
   });
   it('포인트 구매 값은 하루 5번까지 오른다', () => {
     expect([0, 1, 2, 3, 4].map(boardPointPrice)).toEqual([3, 4, 5, 7, 10]);
