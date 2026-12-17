@@ -2162,5 +2162,77 @@
   "xm6_tree3_helm": {
     "key": "key1",
     "objectId": "af817fb1-e9e6-4a41-95c6-de4a038beae7"
+  },
+  "xm7_santa4_wpn": {
+    "key": "key1",
+    "objectId": "c9087669-035e-4306-ab30-9073ffa8ba02"
+  },
+  "xm7_santa4_arm": {
+    "key": "key1",
+    "objectId": "ba190cba-8695-4ede-9440-4fc74adef0b5"
+  },
+  "xm7_santa4_acc": {
+    "key": "key1",
+    "objectId": "a529817a-4268-4ba1-be1b-d5e78804c2fc"
+  },
+  "xm7_santa5_wpn": {
+    "key": "key1",
+    "objectId": "e48a49dd-14a1-4b72-9e6e-8f4848cbd644"
+  },
+  "xm7_santa5_arm": {
+    "key": "key1",
+    "objectId": "3cb6d13b-462c-4e24-ae05-5b91670fbe4b"
+  },
+  "xm7_santa5_acc": {
+    "key": "key1",
+    "objectId": "1adc278d-d3b7-46f5-adf6-fe3fcd9cb8a1"
+  },
+  "xm7_snow4_wpn": {
+    "key": "key1",
+    "objectId": "ed72f667-a07f-4c3c-a50f-5e3c2032d1bf"
+  },
+  "xm7_snow4_arm": {
+    "key": "key1",
+    "objectId": "881ef683-0c9b-4838-8a67-6cbbbc66280d"
+  },
+  "xm7_snow4_acc": {
+    "key": "key1",
+    "objectId": "30bed79f-f1bc-43d1-9730-3f0c8e12d70e"
+  },
+  "xm7_snow5_wpn": {
+    "key": "key1",
+    "objectId": "123735db-0a75-456f-b575-caaf690d26ab"
+  },
+  "xm7_snow5_arm": {
+    "key": "key1",
+    "objectId": "5d5da9e3-84d5-4f4f-8372-87df84156188"
+  },
+  "xm7_snow5_acc": {
+    "key": "key1",
+    "objectId": "0d5aa536-a31a-400f-b7a0-932a30c04ad2"
+  },
+  "xm7_nut1_wpn": {
+    "key": "key1",
+    "objectId": "4f9bc4bc-6cbf-43f1-b498-9e1b2682bf76"
+  },
+  "xm7_nut1_arm": {
+    "key": "key1",
+    "objectId": "21684cfc-3a3f-4030-9b25-1aec8d9dff95"
+  },
+  "xm7_nut1_acc": {
+    "key": "key1",
+    "objectId": "fb7e7e55-6d03-4561-b803-f4334809948e"
+  },
+  "xm7_nut2_wpn": {
+    "key": "key1",
+    "objectId": "bcc2a154-7a41-42cd-a5e3-a1d1752453aa"
+  },
+  "xm7_nut2_arm": {
+    "key": "key1",
+    "objectId": "829810c6-470b-440b-a75c-2668bdca4da8"
+  },
+  "xm7_nut2_acc": {
+    "key": "key1",
+    "objectId": "8c5a3321-1df1-4e72-9edd-c715b5378ec1"
   }
 }

@@ -28,13 +28,13 @@ type Slot = 'weapon' | 'armor' | 'accessory';
 export type XmasCand = {
   key: string;
   nameKo: string;
-  set: 'santa' | 'apprentice' | 'ginger' | 'snow' | 'tree' | 'reindeer' | 'santa2' | 'santa3' | 'appr2' | 'appr3' | 'snow2' | 'snow3' | 'tree2' | 'tree3';
+  set: 'santa' | 'apprentice' | 'ginger' | 'snow' | 'tree' | 'reindeer' | 'santa2' | 'santa3' | 'appr2' | 'appr3' | 'snow2' | 'snow3' | 'tree2' | 'tree3' | 'santa4' | 'santa5' | 'snow4' | 'snow5' | 'nut1' | 'nut2';
   slot: Slot;
   /** grand = 어른 산타처럼 격식 있는 세트, costume = 귀여운 축제 분장. */
   tone: 'grand' | 'costume';
   concept: string;
   art: string;
-  batch: 1 | 2 | 3 | 4 | 5 | 6;
+  batch: 1 | 2 | 3 | 4 | 5 | 6 | 7;
 };
 
 const TAIL_GRAND: Record<Slot, string> = {
@@ -75,9 +75,70 @@ export const SET_NAME: Record<XmasCand['set'], string> = {
   snow3: '눈사람 기사',
   tree2: '트리 요정',
   tree3: '트리 기사',
+  santa4: '산타 공주',
+  santa5: '썰매 기수',
+  snow4: '눈사람 마법사',
+  snow5: '눈사람 왕자',
+  nut1: '호두까기 병정',
+  nut2: '사탕 요정',
 };
 
 export const CANDIDATES: XmasCand[] = [
+  // 7차(12-17): 6차 리뷰 — 산타 아가씨(여자 산타)·눈사람은 다른 결로 2세트씩 다시, 새 컨셉 호두까기 인형(병정·사탕 요정) 2세트. 드레스는 옷만, 무기는 대각선.
+  { key: 'xm7_santa4_wpn', nameKo: '선물 상자 홀', set: 'santa4', slot: 'weapon', tone: 'costume', batch: 7,
+    concept: '선물 상자 홀',
+    art: "a Santa princess scepter — a slender gold scepter topped with a tiny red gift box tied with a gold ribbon and a small shining star, shown diagonally, regal and pretty" },
+  { key: 'xm7_santa4_arm', nameKo: '산타 공주 드레스', set: 'santa4', slot: 'armor', tone: 'costume', batch: 7,
+    concept: '산타 공주 드레스',
+    art: "a Santa princess gown — a red and white ball gown with gold embroidery, white fur on the shoulders and a big red bow at the waist, elegant and luxurious" },
+  { key: 'xm7_santa4_acc', nameKo: '호랑가시 왕관', set: 'santa4', slot: 'accessory', tone: 'costume', batch: 7,
+    concept: '호랑가시 왕관',
+    art: "a holly crown — a small gold crown set with red berries, holly leaves and a tiny white pompom, delicate and radiant" },
+  { key: 'xm7_santa5_wpn', nameKo: '사탕 지팡이 마법봉', set: 'santa5', slot: 'weapon', tone: 'costume', batch: 7,
+    concept: '사탕 지팡이 마법봉',
+    art: "a candy cane magic wand — a red and white striped candy cane wand with a gold star charm and a little bell, shown diagonally, cute and magical" },
+  { key: 'xm7_santa5_arm', nameKo: '썰매 기수 코트 원피스', set: 'santa5', slot: 'armor', tone: 'costume', batch: 7,
+    concept: '썰매 기수 코트 원피스',
+    art: "a sleigh rider coat dress — a double-breasted red coat dress with gold buttons, a short hooded white-fur cape and a flared skirt hem, smart and pretty" },
+  { key: 'xm7_santa5_acc', nameKo: '방울 리본 머리핀', set: 'santa5', slot: 'accessory', tone: 'costume', batch: 7,
+    concept: '방울 리본 머리핀',
+    art: "a bell ribbon hairpin — a big red velvet ribbon bow with two small gold jingle bells and a sprig of holly, cute and clean" },
+  { key: 'xm7_snow4_wpn', nameKo: '고드름 지팡이', set: 'snow4', slot: 'weapon', tone: 'costume', batch: 7,
+    concept: '고드름 지팡이',
+    art: "a snowman mage staff — a twisted wooden branch staff topped with a glowing ice crystal and icicles, a tiny red mitten tied on, shown diagonally, magical" },
+  { key: 'xm7_snow4_arm', nameKo: '눈사람 마법사 로브', set: 'snow4', slot: 'armor', tone: 'costume', batch: 7,
+    concept: '눈사람 마법사 로브',
+    art: "a snowman mage robe — a soft white fluffy robe with three round coal buttons, a long red and green striped scarf and silver snowflake trim, cozy and magical" },
+  { key: 'xm7_snow4_acc', nameKo: '눈사람 니트 모자', set: 'snow4', slot: 'accessory', tone: 'costume', batch: 7,
+    concept: '눈사람 니트 모자',
+    art: "a snowman knit hat — a white knitted beanie with a big fluffy pompom, a little carrot nose charm and two coal button eyes, cute and clean" },
+  { key: 'xm7_snow5_wpn', nameKo: '고드름 세검', set: 'snow5', slot: 'weapon', tone: 'costume', batch: 7,
+    concept: '고드름 세검',
+    art: "a snow prince rapier — a slender rapier with a clear icicle blade and a silver snowflake hand guard, shown diagonally, elegant" },
+  { key: 'xm7_snow5_arm', nameKo: '눈사람 왕자 연미복', set: 'snow5', slot: 'armor', tone: 'costume', batch: 7,
+    concept: '눈사람 왕자 연미복',
+    art: "a snow prince tailcoat — a white tailcoat with round black coal buttons, a red scarf, silver epaulettes and a pale blue sash, dapper and elegant" },
+  { key: 'xm7_snow5_acc', nameKo: '눈꽃 실크햇', set: 'snow5', slot: 'accessory', tone: 'costume', batch: 7,
+    concept: '눈꽃 실크햇',
+    art: "a snowflake top hat — a small white top hat with a red ribbon band and a silver snowflake pin, dapper and clean" },
+  { key: 'xm7_nut1_wpn', nameKo: '호두까기 병정 군도', set: 'nut1', slot: 'weapon', tone: 'costume', batch: 7,
+    concept: '호두까기 병정 군도',
+    art: "a nutcracker soldier saber — a curved silver saber with a gold hilt and a red tassel, shown diagonally, toy soldier style and heroic" },
+  { key: 'xm7_nut1_arm', nameKo: '호두까기 병정 제복', set: 'nut1', slot: 'armor', tone: 'costume', batch: 7,
+    concept: '호두까기 병정 제복',
+    art: "a nutcracker soldier uniform — a bright red military jacket with gold braids, gold epaulettes and buttons, a white belt and white trousers, toy soldier style, smart" },
+  { key: 'xm7_nut1_acc', nameKo: '깃털 장식 병정 모자', set: 'nut1', slot: 'accessory', tone: 'costume', batch: 7,
+    concept: '깃털 장식 병정 모자',
+    art: "a nutcracker shako — a tall black soldier hat with a gold badge, a gold chin strap and a white feather plume, toy soldier style" },
+  { key: 'xm7_nut2_wpn', nameKo: '사탕 요정 지팡이', set: 'nut2', slot: 'weapon', tone: 'costume', batch: 7,
+    concept: '사탕 요정 지팡이',
+    art: "a sugar plum fairy wand — a slender gold wand topped with a sparkling pink and violet sugar plum jewel and tiny stars, shown diagonally, sweet and magical" },
+  { key: 'xm7_nut2_arm', nameKo: '사탕 요정 튀튀 드레스', set: 'nut2', slot: 'armor', tone: 'costume', batch: 7,
+    concept: '사탕 요정 튀튀 드레스',
+    art: "a sugar plum fairy tutu dress — a pink and violet ballet tutu dress with a jeweled bodice, sparkling layered tulle and gold trim, sweet and elegant" },
+  { key: 'xm7_nut2_acc', nameKo: '사탕 요정 티아라', set: 'nut2', slot: 'accessory', tone: 'costume', batch: 7,
+    concept: '사탕 요정 티아라',
+    art: "a sugar plum tiara — a delicate gold tiara with pink and violet sugar plum gems and small sparkles, sweet and radiant" },
   // 6차(12-17): 5차 보류 4세트(산타·견습생·눈사람·트리)를 다른 결로 2세트씩 — 치마 산타·갑옷·요정·공주 등. 5차와 같은 방식(공통 꼬리표 + 짧은 설명).
   { key: 'xm6_santa2_bell', nameKo: '금방울 지팡이', set: 'santa2', slot: 'weapon', tone: 'costume', batch: 6,
     concept: '금방울 지팡이',
