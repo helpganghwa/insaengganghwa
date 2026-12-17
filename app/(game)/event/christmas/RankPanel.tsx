@@ -193,7 +193,7 @@ export function RankPanel({ board }: { board: ContestBoard }) {
             </div>
           ) : (
             <div className="flex items-center rounded-xl border border-zinc-700 bg-[#0c0c0e] px-3 py-2.5 shadow-[0_6px_20px_rgba(0,0,0,0.55)]">
-              <b className="text-[13px] font-medium text-zinc-400">아직 이 장비가 없어요 · 보급이나 장식볼 교환으로 받을 수 있어요</b>
+              <b className="text-[13px] font-medium text-zinc-400">아직 이 장비가 없어요 · 보급이나 오너먼트 교환으로 받을 수 있어요</b>
             </div>
           )}
         </div>

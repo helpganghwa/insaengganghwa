@@ -283,11 +283,11 @@ export async function applyEnhancePostEffects(r: ResolveResult): Promise<void> {
         // 기록 실패는 무시.
       }
     }
-    // 크리스마스 장식볼(2026-12, lib/game/christmas) — 사탕과 같은 적립식. 기간 밖이면 0(쿼리 없음).
+    // 크리스마스 오너먼트(2026-12, lib/game/christmas) — 사탕과 같은 적립식. 기간 밖이면 0(쿼리 없음).
     try {
       await accrueOrnament({ userId, serverId, jobId: r.jobId, level: toLevel, at: postAt });
     } catch (e) {
-      console.error(`[enhance.resolve] 장식볼 적립 실패 job=${String(r.jobId)} user=${userId} server=${serverId} level=${toLevel} at=${postAt.toISOString()}`, e);
+      console.error(`[enhance.resolve] 오너먼트 적립 실패 job=${String(r.jobId)} user=${userId} server=${serverId} level=${toLevel} at=${postAt.toISOString()}`, e);
       try {
         await recordError({ kind: 'christmas-accrue', message: `job=${String(r.jobId)} user=${userId} server=${serverId} level=${toLevel} ${(e as Error)?.message ?? ''}` });
       } catch {

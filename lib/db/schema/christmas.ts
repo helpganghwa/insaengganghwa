@@ -3,7 +3,7 @@ import { bigint, bigserial, index, integer, pgTable, primaryKey, smallint, text,
 import { profiles } from './profiles';
 
 /**
- * §22 크리스마스 이벤트 — 장식볼(강화 성공 적립). 0247, 추석(0213)과 같은 구조. 서버별(캐릭터 자원과 같은 귀속).
+ * §22 크리스마스 이벤트 — 오너먼트(강화 성공 적립). 0247, 추석(0213)과 같은 구조. 서버별(캐릭터 자원과 같은 귀속).
  *
  * - 지갑: total(누적, 도달 보상 기준)·spent(교환에 쓴). 사용 가능 = total − spent.
  * - 원장: 적립은 ref='job:<enhancement_job_id>'로 멱등(수령 사후처리가 두 번 돌아도 한 번만),
@@ -19,7 +19,7 @@ export const christmasOrnament = pgTable(
     serverId: smallint('server_id').notNull(),
     total: bigint('total', { mode: 'bigint' }).notNull().default(0n),
     spent: bigint('spent', { mode: 'bigint' }).notNull().default(0n),
-    /** 성탄 보드 장식볼(0264) — 교환에만 쓰이고 도달 보상 누적(total)에는 넣지 않는다. 사용 가능 = total + bonus − spent. */
+    /** 성탄 보드 오너먼트(0264) — 교환에만 쓰이고 도달 보상 누적(total)에는 넣지 않는다. 사용 가능 = total + bonus − spent. */
     bonus: bigint('bonus', { mode: 'bigint' }).notNull().default(0n),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

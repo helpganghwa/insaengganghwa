@@ -1,7 +1,7 @@
 -- 0264 (2026-12-17) 크리스마스 성탄 보드(주사위 보드). lib/game/christmas/board-config.ts · board.ts, docs/CHRISTMAS.md §8.
 --
--- 규칙: 개인 보드 24칸. 주사위는 무료(접속·오늘의 할 일 4종·보급 우편)와 구매(대난투 포인트·마일리지·장식볼, 각 하루 5개).
--- 칸 보상의 장식볼은 장식볼 지갑의 bonus(교환 전용, 도달 보상 누적 total에는 넣지 않는다 — 12-17 사용자 확정)로 들어간다.
+-- 규칙: 개인 보드 24칸. 주사위는 무료(접속·오늘의 할 일 4종·보급 우편)와 구매(대난투 포인트·마일리지·오너먼트, 각 하루 5개).
+-- 칸 보상의 오너먼트는 오너먼트 지갑의 bonus(교환 전용, 도달 보상 누적 total에는 넣지 않는다 — 12-17 사용자 확정)로 들어간다.
 -- 길드 세금 칸은 길드 곳간(guilds.tax_pool_diamond)에 직접 적립.
 --  - 굴림 기록 christmas_board_rolls 한 행 = 한 번 굴리기(서버가 정한 눈·이벤트). 확률 검증·내 기록 화면의 정본.
 --  - 주사위 원장 christmas_board_dice_ledger: 받기·사기·우편·굴리기(−)를 ref로 멱등 기록, 지갑(christmas_board.dice)은 캐시.
@@ -64,7 +64,7 @@ create table if not exists christmas_board_dice_ledger (
 create unique index if not exists christmas_board_dice_ledger_ref_uq on christmas_board_dice_ledger (ref) where ref is not null;
 create index if not exists christmas_board_dice_ledger_user_idx on christmas_board_dice_ledger (user_id, server_id, created_at desc);
 
--- 장식볼 지갑: 보드 장식볼(교환 전용). 사용 가능 = total + bonus − spent, 도달 보상은 total만.
+-- 오너먼트 지갑: 보드 오너먼트(교환 전용). 사용 가능 = total + bonus − spent, 도달 보상은 total만.
 alter table christmas_ornament add column if not exists bonus bigint not null default 0;
 do $$
 declare c text;
@@ -75,7 +75,7 @@ begin
 end $$;
 alter table christmas_ornament add constraint christmas_ornament_spent_ck check (spent >= 0 and bonus >= 0 and spent <= total + bonus);
 
--- 원장 kind에 'board'(보드 장식볼 +) 추가.
+-- 원장 kind에 'board'(보드 오너먼트 +) 추가.
 do $$
 declare c text;
 begin

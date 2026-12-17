@@ -53,7 +53,7 @@ function ItemImg({ code, size }: { code: string; size: number }) {
 const tLabel = (it: Pick<OrnamentItemState, 'owned' | 'level' | 'progress'>) => (it.owned ? `T${it.level} · 진행 ${it.progress}/${it.level + 1}` : '미보유');
 
 /**
- * 장식볼 세그먼트 — 누적·사용 가능 한 카드 → 도달 보상(세로 트랙) → 교환(상자·다이아 별도 버튼 + 수량 팝업) → 장비 교환(6종, 2026-10-27).
+ * 오너먼트 세그먼트 — 누적·사용 가능 한 카드 → 도달 보상(세로 트랙) → 교환(상자·다이아 별도 버튼 + 수량 팝업) → 장비 교환(6종, 2026-10-27).
  * 수령·교환은 낙관 갱신(즉시 반영, 실패 시 롤백 — ALREADY는 서버 값으로 맞춤).
  */
 export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
@@ -72,13 +72,13 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
   const open = ov.phase === 'accrue' || ov.phase === 'claim';
   const closedText =
     ov.phase === 'before'
-      ? '대회가 시작되면 강화에 성공할 때마다 장식볼이 쌓여요.'
+      ? '대회가 시작되면 강화에 성공할 때마다 오너먼트가 쌓여요.'
       : ov.phase === 'accrue'
-        ? `강화에 성공하면 도달한 단계만큼 장식볼이 쌓여요. ${CHRISTMAS_ACCRUE_END_LABEL}까지 쌓을 수 있어요.`
+        ? `강화에 성공하면 도달한 단계만큼 오너먼트가 쌓여요. ${CHRISTMAS_ACCRUE_END_LABEL}까지 쌓을 수 있어요.`
         : ov.phase === 'claim'
-          ? `장식볼 적립은 ${CHRISTMAS_ACCRUE_END_LABEL}에 끝났어요. 받기와 교환은 ${CHRISTMAS_CLAIM_END_DAY}까지 할 수 있어요.`
+          ? `오너먼트 적립은 ${CHRISTMAS_ACCRUE_END_LABEL}에 끝났어요. 받기와 교환은 ${CHRISTMAS_CLAIM_END_DAY}까지 할 수 있어요.`
           : ov.phase === 'ended'
-            ? '장식볼 교환 기간이 끝났어요.'
+            ? '오너먼트 교환 기간이 끝났어요.'
             : null;
 
   // 낙관 갱신(2026-09-22 사용자 요청) — 받음 표시·다이아·토스트를 먼저 반영하고 실패하면 되돌린다.
@@ -109,7 +109,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
     });
   };
 
-  // 교환도 낙관 갱신 — 팝업을 바로 닫고 장식볼·다이아를 먼저 움직인다. 실패하면 되돌리고 사유를 보여 준다.
+  // 교환도 낙관 갱신 — 팝업을 바로 닫고 오너먼트·다이아를 먼저 움직인다. 실패하면 되돌리고 사유를 보여 준다.
   const exchange = (kind: OrnamentExchangeKind, count: number) => {
     const def = ORNAMENT_EXCHANGE[kind];
     const cost = def.ornament * count;
@@ -120,7 +120,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
     if (diamond > 0) optimisticAdjust(BigInt(diamond));
     showHeaderToast({
       title: diamond > 0 ? `💎 ${n(diamond)} 교환!` : `📦 상자 ${n(boxes)}개 교환!`,
-      detail: `장식볼 ${n(cost)} 사용`,
+      detail: `오너먼트 ${n(cost)} 사용`,
     });
     const rollback = (message: string) => {
       setOv((o) => ({ ...o, spent: o.spent - cost, available: o.available + cost }));
@@ -136,7 +136,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
       .catch(() => rollback('지금은 교환할 수 없어요. 잠시 후 다시 시도해 주세요.'));
   };
 
-  // 장비 교환 — 낙관 갱신(2026-10-27 사용자 요청): 장식볼 차감과 장비 상태(초월·진행도·교환 가능 개수)를 순수 규칙(simulateItemCopies)으로
+  // 장비 교환 — 낙관 갱신(2026-10-27 사용자 요청): 오너먼트 차감과 장비 상태(초월·진행도·교환 가능 개수)를 순수 규칙(simulateItemCopies)으로
   // 먼저 반영하고 토스트도 바로 띄운다. 서버 응답이 오면 그 값으로 맞추고, 실패하면 스냅샷으로 되돌린다(.catch 필수).
   const exchangeItem = (code: string, count: number) => {
     const it = ov.items.find((i) => i.code === code);
@@ -147,9 +147,9 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
     const next: OrnamentItemState = { ...it, owned: true, level: sim.level, progress: sim.progress, allowed: allowedItemCopies(ov.maxTranscend, { level: sim.level, progress: sim.progress }) };
     setItemModal(null);
     setOv((o) => ({ ...o, spent: o.spent + cost, available: o.available - cost, items: o.items.map((x) => (x.code === code ? next : x)) }));
-    if (sim.transcended > 0) showHeaderToast({ title: `${it.name} T${sim.level} 초월!`, detail: `초월 ${sim.transcended}단계 상승 · 장식볼 ${n(cost)} 사용` });
-    else if (sim.acquired) showHeaderToast({ title: `${it.name} 획득!`, detail: `인벤토리에서 확인할 수 있어요 · 장식볼 ${n(cost)} 사용` });
-    else showHeaderToast({ title: `${it.name} ${n(count)}개 교환!`, detail: `초월 진행 ${sim.progress}/${sim.level + 1} · 장식볼 ${n(cost)} 사용` });
+    if (sim.transcended > 0) showHeaderToast({ title: `${it.name} T${sim.level} 초월!`, detail: `초월 ${sim.transcended}단계 상승 · 오너먼트 ${n(cost)} 사용` });
+    else if (sim.acquired) showHeaderToast({ title: `${it.name} 획득!`, detail: `인벤토리에서 확인할 수 있어요 · 오너먼트 ${n(cost)} 사용` });
+    else showHeaderToast({ title: `${it.name} ${n(count)}개 교환!`, detail: `초월 진행 ${sim.progress}/${sim.level + 1} · 오너먼트 ${n(cost)} 사용` });
     const rollback = (message: string) => {
       // 이 장비 한 행만 되돌린다 — 그 사이 다른 장비를 교환했으면 그쪽 낙관분은 남긴다.
       setOv((o) => ({ ...o, spent: o.spent - cost, available: o.available + cost, items: o.items.map((x) => (x.code === code ? prevItem : x)) }));
@@ -177,7 +177,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
 
   return (
     <div className="mt-3">
-      {/* 누적 · 사용 가능 — 큰 장식볼 아이콘 + 글로우 숫자 + 다음 단계 진행 바(2026-10-27 UI 시안 4). */}
+      {/* 누적 · 사용 가능 — 큰 오너먼트 아이콘 + 글로우 숫자 + 다음 단계 진행 바(2026-10-27 UI 시안 4). */}
       <div className="relative overflow-hidden rounded-xl border border-amber-500/40 bg-gradient-to-br from-[#2a1b08] via-[#1a1424] to-[#1a1424] px-3 py-3">
         <div aria-hidden className="absolute -right-6 -top-6 h-28 w-28 rounded-full bg-amber-500/15 blur-2xl" />
         <div className="relative flex items-center gap-3">
@@ -185,7 +185,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
             <OrnamentIcon size={48} />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="text-[10.5px] text-zinc-400">누적 장식볼</div>
+            <div className="text-[10.5px] text-zinc-400">누적 오너먼트</div>
             <b className="block font-mono text-[26px] leading-none tabular-nums text-amber-200" style={{ textShadow: '0 0 14px rgba(251,191,36,0.45)' }}>
               {n(ov.total)}
             </b>
@@ -218,7 +218,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
       <p className="mb-1.5 mt-4 text-[12.5px] font-bold">
         도달 보상
       </p>
-      {/* "장식볼 길"(2026-10-27 UI 시안 5) — 주황→보라 트랙, 노드는 잭오랜턴 그림(받음=초록 링, 받기=앰버 링·글로우, 미도달=흐림). */}
+      {/* "오너먼트 길"(2026-10-27 UI 시안 5) — 주황→보라 트랙, 노드는 잭오랜턴 그림(받음=초록 링, 받기=앰버 링·글로우, 미도달=흐림). */}
       <ol className="relative ml-3 flex flex-col gap-1.5 border-l-[3px] pl-[18px]" style={{ borderImage: 'linear-gradient(to bottom, #f97316, #f59e0b 50%, #7c3aed) 1' }}>
         {ORNAMENT_LADDER.map((l) => {
           const done = claimedSet.has(l.step);
@@ -283,13 +283,13 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
       <div className="grid grid-cols-2 gap-2">
         {(
           [
-            { kind: 'box' as const, title: `📦 상자 ${ORNAMENT_EXCHANGE.box.boxes}개`, label: `보급 상자 ${ORNAMENT_EXCHANGE.box.boxes}개 교환`, sub: `장식볼 ${n(ORNAMENT_EXCHANGE.box.ornament)}` },
-            { kind: 'diamond' as const, title: `💎 ${ORNAMENT_EXCHANGE.diamond.diamond}`, label: `다이아 ${ORNAMENT_EXCHANGE.diamond.diamond} 교환`, sub: `장식볼 ${n(ORNAMENT_EXCHANGE.diamond.ornament)}` },
+            { kind: 'box' as const, title: `📦 상자 ${ORNAMENT_EXCHANGE.box.boxes}개`, label: `보급 상자 ${ORNAMENT_EXCHANGE.box.boxes}개 교환`, sub: `오너먼트 ${n(ORNAMENT_EXCHANGE.box.ornament)}` },
+            { kind: 'diamond' as const, title: `💎 ${ORNAMENT_EXCHANGE.diamond.diamond}`, label: `다이아 ${ORNAMENT_EXCHANGE.diamond.diamond} 교환`, sub: `오너먼트 ${n(ORNAMENT_EXCHANGE.diamond.ornament)}` },
           ] as const
         ).map((x) => {
           const need = ORNAMENT_EXCHANGE[x.kind].ornament - ov.available;
           // 버튼이 왜 눌리지 않는지 그 자리에서 알린다(2026-09-23 UX 점검): 부족분 또는 기간 종료.
-          const sub = !open ? `${x.sub} · 기간 종료` : need > 0 ? (ov.phase === 'claim' ? `장식볼 ${n(need)}개 모자라요` : `장식볼 ${n(need)}개 더 모으면 교환할 수 있어요`) : x.sub;
+          const sub = !open ? `${x.sub} · 기간 종료` : need > 0 ? (ov.phase === 'claim' ? `오너먼트 ${n(need)}개 모자라요` : `오너먼트 ${n(need)}개 더 모으면 교환할 수 있어요`) : x.sub;
           return (
             <div key={x.kind} className="flex flex-col gap-1.5 rounded-xl border border-violet-300/15 bg-[#1a1424] px-3 py-2.5">
               <b className="text-[13px]">{x.title}</b>
@@ -311,8 +311,8 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
         })}
       </div>
 
-      {/* 장비 교환(2026-10-27) — 6종 각 1개 = 장식볼 100. 교환 뒤 초월 단계가 내 최고 초월을 넘지 못한다(allowedItemCopies).
-          뒤에 장식볼 바구니 그림을 흐리게 깔고(UI 시안 3), 세트별 두 묶음으로(시안 7). */}
+      {/* 장비 교환(2026-10-27) — 6종 각 1개 = 오너먼트 100. 교환 뒤 초월 단계가 내 최고 초월을 넘지 못한다(allowedItemCopies).
+          뒤에 오너먼트 바구니 그림을 흐리게 깔고(UI 시안 3), 세트별 두 묶음으로(시안 7). */}
       <div className="relative -mx-4 mt-4 overflow-hidden px-4 pb-2 pt-1">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={assetUrl('/sprites/christmas/banner-ornament.png')} alt="" aria-hidden draggable={false} className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-[0.14]" style={{ imageRendering: 'pixelated' }} />
@@ -336,7 +336,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
           <ul className={`flex flex-col gap-1.5 rounded-xl border p-1.5 ${g.ring}`}>
         {ov.items.filter((it) => it.code.startsWith(`christmas_${g.key}_`)).map((it) => {
           const canPay = ov.available >= ORNAMENT_ITEM_EXCHANGE.ornament;
-          const why = !open ? (ov.phase === 'before' ? '시작 전' : '기간 종료') : it.allowed === 0 ? '내 최고 초월 단계예요. 다른 장비 초월이 오르면 더 받을 수 있어요' : !canPay ? (ov.phase === 'claim' ? `장식볼 ${n(ORNAMENT_ITEM_EXCHANGE.ornament - ov.available)}개 모자라요` : `장식볼 ${n(ORNAMENT_ITEM_EXCHANGE.ornament - ov.available)}개 더 모으면 교환할 수 있어요`) : null;
+          const why = !open ? (ov.phase === 'before' ? '시작 전' : '기간 종료') : it.allowed === 0 ? '내 최고 초월 단계예요. 다른 장비 초월이 오르면 더 받을 수 있어요' : !canPay ? (ov.phase === 'claim' ? `오너먼트 ${n(ORNAMENT_ITEM_EXCHANGE.ornament - ov.available)}개 모자라요` : `오너먼트 ${n(ORNAMENT_ITEM_EXCHANGE.ornament - ov.available)}개 더 모으면 교환할 수 있어요`) : null;
           return (
             <li key={it.code} className="grid grid-cols-[auto_1fr_auto] items-center gap-x-2.5 rounded-xl border border-violet-300/15 bg-[#1a1424]/90 px-2.5 py-2">
               <ItemImg code={it.code} size={36} />
@@ -372,7 +372,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
         </div>
       </div>
       {/* 종료 뒤엔 위 '기간이 끝났어요' 안내와 겹쳐 숨긴다(2026-10-27 최종 검수). */}
-      {ov.phase !== 'ended' ? <p className="mt-3 text-[11px] text-zinc-500">대회가 끝난 뒤 {CHRISTMAS_CLAIM_END_DAY}까지 교환할 수 있어요. 그 뒤 남은 장식볼은 사라져요.</p> : null}
+      {ov.phase !== 'ended' ? <p className="mt-3 text-[11px] text-zinc-500">대회가 끝난 뒤 {CHRISTMAS_CLAIM_END_DAY}까지 교환할 수 있어요. 그 뒤 남은 오너먼트는 사라져요.</p> : null}
 
       {modal ? (
         <ExchangeModal kind={modal} available={ov.available} onClose={() => setModal(null)} onSubmit={(count) => exchange(modal, count)} />
@@ -390,7 +390,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
   );
 }
 
-/** 수량 팝업(공통 팝업) — 상품 하나씩. 개수를 조절하면 받는 것·필요한 장식볼·교환 뒤 사용 가능이 바뀐다. */
+/** 수량 팝업(공통 팝업) — 상품 하나씩. 개수를 조절하면 받는 것·필요한 오너먼트·교환 뒤 사용 가능이 바뀐다. */
 function ExchangeModal({
   kind,
   available,
@@ -415,7 +415,7 @@ function ExchangeModal({
   const stepBtn = 'grid h-8 w-8 place-items-center rounded-lg bg-zinc-800 text-[16px] font-extrabold text-zinc-100 disabled:opacity-40';
   const edgeBtn = 'h-8 rounded-lg bg-zinc-800 px-2.5 text-[11px] font-bold text-zinc-300 active:opacity-80 disabled:opacity-40';
   return (
-    <ModalShell onClose={onClose} onSubmit={submit} label="장식볼 교환">
+    <ModalShell onClose={onClose} onSubmit={submit} label="오너먼트 교환">
       <ModalLayout
         title={kind === 'diamond' ? `💎 ${n(ORNAMENT_EXCHANGE.diamond.diamond)} 교환` : `📦 상자 ${ORNAMENT_EXCHANGE.box.boxes}개 교환`}
         footer={
@@ -424,7 +424,7 @@ function ExchangeModal({
               취소
             </ModalButton>
             <ModalButton tone="primary" onClick={submit} disabled={cost > available}>
-              {`${n(cost)} 장식볼로 교환`}
+              {`${n(cost)} 오너먼트로 교환`}
             </ModalButton>
           </>
         }
@@ -448,7 +448,7 @@ function ExchangeModal({
         <dl className="mt-3 grid grid-cols-[1fr_auto] gap-y-1.5 text-[12px]">
           <dt className="text-zinc-400">받는 것</dt>
           <dd className="text-right font-bold">{get}</dd>
-          <dt className="text-zinc-400">필요한 장식볼</dt>
+          <dt className="text-zinc-400">필요한 오너먼트</dt>
           <dd className="text-right font-mono tabular-nums">{n(cost)}</dd>
           <dt className="text-zinc-400">교환 뒤 사용 가능</dt>
           <dd className={`text-right font-mono tabular-nums ${available - cost < 0 ? 'text-red-400' : ''}`}>{n(available - cost)}</dd>
@@ -458,7 +458,7 @@ function ExchangeModal({
   );
 }
 
-/** 장비 교환 수량 팝업 — 상한 = min(교환 가능 개수, 장식볼로 살 수 있는 개수, 안전핀 10,000). 숫자를 직접 입력할 수 있고, 교환 뒤 초월 상태를 미리 보여 준다. */
+/** 장비 교환 수량 팝업 — 상한 = min(교환 가능 개수, 오너먼트로 살 수 있는 개수, 안전핀 10,000). 숫자를 직접 입력할 수 있고, 교환 뒤 초월 상태를 미리 보여 준다. */
 function ItemExchangeModal({
   item,
   maxTranscend,
@@ -473,7 +473,7 @@ function ItemExchangeModal({
   onSubmit: (count: number) => void;
 }) {
   const price = ORNAMENT_ITEM_EXCHANGE.ornament;
-  // 상한까지 한 번에(2026-10-27 사용자 요청) — 교환 가능 개수와 장식볼로 살 수 있는 개수 중 작은 값. 숫자 입력도 받는다.
+  // 상한까지 한 번에(2026-10-27 사용자 요청) — 교환 가능 개수와 오너먼트로 살 수 있는 개수 중 작은 값. 숫자 입력도 받는다.
   const max = Math.max(1, Math.min(ORNAMENT_ITEM_EXCHANGE.maxPerAction, item.allowed, Math.floor(available / price)));
   // 입력 칸(typed)이 정본이고 count는 거기서 파생 — 보이는 값과 제출 값이 어긋나지 않게(2026-10-27 리뷰). 빈 값·0이면 제출 불가.
   const [typed, setTyped] = useState('1');
@@ -494,14 +494,14 @@ function ItemExchangeModal({
     <ModalShell onClose={onClose} onSubmit={submit} label="장비 교환">
       <ModalLayout
         title={`${item.name} 교환`}
-        subtitle={maxTranscend > 0 ? `1개에 장식볼 ${n(price)} · 내 최고 초월 T${maxTranscend}까지 교환할 수 있어요` : `1개에 장식볼 ${n(price)} · 없는 장비를 1개 받을 수 있어요`}
+        subtitle={maxTranscend > 0 ? `1개에 오너먼트 ${n(price)} · 내 최고 초월 T${maxTranscend}까지 교환할 수 있어요` : `1개에 오너먼트 ${n(price)} · 없는 장비를 1개 받을 수 있어요`}
         footer={
           <>
             <ModalButton tone="neutral" onClick={onClose}>
               취소
             </ModalButton>
             <ModalButton tone="primary" onClick={submit} disabled={!valid || cost > available || count > item.allowed}>
-              {valid ? `${n(cost)} 장식볼로 교환` : '개수를 입력해 주세요'}
+              {valid ? `${n(cost)} 오너먼트로 교환` : '개수를 입력해 주세요'}
             </ModalButton>
           </>
         }
@@ -545,7 +545,7 @@ function ItemExchangeModal({
         <dl className="mt-3 grid grid-cols-[1fr_auto] gap-y-1.5 text-[12px]">
           <dt className="text-zinc-400">받는 것</dt>
           <dd className="text-right font-bold">{item.name} ×{n(count)}</dd>
-          <dt className="text-zinc-400">필요한 장식볼</dt>
+          <dt className="text-zinc-400">필요한 오너먼트</dt>
           <dd className="text-right font-mono tabular-nums">{n(cost)}</dd>
           <dt className="text-zinc-400">교환 뒤 사용 가능</dt>
           <dd className={`text-right font-mono tabular-nums ${available - cost < 0 ? 'text-red-400' : ''}`}>{n(available - cost)}</dd>

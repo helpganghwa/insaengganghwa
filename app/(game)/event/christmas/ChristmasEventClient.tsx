@@ -21,7 +21,7 @@ export type ChristmasTab = 'rank' | 'ornament' | 'board';
 
 
 /**
- * 크리스마스 강화 이벤트 페이지 — 헤더 오른쪽에 초 단위 남은 시간(홈 배너와 같은 형식), 세그먼트 세 개(순위 | 장식볼 | 성탄 보드).
+ * 크리스마스 강화 이벤트 페이지 — 헤더 오른쪽에 초 단위 남은 시간(홈 배너와 같은 형식), 세그먼트 세 개(순위 | 오너먼트 | 성탄 보드).
  * 전환은 상태만 바꾼다(무왕복). 마감 뒤에는 '12/31 23:59 확정'.
  */
 export function ChristmasEventClient({
@@ -61,18 +61,18 @@ export function ChristmasEventClient({
     ? 'border-orange-400/50 bg-orange-500/25 text-amber-100 shadow-[0_0_12px_rgba(249,115,22,.35)]'
     : 'border-violet-400/50 bg-violet-500/25 text-violet-100 shadow-[0_0_12px_rgba(139,92,246,.35)]';
   const right = <span className={`inline-block min-w-[104px] rounded-lg border px-2 py-1 text-center font-mono text-[11px] font-extrabold tabular-nums backdrop-blur-sm ${chip}`}>{rightText}</span>;
-  // 장식볼 탭에 받을 도달 보상 수를 붉은 배지로(2026-09-23 UX 점검) — 순위 탭에 있다가 놓치지 않게. 기간 밖엔 없음.
+  // 오너먼트 탭에 받을 도달 보상 수를 붉은 배지로(2026-09-23 UX 점검) — 순위 탭에 있다가 놓치지 않게. 기간 밖엔 없음.
   const claimable = ornament.phase === 'accrue' || ornament.phase === 'claim' ? ornament.claimable : 0;
   const tabs = [
     { key: 'rank' as const, label: '강화 순위' },
-    { key: 'ornament' as const, label: '장식볼 교환', badge: claimable > 0 ? claimable : undefined },
+    { key: 'ornament' as const, label: '오너먼트 교환', badge: claimable > 0 ? claimable : undefined },
     { key: 'board' as const, label: '성탄 보드', badge: diceBadge > 0 ? diceBadge : undefined },
   ];
   return (
     // 이벤트 페이지만 밤보라 톤(2026-10-27 UI 시안 2) — 카드·테두리 색은 각 패널에서 같은 팔레트를 쓴다.
     // flex-1: main이 flex-col이라 내용이 짧아도 밤보라 배경이 화면 끝까지 간다. 하단 여백은 채팅 미니바 높이(--chat-dock-h)만큼 더한다.
     <div className="flex-1 bg-[#0f0b16] pb-[calc(24px+var(--chat-dock-h,0px))]">
-      {/* 헤더 뒤에 탭별 배너 그림(대회·장식볼·성탄 보드, 12-17 확정) + 아래로 녹는 그라데이션(시안 1). */}
+      {/* 헤더 뒤에 탭별 배너 그림(대회·오너먼트·성탄 보드, 12-17 확정) + 아래로 녹는 그라데이션(시안 1). */}
       <div className="relative isolate overflow-hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={assetUrl(tab === 'board' ? '/sprites/christmas/banner-board.png' : tab === 'ornament' ? '/sprites/christmas/banner-ornament.png' : '/sprites/christmas/banner-contest.png')} alt="" aria-hidden draggable={false} className="absolute inset-0 h-full w-full object-cover opacity-90" style={{ imageRendering: 'pixelated' }} />

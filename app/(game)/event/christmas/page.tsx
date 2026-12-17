@@ -11,7 +11,7 @@ import { getActiveServerId } from '@/lib/game/servers';
 import { ChristmasEventClient, type ChristmasTab } from './ChristmasEventClient';
 
 /**
- * 크리스마스 강화 대회 · 장식볼 · 성탄 보드 — 한 페이지 세 세그먼트(순위 | 장식볼 | 보드). `?tab=`은 홈 배너 깊은 링크의
+ * 크리스마스 강화 대회 · 오너먼트 · 성탄 보드 — 한 페이지 세 세그먼트(순위 | 오너먼트 | 보드). `?tab=`은 홈 배너 깊은 링크의
  * **초기** 세그먼트로만 쓰인다(전환은 클라, 무왕복). 두 데이터는 독립이라 병렬 조회(§11.4).
  */
 export const dynamic = 'force-dynamic';

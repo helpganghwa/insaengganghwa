@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { ORNAMENT_ITEM_EXCHANGE, allowedItemCopies, simulateItemCopies } from '@/lib/game/christmas/item-exchange';
 
-/** 크리스마스 장비 교환 — 순수 규칙(2026-10-27 확정: 1개 = 장식볼 100, 교환 뒤 초월 ≤ 내 최고 초월). */
+/** 크리스마스 장비 교환 — 순수 규칙(2026-10-27 확정: 1개 = 오너먼트 100, 교환 뒤 초월 ≤ 내 최고 초월). */
 describe('장비 교환 규칙(순수)', () => {
-  it('가격은 상자 1개 교환과 같은 장식볼 100', () => {
+  it('가격은 상자 1개 교환과 같은 오너먼트 100', () => {
     expect(ORNAMENT_ITEM_EXCHANGE.ornament).toBe(100);
   });
 

@@ -10,7 +10,7 @@ import { serverNow } from '@/lib/client/server-clock';
 
 /**
  * 홈 §1 — 크리스마스 배너(캐러셀 슬라이드). 평소엔 대회(대회 배경, 초 단위 남은 시간), 받을 도달 보상이 있으면
- * 장식볼 문구·배경(장식볼 바구니)으로 바뀌고 장식볼 세그먼트로 간다. 추석 배너(ChuseokBanner)와 같은 틀.
+ * 오너먼트 문구·배경(오너먼트 바구니)으로 바뀌고 오너먼트 세그먼트로 간다. 추석 배너(ChuseokBanner)와 같은 틀.
  * 프레임리스(h-full) — 테두리/라운드는 carousel outer가 제공.
  */
 export function ChristmasBanner({ claimable, phase }: { claimable: number; phase: 'accrue' | 'claim' }) {
@@ -26,7 +26,7 @@ export function ChristmasBanner({ claimable, phase }: { claimable: number; phase
   }, []);
   const hot = claimable > 0;
   const href = hot ? '/event/christmas?tab=ornament' : '/event/christmas';
-  // 배경(2026-10-27 확정, pixflux 384×128): 평소 대회 배경(12-17 확정: 마을 광장 트리), 받을 보상이 있으면 장식볼 배경.
+  // 배경(2026-10-27 확정, pixflux 384×128): 평소 대회 배경(12-17 확정: 마을 광장 트리), 받을 보상이 있으면 오너먼트 배경.
   const bg = hot ? '/sprites/christmas/banner-ornament.png' : '/sprites/christmas/banner-contest.png';
   const right =
     hot ? '받기' : phase === 'accrue' && !(now !== null && CHRISTMAS_ACCRUE_END_MS - now <= 0) ? (now === null ? '' : fmtLeft(CHRISTMAS_ACCRUE_END_MS - now)) : `${CHRISTMAS_ACCRUE_END_LABEL} 확정`;
@@ -38,10 +38,10 @@ export function ChristmasBanner({ claimable, phase }: { claimable: number; phase
       <div className="relative z-10 flex w-full items-center gap-2 px-3.5">
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13.5px] font-extrabold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-            {hot ? '장식볼 보상을 받을 수 있어요' : '크리스마스 강화 이벤트'}
+            {hot ? '오너먼트 보상을 받을 수 있어요' : '크리스마스 강화 이벤트'}
           </div>
           <div className="truncate text-[10.5px] text-amber-100/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-            {hot ? `크리스마스 강화 이벤트 · 받을 보상 ${claimable}개` : phase === 'claim' ? `남은 장식볼은 ${CHRISTMAS_CLAIM_END_LABEL}까지 바꿀 수 있어요` : '크리스마스 장비 6종, 장비마다 10등까지 보상'}
+            {hot ? `크리스마스 강화 이벤트 · 받을 보상 ${claimable}개` : phase === 'claim' ? `남은 오너먼트는 ${CHRISTMAS_CLAIM_END_LABEL}까지 바꿀 수 있어요` : '크리스마스 장비 6종, 장비마다 10등까지 보상'}
           </div>
         </div>
         <span className="shrink-0 rounded-lg bg-black/40 px-2 py-1 font-mono text-[10.5px] font-extrabold tabular-nums text-amber-200">{right}</span>

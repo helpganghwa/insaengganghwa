@@ -1,19 +1,19 @@
 /**
- * 크리스마스 이벤트(2026) 상수 — 장식볼(강화 성공 적립)·강화 대회 기간. 서버·클라 공용(순수 모듈, server-only 없음).
+ * 크리스마스 이벤트(2026) 상수 — 오너먼트(강화 성공 적립)·강화 대회 기간. 서버·클라 공용(순수 모듈, server-only 없음).
  * 추석(lib/game/chuseok/config.ts)과 같은 뼈대. docs/CHRISTMAS.md.
  *
- * 장식볼 규칙(할로윈 2026-10-20 확정 규칙을 그대로 — 2026-12-15 사용자 확정):
- *  - 기간 중 **모든 아이템**의 강화 성공(mega 포함)마다 **도달 단계 = 장식볼**(추석 송편과 같은 적립식). 상한 없음.
+ * 오너먼트 규칙(할로윈 2026-10-20 확정 규칙을 그대로 — 2026-12-15 사용자 확정):
+ *  - 기간 중 **모든 아이템**의 강화 성공(mega 포함)마다 **도달 단계 = 오너먼트**(추석 송편과 같은 적립식). 상한 없음.
  *  - 도달 보상(사다리)은 **누적 총량** 기준 — 교환에 써도 줄지 않는다. 각 단계는 한 번만 받는다.
- *    끝 15만·9단계, 단계 장식볼의 10%를 💎·0.3%를 📦로. 6만·15만 단계는 칭호도 준다(할로윈과 같이 4만·10만은 칭호 없이 💎·📦만).
- *  - 교환은 **사용 가능 장식볼**(누적 − 교환에 쓴)을 쓴다. 추석과 같은 비율·한도 없음(2026-10-23 확정).
- *  - 적립은 대회 마감까지, 수령·교환은 결과 마감(1/3 23:59)까지. 그 뒤 남은 장식볼은 소멸(화면에 안내).
+ *    끝 15만·9단계, 단계 오너먼트의 10%를 💎·0.3%를 📦로. 6만·15만 단계는 칭호도 준다(할로윈과 같이 4만·10만은 칭호 없이 💎·📦만).
+ *  - 교환은 **사용 가능 오너먼트**(누적 − 교환에 쓴)을 쓴다. 추석과 같은 비율·한도 없음(2026-10-23 확정).
+ *  - 적립은 대회 마감까지, 수령·교환은 결과 마감(1/3 23:59)까지. 그 뒤 남은 오너먼트는 소멸(화면에 안내).
  *
  * 시작 시각은 서버에서 env `CHRISTMAS_START_ISO`로 앞당길 수 있다(스테이징 검증용 — 프로덕션엔 두지 않는다).
  * 클라 번들에서는 env가 비어 상수로 떨어지지만, 국면 판정은 서버가 넘긴 값(overview.phase)을 쓰므로 무관.
  */
 export const CHRISTMAS_START_ISO = process.env.CHRISTMAS_START_ISO || '2026-12-22T12:00:00+09:00';
-/** 대회·적립 마감(이 시각 이후의 강화 성공은 장식볼이 되지 않는다). */
+/** 대회·적립 마감(이 시각 이후의 강화 성공은 오너먼트가 되지 않는다). */
 export const CHRISTMAS_ACCRUE_END_ISO = '2026-12-31T23:59:59.999+09:00';
 /** 결과 노출·도달 보상 수령·교환 마감. */
 export const CHRISTMAS_CLAIM_END_ISO = '2027-01-03T23:59:59.999+09:00';
@@ -41,7 +41,7 @@ export function christmasPhase(at: number | Date = Date.now()): ChristmasPhase {
 }
 
 /**
- * 장식볼 도달 사다리(2026-10-20 확정) — 누적 장식볼이 at 이상이면 받을 수 있다. 상자는 3슬롯 균등(전부 3의 배수).
+ * 오너먼트 도달 사다리(2026-10-20 확정) — 누적 오너먼트가 at 이상이면 받을 수 있다. 상자는 3슬롯 균등(전부 3의 배수).
  * 💎 = at의 10%, 📦 = at의 0.3%. 끝까지 💎40,100·📦1,203. title이 있는 단계는 칭호도 함께 준다.
  */
 export const ORNAMENT_LADDER: readonly { step: number; at: number; diamond: number; boxes: number; title?: string }[] = [
@@ -59,11 +59,11 @@ export const ORNAMENT_LADDER: readonly { step: number; at: number; diamond: numb
 /** 사다리 칭호 코드(지급 경로 = 도달 보상 수령). */
 export const ORNAMENT_LADDER_TITLES: readonly string[] = ORNAMENT_LADDER.flatMap((l) => (l.title ? [l.title] : []));
 
-/** 교환 상품 — 사용 가능 장식볼로 바꾼다. 추석과 같은 비율·한도 없음(2026-10-23 확정). */
+/** 교환 상품 — 사용 가능 오너먼트로 바꾼다. 추석과 같은 비율·한도 없음(2026-10-23 확정). */
 export const ORNAMENT_EXCHANGE = {
-  /** 📦 상자 3개(3슬롯 1개씩) = 300장식볼 → 상자 1개 = 💎25 등가. */
+  /** 📦 상자 3개(3슬롯 1개씩) = 300오너먼트 → 상자 1개 = 💎25 등가. */
   box: { ornament: 300, boxes: 3 },
-  /** 💎 100 = 400장식볼. */
+  /** 💎 100 = 400오너먼트. */
   diamond: { ornament: 400, diamond: 100 },
 } as const;
 export type OrnamentExchangeKind = keyof typeof ORNAMENT_EXCHANGE;
@@ -71,7 +71,7 @@ export type OrnamentExchangeKind = keyof typeof ORNAMENT_EXCHANGE;
 /** 한 번에 교환할 수 있는 최대 횟수(팝업 스텝퍼 상한 — 한도가 아니라 실수 방지). */
 export const ORNAMENT_EXCHANGE_MAX_PER_ACTION = 99;
 
-/** 다음 단계까지 남은 장식볼(모두 받았으면 null). */
+/** 다음 단계까지 남은 오너먼트(모두 받았으면 null). */
 export function nextOrnamentStep(total: number): { at: number; remain: number } | null {
   const nxt = ORNAMENT_LADDER.find((l) => total < l.at);
   return nxt ? { at: nxt.at, remain: nxt.at - total } : null;
@@ -97,7 +97,7 @@ export const CHRISTMAS_CONTEST_ITEMS: readonly { code: string; titles: readonly 
 ];
 /** 6종 코드(카탈로그 key = DB code). 보급 풀·활성 카탈로그의 시각 게이트가 쓴다. */
 export const CHRISTMAS_ITEM_CODES: readonly string[] = CHRISTMAS_CONTEST_ITEMS.map((i) => i.code);
-/** 6종이 열렸는가 — **서버 시각** 기준(추석과 같은 이유: 크론 의존이면 12:02~12:07에 열려 장식볼·배너와 어긋난다). */
+/** 6종이 열렸는가 — **서버 시각** 기준(추석과 같은 이유: 크론 의존이면 12:02~12:07에 열려 오너먼트·배너와 어긋난다). */
 export function christmasItemsOpen(now: number | Date = Date.now()): boolean {
   return (typeof now === 'number' ? now : now.getTime()) >= CHRISTMAS_START_MS;
 }

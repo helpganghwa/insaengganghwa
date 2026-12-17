@@ -49,7 +49,7 @@ describe('성탄 보드 규칙 상수', () => {
 });
 
 describe('rollOnce', () => {
-  it('장식볼 칸에 멈추면 그 값', () => {
+  it('오너먼트 칸에 멈추면 그 값', () => {
     const r = rollOnce(S0, 1, fixed(0), true);
     expect(r.state.pos).toBe(1);
     expect(r.totals.orn).toBe(BOARD_ORN.s);
@@ -65,7 +65,7 @@ describe('rollOnce', () => {
     const r = rollOnce(S0, 6, fixed(0), true);
     expect(r.state.pos).toBe(18);
   });
-  it('세금 칸 — 길드 있으면 곳간, 없으면 장식볼(중간)', () => {
+  it('세금 칸 — 길드 있으면 곳간, 없으면 오너먼트(중간)', () => {
     const g = rollOnce(S0, 4, fixed(0), true);
     expect(g.totals.tax).toBe(100);
     expect(g.totals.orn).toBe(0);
@@ -100,7 +100,7 @@ describe('rollOnce', () => {
     rollOnce(s, 5, fixed(0.5), true);
     expect(s).toEqual(S0);
   });
-  it('몬테카를로 — 주사위 1개 기대 가치가 설계 범위(장식볼 400=💎100, 📦=💎25)', () => {
+  it('몬테카를로 — 주사위 1개 기대 가치가 설계 범위(오너먼트 400=💎100, 📦=💎25)', () => {
     let st = { ...S0 };
     let seed = 7;
     const rng = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);

@@ -25,8 +25,8 @@ import { christmasPhase } from './config';
 
 /**
  * 성탄 보드 — 조회·굴리기·주사위 받기/사기. 규칙은 board-config.ts, 엔진은 board-engine.ts(순수).
- * 모든 변경은 단일 트랜잭션: 보드 행(for update) → 지급(장식볼 bonus·💎·📦·길드 곳간·칭호) → 원장·기록(CLAUDE.md §3.3).
- * 잠금 순서: christmas_board → christmas_ornament → user_supply_boxes → guilds → characters(지갑) — 다른 장식볼 경로(교환)도
+ * 모든 변경은 단일 트랜잭션: 보드 행(for update) → 지급(오너먼트 bonus·💎·📦·길드 곳간·칭호) → 원장·기록(CLAUDE.md §3.3).
+ * 잠금 순서: christmas_board → christmas_ornament → user_supply_boxes → guilds → characters(지갑) — 다른 오너먼트 경로(교환)도
  * christmas_ornament를 먼저 잡으므로 보드는 그보다 앞의 자기 행만 더 잡는다.
  */
 
@@ -260,7 +260,7 @@ export async function claimAllBoardTasks(userId: string, serverId: number, at = 
 }
 
 /**
- * 주사위 사기 — 대난투 포인트·마일리지(그날 산 순서대로 값이 오름) 또는 장식볼(고정 값). 각 하루 5개.
+ * 주사위 사기 — 대난투 포인트·마일리지(그날 산 순서대로 값이 오름) 또는 오너먼트(고정 값). 각 하루 5개.
  * key = 요청마다 클라가 만든 값(같은 요청 재전송은 한 번만). expectedPrice = 화면이 본 값(다르면 PRICE_CHANGED).
  */
 export async function buyBoardDice(
@@ -406,7 +406,7 @@ export async function rollBoard(userId: string, serverId: number, times: number,
     `);
 
     if (sum.orn > 0) {
-      // 보드 장식볼은 bonus(교환 전용) — 도달 보상 누적(total)에는 넣지 않는다(12-17 확정).
+      // 보드 오너먼트는 bonus(교환 전용) — 도달 보상 누적(total)에는 넣지 않는다(12-17 확정).
       await tx.execute(sql`
         insert into christmas_ornament (user_id, server_id, total, spent, bonus, updated_at)
         values (${userId}::uuid, ${serverId}, 0, 0, ${sum.orn}, now())

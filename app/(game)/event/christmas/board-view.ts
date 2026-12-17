@@ -63,7 +63,7 @@ export function tileInfo(t: BoardTile): { title: string; detail: string } {
     case 'start':
       return { title: '출발', detail: '지날 때마다 완주 보상을 받아요' };
     case 'orn':
-      return { title: `장식볼 ${n(t.value!)}`, detail: '멈추면 장식볼을 받아요' };
+      return { title: `오너먼트 ${n(t.value!)}`, detail: '멈추면 오너먼트를 받아요' };
     case 'gem':
       return { title: `💎 ${n(t.value!)}`, detail: '멈추면 다이아를 받아요' };
     case 'box':
@@ -71,7 +71,7 @@ export function tileInfo(t: BoardTile): { title: string; detail: string } {
     case 'dice':
       return { title: '주사위 +1', detail: '주사위를 하나 더 받아요' };
     case 'tax':
-      return { title: `길드 세금 💎 ${n(BOARD_TAX)}`, detail: `우리 길드 곳간에 쌓여요. 길드가 없으면 장식볼 ${n(BOARD_ORN.m)}` };
+      return { title: `길드 세금 💎 ${n(BOARD_TAX)}`, detail: `우리 길드 곳간에 쌓여요. 길드가 없으면 오너먼트 ${n(BOARD_ORN.m)}` };
     case 'letter':
       return { title: '산타의 편지', detail: '카드를 한 장 뽑아요' };
     case 'chim':
@@ -83,7 +83,7 @@ export function tileInfo(t: BoardTile): { title: string; detail: string } {
     case 'gift':
       return { title: '선물 고르기', detail: '상자 셋 중 하나를 골라요' };
     case 'sock':
-      return { title: '양말', detail: `지나갈 때마다 장식볼 ${BOARD_SOCK_STEP}씩 쌓이고, 딱 멈추면 다 받아요` };
+      return { title: '양말', detail: `지나갈 때마다 오너먼트 ${BOARD_SOCK_STEP}씩 쌓이고, 딱 멈추면 다 받아요` };
   }
 }
 
@@ -100,7 +100,7 @@ export function describeRoll(events: BoardEvent[]): LogPart[] {
         if (e.x2) parts.push({ t: `이동 2배 ${e.n * 2}칸`, k: 'move' });
         break;
       case 'lap':
-        parts.push({ t: `${e.lap}바퀴 완주 장식볼 +${n(e.orn)}`, k: 'lap' });
+        parts.push({ t: `${e.lap}바퀴 완주 오너먼트 +${n(e.orn)}`, k: 'lap' });
         break;
       case 'mile': {
         const r = [e.diamond ? `💎 +${n(e.diamond)}` : '', e.boxes ? `📦 +${n(e.boxes)}` : '', e.title ? '칭호' : ''].filter(Boolean).join(' ');
@@ -112,7 +112,7 @@ export function describeRoll(events: BoardEvent[]): LogPart[] {
         if (e.kind === 'tax') parts.push({ t: `길드 세금 💎 +${n(e.amount)}`, k: 'tax' });
         else if (e.kind === 'dice') parts.push({ t: '주사위 +1', k: 'reward' });
         else {
-          const what = e.kind === 'orn' ? '장식볼' : e.kind === 'gem' ? '💎' : '📦';
+          const what = e.kind === 'orn' ? '오너먼트' : e.kind === 'gem' ? '💎' : '📦';
           const pre = e.src === 'sock' ? '양말 ' : e.src === 'gift' ? '선물 ' : '';
           parts.push({ t: `${pre}${what} +${n(e.amount)}${x2}`, k: 'reward' });
         }

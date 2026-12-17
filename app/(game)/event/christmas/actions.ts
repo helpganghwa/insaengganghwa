@@ -30,7 +30,7 @@ const MSG: Record<string, string> = {
   NOT_REACHED: '아직 도달하지 않은 단계예요.',
   ALREADY: '이미 받은 보상이에요.',
   BAD_COUNT: '개수를 다시 확인해 주세요.',
-  INSUFFICIENT: '사용 가능한 장식볼이 모자라요.',
+  INSUFFICIENT: '사용 가능한 오너먼트가 모자라요.',
   BAD_ITEM: '교환할 수 없는 장비예요.',
   CAP: '내 최고 초월 단계까지만 교환할 수 있어요.',
 };
@@ -53,7 +53,7 @@ export async function claimOrnamentStepAction(
   return { status: 'success', step: r.step, diamond: r.diamond, boxes: r.boxes };
 }
 
-/** 교환 — 사용 가능 장식볼 재검증은 서버에서. */
+/** 교환 — 사용 가능 오너먼트 재검증은 서버에서. */
 export async function exchangeOrnamentAction(
   kind: OrnamentExchangeKind,
   count: number,
@@ -72,7 +72,7 @@ export async function exchangeOrnamentAction(
   return { status: 'success', cost: r.cost, diamond: r.diamond, boxes: r.boxes, available: r.available };
 }
 
-/** 장비 교환(2026-10-27) — 크리스마스 6종을 장식볼 100개에 1개씩. 상한(내 최고 초월 단계)·사용 가능 장식볼은 서버에서 재검증. */
+/** 장비 교환(2026-10-27) — 크리스마스 6종을 오너먼트 100개에 1개씩. 상한(내 최고 초월 단계)·사용 가능 오너먼트는 서버에서 재검증. */
 export async function exchangeOrnamentItemAction(
   code: string,
   count: number,
@@ -99,7 +99,7 @@ const BOARD_MSG: Record<string, string> = {
   BAD_REQUEST: '요청을 다시 확인해 주세요.',
   NOT_DONE: '아직 받을 수 없어요.',
   MAX_REACHED: '오늘은 더 살 수 없어요.',
-  INSUFFICIENT: '포인트나 장식볼이 모자라요.',
+  INSUFFICIENT: '포인트나 오너먼트가 모자라요.',
   PRICE_CHANGED: '값이 바뀌었어요. 다시 확인해 주세요.',
   NO_CHARACTER: '이 서버에 캐릭터가 없어요.',
 };
@@ -145,7 +145,7 @@ export async function claimBoardDiceAction(task?: BoardDailyTask | 'mail'): Prom
   }
 }
 
-/** 주사위 사기 — 포인트·마일리지·장식볼, 각 하루 5개. */
+/** 주사위 사기 — 포인트·마일리지·오너먼트, 각 하루 5개. */
 export async function buyBoardDiceAction(
   kind: 'melee' | 'mileage' | 'orn',
   key: string,

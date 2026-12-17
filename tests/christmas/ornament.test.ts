@@ -16,7 +16,7 @@ import { getWalletDiamond, type WalletDb } from '@/lib/game/wallet';
 import { endTestDb, sql, testDb } from '../db';
 
 /**
- * 크리스마스 장식볼(2026-10-20 확정 규칙) — 순수 규칙 + DB 통합(롤백 tx, 커밋 0).
+ * 크리스마스 오너먼트(2026-10-20 확정 규칙) — 순수 규칙 + DB 통합(롤백 tx, 커밋 0).
  * 통합 케이스는 테스트 계정(TEST_USER_ID)의 1서버 캐릭터를 쓰고, 모든 변경은 트랜잭션 롤백으로 사라진다.
  */
 const TEST_USER_ID = process.env.TEST_USER_ID ?? '';
@@ -43,7 +43,7 @@ afterAll(async () => {
   await endTestDb();
 });
 
-describe('장식볼 규칙(순수)', () => {
+describe('오너먼트 규칙(순수)', () => {
   it('사다리는 확정 수치 그대로(10-20: 끝 15만·9단계, 💎 10%·📦 0.3%)이고 상자는 3의 배수', () => {
     expect(ORNAMENT_LADDER.map((l) => [l.at, l.diamond, l.boxes])).toEqual([
       [1000, 100, 3],
@@ -90,7 +90,7 @@ describe('장식볼 규칙(순수)', () => {
   });
 });
 
-describe.skipIf(skip)('장식볼 통합(롤백 tx)', () => {
+describe.skipIf(skip)('오너먼트 통합(롤백 tx)', () => {
   it('적립: 같은 잡은 한 번만, 기간 밖은 0, 누적은 도달 단계만큼', async () => {
     await inRollback(async (tx) => {
       const job = `t-${Date.now()}`;
@@ -186,7 +186,7 @@ describe.skipIf(skip)('장식볼 통합(롤백 tx)', () => {
     });
   });
 
-  it('장비 교환: 장식볼 100에 1개, 미보유 → 획득(T0), 상한(내 최고 초월) 초과·장식볼 부족·잘못된 코드·기간 종료 거절', async () => {
+  it('장비 교환: 오너먼트 100에 1개, 미보유 → 획득(T0), 상한(내 최고 초월) 초과·오너먼트 부족·잘못된 코드·기간 종료 거절', async () => {
     await inRollback(async (tx) => {
       await accrueOrnament({ userId: TEST_USER_ID, serverId: SERVER_ID, jobId: `t-${Date.now()}-item`, level: 1_000, at: IN }, tx);
       const o = await getOrnamentOverview(TEST_USER_ID, SERVER_ID, IN, tx);
@@ -198,7 +198,7 @@ describe.skipIf(skip)('장식볼 통합(롤백 tx)', () => {
       expect(await exchangeOrnamentForItem(TEST_USER_ID, SERVER_ID, 'christmas_s1_weapon', 0, IN, tx)).toEqual({ ok: false, reason: 'BAD_COUNT' });
       expect(await exchangeOrnamentForItem(TEST_USER_ID, SERVER_ID, 'christmas_s1_weapon', 10_001, IN, tx)).toEqual({ ok: false, reason: 'BAD_COUNT' });
       expect(await exchangeOrnamentForItem(TEST_USER_ID, SERVER_ID, 'christmas_s1_weapon', 1, new Date(CHRISTMAS_CLAIM_END_MS + 1), tx)).toEqual({ ok: false, reason: 'CLOSED' });
-      // 장식볼 부족이 상한보다 먼저 걸린다(1,000 장식볼 = 10개).
+      // 오너먼트 부족이 상한보다 먼저 걸린다(1,000 오너먼트 = 10개).
       expect(await exchangeOrnamentForItem(TEST_USER_ID, SERVER_ID, 'christmas_s1_weapon', 11, IN, tx)).toEqual({ ok: false, reason: 'INSUFFICIENT' });
       const target = o.items.find((i) => !i.owned) ?? o.items[0]!;
       if (target.allowed === 0) {
@@ -221,7 +221,7 @@ describe.skipIf(skip)('장식볼 통합(롤백 tx)', () => {
       expect(row).toBeDefined();
       expect(row!.level).toBe(r.item.level);
       expect(row!.progress).toBe(r.item.progress);
-      // 상한을 넘기는 개수는 거절, 상한까지는 허용(장식볼이 있으면).
+      // 상한을 넘기는 개수는 거절, 상한까지는 허용(오너먼트가 있으면).
       if (r.item.allowed + 1 <= 9) expect(await exchangeOrnamentForItem(TEST_USER_ID, SERVER_ID, target.code, r.item.allowed + 1, IN, tx)).toEqual({ ok: false, reason: 'CAP' });
       const o2 = await getOrnamentOverview(TEST_USER_ID, SERVER_ID, IN, tx);
       expect(o2.available).toBe(900);
@@ -252,7 +252,7 @@ describe.skipIf(skip)('장식볼 통합(롤백 tx)', () => {
       const hammer = o.items.find((i) => i.code === 'christmas_s1_weapon')!;
       expect(hammer.owned).toBe(false);
       expect(hammer.allowed).toBe(allowedItemCopies(maxT, null));
-      if (hammer.allowed * 100 > 30_000) return; // 테스트 계정의 최고 초월이 너무 높아 장식볼이 모자라면 경계 검증은 건너뛴다.
+      if (hammer.allowed * 100 > 30_000) return; // 테스트 계정의 최고 초월이 너무 높아 오너먼트가 모자라면 경계 검증은 건너뛴다.
       const r = await exchangeOrnamentForItem(TEST_USER_ID, SERVER_ID, 'christmas_s1_weapon', hammer.allowed, IN, tx);
       expect(r.ok).toBe(true);
       if (!r.ok) return;

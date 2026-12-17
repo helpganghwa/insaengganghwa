@@ -59,7 +59,7 @@ function pickCard(rng: Rng): BoardCard {
 }
 
 /**
- * 한 번 굴리기. die = 1~6(서버가 정한 눈). hasGuild = 세금 칸이 길드 곳간으로 가는지(없으면 장식볼 중간).
+ * 한 번 굴리기. die = 1~6(서버가 정한 눈). hasGuild = 세금 칸이 길드 곳간으로 가는지(없으면 오너먼트 중간).
  * 반환 state는 새 객체(입력 불변).
  */
 export function rollOnce(input: BoardState, die: number, rng: Rng, hasGuild: boolean): { state: BoardState; events: BoardEvent[]; totals: BoardTotals } {

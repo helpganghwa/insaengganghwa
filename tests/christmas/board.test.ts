@@ -9,7 +9,7 @@ import { endTestDb, sql, testDb } from '../db';
 
 /**
  * 성탄 보드 DB 통합(롤백 tx, 커밋 0) — 테스트 계정(TEST_USER_ID) 1서버 캐릭터.
- * 서버가 정한 결과가 지갑·장식볼(bonus)·원장·보드 행에 한 트랜잭션으로 맞게 들어가는지 본다.
+ * 서버가 정한 결과가 지갑·오너먼트(bonus)·원장·보드 행에 한 트랜잭션으로 맞게 들어가는지 본다.
  */
 const TEST_USER_ID = process.env.TEST_USER_ID ?? '';
 const skip = !TEST_USER_ID;
@@ -44,7 +44,7 @@ afterAll(async () => {
 });
 
 describe.skipIf(skip)('성탄 보드 통합(롤백 tx)', () => {
-  it('접속 주사위: 한 번만, 굴리기: 주사위 차감·결과가 지갑·장식볼 bonus·보드 행에 일치', async () => {
+  it('접속 주사위: 한 번만, 굴리기: 주사위 차감·결과가 지갑·오너먼트 bonus·보드 행에 일치', async () => {
     await inRollback(async (tx) => {
       await tx.execute(sql`delete from christmas_board where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}`);
       await tx.execute(sql`delete from christmas_board_daily where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}`);
@@ -71,7 +71,7 @@ describe.skipIf(skip)('성탄 보드 통합(롤백 tx)', () => {
       const [o1] = (await tx.execute(sql`
         select total::int total, bonus::int bonus from christmas_ornament where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}
       `)) as unknown as { total: number; bonus: number }[];
-      // 보드 장식볼은 bonus로만 — 도달 보상 누적(total)은 그대로.
+      // 보드 오너먼트는 bonus로만 — 도달 보상 누적(total)은 그대로.
       expect(o1!.total).toBe(o0!.total);
       expect(o1!.bonus - o0!.bonus).toBe(r.gained.orn);
       expect((await getWalletDiamond(tx, TEST_USER_ID, SERVER_ID)) - gem0).toBe(BigInt(r.gained.gem));
@@ -89,7 +89,7 @@ describe.skipIf(skip)('성탄 보드 통합(롤백 tx)', () => {
     });
   });
 
-  it('장식볼로 사기: 하루 5개·잔액 부족 거절·같은 요청 키는 한 번만', async () => {
+  it('오너먼트로 사기: 하루 5개·잔액 부족 거절·같은 요청 키는 한 번만', async () => {
     await inRollback(async (tx) => {
       await tx.execute(sql`delete from christmas_board_daily where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}`);
       await tx.execute(sql`

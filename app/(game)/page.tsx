@@ -491,7 +491,7 @@ export default async function HomePage() {
         chuseokOn ? withTimeout(countClaimableSongpyeon(userId, serverId), 1500, 'home.chuseok').catch(() => 0) : Promise.resolve(0),
         // 할로윈 사탕 — 기간 밖이면 쿼리 0. 실패 시 0(대회 문구로 폴백).
         halloweenOn ? withTimeout(countClaimableCandy(userId, serverId), 1500, 'home.halloween').catch(() => 0) : Promise.resolve(0),
-        // 크리스마스 장식볼 — 기간 밖이면 쿼리 0. 실패 시 0(대회 문구로 폴백).
+        // 크리스마스 오너먼트 — 기간 밖이면 쿼리 0. 실패 시 0(대회 문구로 폴백).
         christmasOn ? withTimeout(countClaimableOrnament(userId, serverId), 1500, 'home.christmas').catch(() => 0) : Promise.resolve(0),
       ])
     : [[], [], { phase: 'done' as const, step: null }, null, null, 0, 0, 0];

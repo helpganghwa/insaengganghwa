@@ -307,7 +307,7 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
             await showReward({ kind: '', img: 'dice', big: '+1', label: '주사위' });
           } else {
             const icon = e.kind === 'orn' ? { img: 'ornament' } : { emoji: e.kind === 'gem' ? '💎' : '📦' };
-            const label = e.src === 'sock' ? '양말에 쌓인 장식볼' : e.src === 'gift' ? '선물 상자' : e.kind === 'orn' ? '장식볼' : e.kind === 'gem' ? '다이아' : '보급 상자';
+            const label = e.src === 'sock' ? '양말에 쌓인 오너먼트' : e.src === 'gift' ? '선물 상자' : e.kind === 'orn' ? '오너먼트' : e.kind === 'gem' ? '다이아' : '보급 상자';
             await showReward({ kind: '', ...icon, big: `+${n(e.amount)}${e.x2 ? ' (2배)' : ''}`, label });
             await fly(icon);
           }
@@ -618,11 +618,11 @@ function TotalPopup({ ov, onClose }: { ov: BoardOverview; onClose: () => void })
       <ModalLayout title="총 획득" subtitle="성탄 보드에서 얻은 것" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[460px]">
         <h3 className="text-[12px] font-extrabold text-zinc-400">개인 획득</h3>
         <div className="mt-1">
-          <Row icon={<Img k="ornament" className="h-7 w-7" />} label="장식볼" value={n(ov.totals.orn)} cls="text-amber-200" />
+          <Row icon={<Img k="ornament" className="h-7 w-7" />} label="오너먼트" value={n(ov.totals.orn)} cls="text-amber-200" />
           <Row icon="💎" label="다이아" value={n(ov.totals.gem)} cls="text-sky-200" />
           <Row icon="📦" label="보급 상자" value={n(ov.totals.box)} cls="text-zinc-100" />
         </div>
-        <p className="mt-1 text-[11px] text-zinc-500">보드에서 받은 장식볼은 교환에만 쓰이고, 장식볼 도달 보상에는 더해지지 않아요.</p>
+        <p className="mt-1 text-[11px] text-zinc-500">보드에서 받은 오너먼트는 교환에만 쓰이고, 오너먼트 도달 보상에는 더해지지 않아요.</p>
         <h3 className="mt-5 text-[12px] font-extrabold text-zinc-400">길드 획득</h3>
         {g ? (
           <>
@@ -649,7 +649,7 @@ function TotalPopup({ ov, onClose }: { ov: BoardOverview; onClose: () => void })
             )}
           </>
         ) : (
-          <p className="mt-2 text-[12px] text-zinc-400">길드에 들어가면 세금 칸의 💎이 길드 곳간에 쌓여요. 지금은 세금 칸에서 장식볼을 받아요.</p>
+          <p className="mt-2 text-[12px] text-zinc-400">길드에 들어가면 세금 칸의 💎이 길드 곳간에 쌓여요. 지금은 세금 칸에서 오너먼트를 받아요.</p>
         )}
       </ModalLayout>
     </ModalShell>
@@ -733,13 +733,13 @@ function GetPopup({
           </div>
           <div className="flex items-center gap-2 py-2">
             <div className="min-w-0 flex-1">
-              <p className="text-[12.5px] text-zinc-200">장식볼</p>
+              <p className="text-[12.5px] text-zinc-200">오너먼트</p>
               <p className="text-[11px] text-zinc-500">
                 오늘 {b.ornBought}/{b.ornDaily} · 사용 가능 {n(b.ornAvailable)}
               </p>
             </div>
             <button type="button" disabled={!live || busy || b.ornBought >= b.ornDaily || b.ornAvailable < b.ornPrice} onClick={() => onBuy('orn')} className={btn}>
-              {b.ornBought >= b.ornDaily ? '오늘 끝' : `장식볼 ${n(b.ornPrice)}`}
+              {b.ornBought >= b.ornDaily ? '오늘 끝' : `오너먼트 ${n(b.ornPrice)}`}
             </button>
           </div>
           <p className="mt-1 text-[11px] text-zinc-500">포인트로 사는 값은 그날 산 순서대로 {BOARD_BUY_POINT_PRICES.join('·')}pt예요. 마일리지는 그 {MILEAGE_PER_MELEE_POINT}배예요.</p>
@@ -778,7 +778,7 @@ function InfoPopup({ onClose }: { onClose: () => void }) {
           <section>
             <h3 className="mb-1 text-[12px] font-extrabold text-zinc-100">완주 보상</h3>
             <p>
-              출발 칸을 지날 때마다 장식볼 {n(boardLapOrnament(1))}개, 한 바퀴 더 돌 때마다 {n(boardLapOrnament(2) - boardLapOrnament(1))}개씩 늘어요. 보드에서 받은 장식볼은 교환에만 쓰이고 장식볼 도달 보상에는
+              출발 칸을 지날 때마다 오너먼트 {n(boardLapOrnament(1))}개, 한 바퀴 더 돌 때마다 {n(boardLapOrnament(2) - boardLapOrnament(1))}개씩 늘어요. 보드에서 받은 오너먼트는 교환에만 쓰이고 오너먼트 도달 보상에는
               더해지지 않아요.
             </p>
             <ul className="mt-1 grid grid-cols-2 gap-x-3 text-zinc-400">
@@ -805,7 +805,7 @@ function InfoPopup({ onClose }: { onClose: () => void }) {
           <section>
             <h3 className="mb-1 text-[12px] font-extrabold text-zinc-100">선물 고르기</h3>
             <p>
-              {BOARD_GIFTS.map((g) => (g.kind === 'orn' ? `장식볼 ${n(g.amount)}` : g.kind === 'gem' ? `💎 ${n(g.amount)}` : `📦 ${n(g.amount)}`)).join(' · ')} 중 하나가 각각 1/3 확률로
+              {BOARD_GIFTS.map((g) => (g.kind === 'orn' ? `오너먼트 ${n(g.amount)}` : g.kind === 'gem' ? `💎 ${n(g.amount)}` : `📦 ${n(g.amount)}`)).join(' · ')} 중 하나가 각각 1/3 확률로
               나와요. 어느 상자를 골라도 확률은 같아요.
             </p>
           </section>
@@ -821,7 +821,7 @@ function SummaryPopup({ times, r, onClose }: { times: number; r: BoardRollResult
   return (
     <ModalShell onClose={onClose} onSubmit={onClose} label={`${times}회 굴리기 결과`}>
       <ModalLayout title={`${times}회 굴리기 결과`} subtitle={laps > 0 ? `${laps}바퀴 완주` : undefined} footer={<CloseFooter onClose={onClose} />}>
-        <Row icon={<Img k="ornament" className="h-7 w-7" />} label="장식볼" value={`+${n(g.orn)}`} cls="text-amber-200" />
+        <Row icon={<Img k="ornament" className="h-7 w-7" />} label="오너먼트" value={`+${n(g.orn)}`} cls="text-amber-200" />
         {g.gem > 0 && <Row icon="💎" label="다이아" value={`+${n(g.gem)}`} cls="text-sky-200" />}
         {g.box > 0 && <Row icon="📦" label="보급 상자" value={`+${n(g.box)}`} />}
         {g.dice > 0 && <Row icon={<Img k="dice" className="h-7 w-7" />} label="주사위" value={`+${n(g.dice)}`} />}

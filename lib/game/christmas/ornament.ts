@@ -22,7 +22,7 @@ import { ORNAMENT_ITEM_EXCHANGE, allowedItemCopies, type ItemTranscendState } fr
 import { afterPicksApplied, applyCatalogPicks } from '@/lib/game/supply/open';
 
 /**
- * 크리스마스 장식볼 — 강화 성공 적립·도달 보상 수령(칭호 단계 포함)·교환(lib/game/christmas/config.ts의 규칙). 추석 송편과 같은 뼈대.
+ * 크리스마스 오너먼트 — 강화 성공 적립·도달 보상 수령(칭호 단계 포함)·교환(lib/game/christmas/config.ts의 규칙). 추석 송편과 같은 뼈대.
  * 원장(christmas_ornament_ledger)이 정본, 지갑(christmas_ornament)은 캐시 — 항상 같은 트랜잭션에서 갱신.
  */
 
@@ -32,7 +32,7 @@ type DbLike = WalletDb;
 
 /**
  * 강화 성공 적립 — 수령 사후처리(applyEnhancePostEffects)에서 호출. 같은 잡은 한 번만(ref).
- * `at`은 강화 수령 시각(서버 시계) — 적립 마감 뒤 수령은 0. 반환 = 적립된 장식볼(0이면 미적립).
+ * `at`은 강화 수령 시각(서버 시계) — 적립 마감 뒤 수령은 0. 반환 = 적립된 오너먼트(0이면 미적립).
  */
 export async function accrueOrnament(
   p: { userId: string; serverId: number; jobId: bigint | number | string; level: number; at?: Date },
@@ -66,7 +66,7 @@ export type OrnamentOverview = {
   total: number;
   spent: number;
   available: number;
-  /** 성탄 보드에서 받은 장식볼(교환 전용, 도달 보상 누적에는 빠진다). */
+  /** 성탄 보드에서 받은 오너먼트(교환 전용, 도달 보상 누적에는 빠진다). */
   bonus: number;
   /** 받은 단계 번호. */
   claimed: number[];
@@ -134,7 +134,7 @@ export async function getOrnamentOverview(userId: string, serverId: number, at =
     phase: christmasPhase(at),
     total,
     spent,
-    // 보드 장식볼(bonus)은 교환에만 — 도달 보상(claimable)은 total(강화 적립)만 본다(12-17 확정).
+    // 보드 오너먼트(bonus)은 교환에만 — 도달 보상(claimable)은 total(강화 적립)만 본다(12-17 확정).
     available: total + Number(row?.bonus ?? 0) - spent,
     bonus: Number(row?.bonus ?? 0),
     claimed,
@@ -254,7 +254,7 @@ export type ExchangeItemResult =
   | { ok: false; reason: 'CLOSED' | 'BAD_COUNT' | 'BAD_ITEM' | 'CAP' | 'INSUFFICIENT' };
 
 /**
- * 장비 교환(2026-10-27) — 크리스마스 6종을 장식볼로 1개씩 받는다. 단일 트랜잭션: 국면 확인 → 지갑 잠금 → 사용 가능 재검증 →
+ * 장비 교환(2026-10-27) — 크리스마스 6종을 오너먼트로 1개씩 받는다. 단일 트랜잭션: 국면 확인 → 지갑 잠금 → 사용 가능 재검증 →
  * 상한(교환 뒤 초월 단계 ≤ 내 최고 초월) 재검증 → spent 증가 + 원장(−) → 보급 개봉과 같은 반영(applyCatalogPicks).
  * 사후 처리(이정표·랭킹)는 트랜잭션 밖 best-effort — 보급과 같다.
  */
@@ -280,7 +280,7 @@ export async function exchangeOrnamentForItem(
     if (available < cost) return { ok: false as const, reason: 'INSUFFICIENT' as const };
     const [ci] = (await tx.execute(sql`select id, name from catalog_items where code = ${code} limit 1`)) as unknown as { id: number; name: string }[];
     if (!ci) return { ok: false as const, reason: 'BAD_ITEM' as const };
-    // 보급 개봉과 직렬화 — 개봉은 상자 행을 먼저 잠그므로 여기서도 이 유저의 상자 행을 잠근다(잠금 순서: 장식볼 → 상자 → 장비,
+    // 보급 개봉과 직렬화 — 개봉은 상자 행을 먼저 잠그므로 여기서도 이 유저의 상자 행을 잠근다(잠금 순서: 오너먼트 → 상자 → 장비,
     // 상자 교환·수령도 같은 순서). 안 잠그면 상한 계산과 반영 사이에 개봉이 끼어 상한을 넘기거나, 미보유 장비를 개봉이 먼저
     // 만들어 교환분이 conflict로 사라질 수 있다(2026-10-27 리뷰).
     await tx.execute(sql`select slot from user_supply_boxes where user_id = ${userId}::uuid and server_id = ${serverId} for update`);
