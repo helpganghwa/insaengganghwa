@@ -364,7 +364,9 @@ export async function rollBoard(userId: string, serverId: number, times: number,
     const hasGuild = !!gm;
 
     let state: BoardState = { pos: row.pos, lap: row.lap, sock: row.sock, nextDouble: row.next_double, nextMove2: row.next_move2 };
-    const rng = () => randomInt(0, 1_000_000) / 1_000_000;
+    // 게임산업법 §33 — 공시 확률과 1:1. 3,000,000은 카드 가중치 합(100)과 선물 상자 수(3)로 모두 나누어떨어져
+    // 카드 18%·선물 1/3이 근사가 아닌 정확한 값이 된다(1,000,000이면 선물이 333,334/333,333/333,333로 갈렸다).
+    const rng = () => randomInt(0, 3_000_000) / 3_000_000;
     const sum = emptyTotals();
     const rolls: BoardRollRow[] = [];
     for (let i = 0; i < n; i++) {

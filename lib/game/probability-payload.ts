@@ -2,6 +2,8 @@
 // 운영 대시보드의 "스냅샷 최신성" 인바리언트가 공유하는 단일 출처.
 // 게임산업법 §33: balance.ts/카탈로그가 바뀌면 스냅샷을 다시 기록해야 한다 — 이 코어의
 // 지문(fingerprint)이 최신 스냅샷과 다르면 "미기록 변경"으로 감지된다.
+import { BOARD_CARDS, BOARD_GIFTS } from './christmas/board-config';
+import { CHRISTMAS_CLAIM_END_MS } from './christmas/config';
 import {
   baseSuccessRateBp,
   downRateBp,
@@ -57,6 +59,16 @@ export function buildProbabilityPayloadCore(slotCounts: SlotCount[], now: number
       spread: TOWER_HUNT_SPREAD,
       floors: Array.from({ length: towerOpenFloors(now, process.env.VERCEL_ENV) }, (_, i) => ({ floor: i + 1, ...towerHuntRange(i + 1), box: towerHuntBox(i + 1) })),
     },
+    // 크리스마스 성탄 보드(12-17 공시 추가) — 시작 24시간 전부터 교환 마감(1/3 23:59)까지 공시한다. 마감 뒤 빠지면 지문이 바뀌므로 스냅샷을 새로 남긴다.
+    ...(now < CHRISTMAS_CLAIM_END_MS
+      ? {
+          christmasBoard: {
+            dieFaces: 6,
+            cards: BOARD_CARDS.map((c) => ({ card: c.card, label: c.label, weight: c.weight })),
+            gifts: BOARD_GIFTS.map((g) => ({ kind: g.kind, amount: g.amount })),
+          },
+        }
+      : {}),
   };
 }
 

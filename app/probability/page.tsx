@@ -48,6 +48,8 @@ import {
   towerHuntRange,
   expeditionAsBonusBp, TOWER_POOL_PER_SLOT, TOWER_SPECIAL_POOL_PER_SLOT } from '@/lib/game/balance';
 import { getActiveCatalog } from '@/lib/game/catalog';
+import { BOARD_CARDS, BOARD_GIFTS } from '@/lib/game/christmas/board-config';
+import { CHRISTMAS_CLAIM_END_MS } from '@/lib/game/christmas/config';
 
 // 정적화 시도·기각(2026-08-06 감사): revalidate=600을 넣어도 루트 generateViewport가
 // headers()(폴더블 Sec-CH-UA-Model 판별)를 읽어 **전 라우트가 구조적으로 동적**이라 무효
@@ -426,6 +428,39 @@ export default async function ProbabilityPage() {
           </div>
         </details>
       </Sec>
+
+      {/* 크리스마스 성탄 보드 — BOARD_CARDS·BOARD_GIFTS·rollBoard(randomInt 1~6)와 1:1(§33). 교환 마감(1/3 23:59)까지만 보인다(probability-payload와 같은 조건). */}
+      {Date.now() < CHRISTMAS_CLAIM_END_MS && (
+        <Sec n="8" title="크리스마스 성탄 보드" id="christmas-board">
+          <P>
+            주사위를 굴리면 <b>1~6이 각각 6분의 1</b>로 나옵니다. 칸마다 받는 보상은 정해져 있고, 추첨이 있는 칸은
+            산타의 편지와 선물 고르기 두 곳입니다. 주사위를 얻는 방법(접속, 오늘의 할 일, 포인트·오너먼트 구매)은 확률에
+            영향을 주지 않습니다.
+          </P>
+          <P>산타의 편지 칸에 멈추면 카드 한 장을 뽑습니다.</P>
+          <Table head={['카드', '확률']}>
+            {BOARD_CARDS.map((c) => (
+              <tr key={c.card} className="border-t border-zinc-100 dark:border-zinc-900">
+                <Td>{c.label}</Td>
+                <Td>{(c.weight * 100) / BOARD_CARDS.reduce((a, x) => a + x.weight, 0)}%</Td>
+              </tr>
+            ))}
+          </Table>
+          <P>
+            선물 고르기 칸에서는 상자 세 개 중 하나를 고릅니다. 어느 상자를 골라도 아래 셋 중 하나가 <b>각각 3분의 1</b>로
+            나옵니다.
+          </P>
+          <Table head={['보상', '확률']}>
+            {BOARD_GIFTS.map((g) => (
+              <tr key={g.kind} className="border-t border-zinc-100 dark:border-zinc-900">
+                <Td>{g.kind === 'orn' ? `오너먼트 ${g.amount.toLocaleString('ko-KR')}개` : g.kind === 'gem' ? `💎 ${g.amount}` : `📦 ${g.amount}`}</Td>
+                <Td>약 33.33%</Td>
+              </tr>
+            ))}
+          </Table>
+          <P>&apos;다음 보상 2배&apos; 카드를 뽑으면 다음에 받는 칸 보상(오너먼트·💎·📦·양말·선물)이 2배가 됩니다.</P>
+        </Sec>
+      )}
 
     </main>
   );
