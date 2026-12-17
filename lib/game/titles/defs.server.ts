@@ -5114,6 +5114,12 @@ export const TITLE_SECRETS: TitleSecret[] = [
   diff: "한정"
  },
  {
+  code: "xmas26_board",
+  cat: "크리스마스",
+  cond: "2026 크리스마스 성탄 보드 25바퀴 완주",
+  diff: "한정"
+ },
+ {
   code: "xmas26_rank3",
   cat: "크리스마스",
   cond: "2026 크리스마스 이벤트 보상",

@@ -1,0 +1,202 @@
+/**
+ * 성탄 보드 한 번 굴리기의 순수 엔진 — 상태 + 주사위 눈 + 난수 → 다음 상태 + 이벤트 목록.
+ * DB·시계 없음: 서버(board.ts)가 crypto 난수로 호출하고 결과를 한 트랜잭션에 반영한다(CLAUDE.md §3.1 — RNG는 서버만).
+ * 클라는 이벤트 목록을 그대로 재생(애니메이션)만 한다.
+ */
+import {
+  BOARD_CARDS,
+  BOARD_CHIMNEYS,
+  BOARD_GIFT,
+  BOARD_GIFTS,
+  BOARD_HILL_STEPS,
+  BOARD_MILESTONES,
+  BOARD_ORN,
+  BOARD_SIZE,
+  BOARD_SOCK,
+  BOARD_SOCK_STEP,
+  BOARD_TILES,
+  type BoardCard,
+  boardLapOrnament,
+} from './board-config';
+
+export type BoardState = {
+  pos: number;
+  lap: number;
+  sock: number;
+  /** 다음에 받는 칸 보상 2배(편지 카드). */
+  nextDouble: boolean;
+  /** 다음 굴림 이동 2배(순록 질주). */
+  nextMove2: boolean;
+};
+
+export type GainKind = 'orn' | 'gem' | 'box' | 'dice' | 'tax';
+
+export type BoardEvent =
+  | { e: 'die'; n: number; x2: boolean }
+  | { e: 'step'; to: number }
+  | { e: 'warp'; to: number }
+  | { e: 'lap'; lap: number; orn: number }
+  | { e: 'mile'; lap: number; diamond: number; boxes: number; title: string | null }
+  | { e: 'gain'; kind: GainKind; amount: number; src: 'orn' | 'gem' | 'box' | 'dice' | 'tax' | 'sock' | 'gift' | 'card'; x2: boolean }
+  | { e: 'card'; card: BoardCard }
+  | { e: 'tile'; kind: 'chim' | 'hill' | 'nose' | 'start' };
+
+export type BoardTotals = { orn: number; gem: number; box: number; dice: number; tax: number; titles: string[] };
+
+export const emptyTotals = (): BoardTotals => ({ orn: 0, gem: 0, box: 0, dice: 0, tax: 0, titles: [] });
+
+/** [0,1) 난수. 서버는 crypto 기반을 넘긴다. */
+export type Rng = () => number;
+
+function pickCard(rng: Rng): BoardCard {
+  const sum = BOARD_CARDS.reduce((a, c) => a + c.weight, 0);
+  let r = rng() * sum;
+  for (const c of BOARD_CARDS) {
+    r -= c.weight;
+    if (r < 0) return c.card;
+  }
+  return BOARD_CARDS[BOARD_CARDS.length - 1]!.card;
+}
+
+/**
+ * 한 번 굴리기. die = 1~6(서버가 정한 눈). hasGuild = 세금 칸이 길드 곳간으로 가는지(없으면 장식볼 중간).
+ * 반환 state는 새 객체(입력 불변).
+ */
+export function rollOnce(input: BoardState, die: number, rng: Rng, hasGuild: boolean): { state: BoardState; events: BoardEvent[]; totals: BoardTotals } {
+  const s: BoardState = { ...input };
+  const ev: BoardEvent[] = [];
+  const tot = emptyTotals();
+
+  const x2 = s.nextMove2;
+  s.nextMove2 = false;
+  ev.push({ e: 'die', n: die, x2 });
+  const moveN = die * (x2 ? 2 : 1);
+
+  const completeLap = () => {
+    s.lap += 1;
+    const orn = boardLapOrnament(s.lap);
+    tot.orn += orn;
+    ev.push({ e: 'lap', lap: s.lap, orn });
+    const m = BOARD_MILESTONES.find((x) => x.lap === s.lap);
+    if (m) {
+      tot.gem += m.diamond ?? 0;
+      tot.box += m.boxes ?? 0;
+      if (m.title) tot.titles.push(m.title);
+      ev.push({ e: 'mile', lap: m.lap, diamond: m.diamond ?? 0, boxes: m.boxes ?? 0, title: m.title ?? null });
+    }
+  };
+
+  const step = (n: number) => {
+    const d = n > 0 ? 1 : -1;
+    for (let i = 0; i < Math.abs(n); i++) {
+      s.pos = (s.pos + d + BOARD_SIZE) % BOARD_SIZE;
+      ev.push({ e: 'step', to: s.pos });
+      // 양말은 앞으로 '지나칠' 때만 쌓인다(정확히 멈추는 마지막 칸은 받기).
+      if (d > 0 && s.pos === BOARD_SOCK && i < Math.abs(n) - 1) s.sock += BOARD_SOCK_STEP;
+      if (d > 0 && s.pos === 0) completeLap();
+    }
+  };
+
+  const warp = (to: number) => {
+    s.pos = to;
+    ev.push({ e: 'warp', to });
+  };
+
+  const mul = () => {
+    const m = s.nextDouble ? 2 : 1;
+    s.nextDouble = false;
+    return m;
+  };
+
+  const gain = (kind: GainKind, amount: number, src: Extract<BoardEvent, { e: 'gain' }>['src'], x2m = false) => {
+    if (amount <= 0) return;
+    tot[kind] += amount;
+    ev.push({ e: 'gain', kind, amount, src, x2: x2m });
+  };
+
+  const land = (depth: number) => {
+    const t = BOARD_TILES[s.pos]!;
+    switch (t.kind) {
+      case 'orn': {
+        const m = mul();
+        gain('orn', t.value! * m, 'orn', m > 1);
+        break;
+      }
+      case 'gem': {
+        const m = mul();
+        gain('gem', t.value! * m, 'gem', m > 1);
+        break;
+      }
+      case 'box': {
+        const m = mul();
+        gain('box', t.value! * m, 'box', m > 1);
+        break;
+      }
+      case 'dice':
+        gain('dice', 1, 'dice');
+        break;
+      case 'tax':
+        if (hasGuild) gain('tax', t.value!, 'tax');
+        else {
+          const m = mul();
+          gain('orn', BOARD_ORN.m * m, 'orn', m > 1);
+        }
+        break;
+      case 'sock': {
+        const m = mul();
+        const v = s.sock * m;
+        s.sock = 0;
+        gain('orn', v, 'sock', m > 1);
+        break;
+      }
+      case 'chim':
+        ev.push({ e: 'tile', kind: 'chim' });
+        warp(s.pos === BOARD_CHIMNEYS[0] ? BOARD_CHIMNEYS[1] : BOARD_CHIMNEYS[0]);
+        break;
+      case 'hill':
+        ev.push({ e: 'tile', kind: 'hill' });
+        step(BOARD_HILL_STEPS);
+        if (depth < 2) land(depth + 1);
+        break;
+      case 'nose':
+        ev.push({ e: 'tile', kind: 'nose' });
+        s.nextMove2 = true;
+        break;
+      case 'gift': {
+        const g = BOARD_GIFTS[Math.min(BOARD_GIFTS.length - 1, Math.floor(rng() * BOARD_GIFTS.length))]!;
+        const m = mul();
+        gain(g.kind, g.amount * m, 'gift', m > 1);
+        break;
+      }
+      case 'letter': {
+        const c = pickCard(rng);
+        ev.push({ e: 'card', card: c });
+        if (c === 'double') s.nextDouble = true;
+        else if (c === 'fwd3') {
+          step(3);
+          if (depth < 2) land(depth + 1);
+        } else if (c === 'back2') {
+          step(-2);
+          if (depth < 2) land(depth + 1);
+        } else if (c === 'start') {
+          warp(0);
+          completeLap();
+        } else if (c === 'dice') gain('dice', 1, 'card');
+        else if (c === 'sock') {
+          warp(BOARD_SOCK);
+          if (depth < 2) land(depth + 1);
+        } else if (c === 'gift') {
+          warp(BOARD_GIFT);
+          if (depth < 2) land(depth + 1);
+        }
+        break;
+      }
+      case 'start':
+        break;
+    }
+  };
+
+  step(moveN);
+  land(0);
+  return { state: s, events: ev, totals: tot };
+}

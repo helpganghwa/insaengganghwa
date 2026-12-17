@@ -1,0 +1,468 @@
+import 'server-only';
+
+import { randomInt } from 'node:crypto';
+
+import { sql } from 'drizzle-orm';
+
+import { db } from '@/lib/db/client';
+import { MILEAGE_PER_MELEE_POINT } from '@/lib/game/balance';
+import { spendPoints } from '@/lib/game/points/spend';
+import type { WalletDb } from '@/lib/game/wallet';
+import { walletAdd } from '@/lib/game/wallet';
+import { kstDateString, kstStartOfDay } from '@/lib/kst';
+
+import {
+  BOARD_BUY_ORN_DAILY,
+  BOARD_BUY_ORN_PRICE,
+  BOARD_DAILY_TASKS,
+  BOARD_MAIL_DICE,
+  BOARD_MULTI,
+  type BoardDailyTask,
+  boardPointPrice,
+} from './board-config';
+import { emptyTotals, rollOnce, type BoardEvent, type BoardState } from './board-engine';
+import { christmasPhase } from './config';
+
+/**
+ * 성탄 보드 — 조회·굴리기·주사위 받기/사기. 규칙은 board-config.ts, 엔진은 board-engine.ts(순수).
+ * 모든 변경은 단일 트랜잭션: 보드 행(for update) → 지급(장식볼 bonus·💎·📦·길드 곳간·칭호) → 원장·기록(CLAUDE.md §3.3).
+ * 잠금 순서: christmas_board → christmas_ornament → user_supply_boxes → guilds → characters(지갑) — 다른 장식볼 경로(교환)도
+ * christmas_ornament를 먼저 잡으므로 보드는 그보다 앞의 자기 행만 더 잡는다.
+ */
+
+type Dbx = Pick<typeof db, 'execute'>;
+type DbLike = WalletDb;
+
+/** 보급 주사위 — 12/24·25·26 저녁 8시(KST)부터 그날 안에 받는다(우편 대신 보드에서, 12-17). */
+export const BOARD_MAIL_DAYS: readonly string[] = ['2026-12-24', '2026-12-25', '2026-12-26'];
+const MAIL_HOUR = 20;
+
+export class BoardError extends Error {
+  constructor(public code: 'CLOSED' | 'NO_DICE' | 'BAD_REQUEST' | 'NOT_DONE' | 'ALREADY' | 'MAX_REACHED' | 'INSUFFICIENT' | 'PRICE_CHANGED' | 'NO_CHARACTER') {
+    super(code);
+  }
+}
+
+export type BoardTaskState = { task: BoardDailyTask | 'mail'; label: string; dice: number; done: boolean; claimed: boolean };
+
+export type BoardRollRow = { no: number; die: number; events: BoardEvent[] };
+
+export type BoardOverview = {
+  phase: ReturnType<typeof christmasPhase>;
+  state: BoardState;
+  dice: number;
+  rolls: number;
+  totals: { orn: number; gem: number; box: number; tax: number };
+  tasks: BoardTaskState[];
+  buy: { pointBought: number; nextPointPrice: number | null; ornBought: number; ornPrice: number; ornDaily: number; melee: number; mileage: number; ornAvailable: number };
+  guild: { id: string; name: string; total: number; members: { nickname: string; tax: number; me: boolean }[] } | null;
+  recent: BoardRollRow[];
+};
+
+const MAIL_LABEL = '보급 주사위(저녁 8시)';
+
+/** 지금 받을 수 있는 보급 주사위 날짜(KST, 그날 20시 이후). */
+function mailDayOpen(at: Date): string | null {
+  const day = kstDateString(at);
+  if (!BOARD_MAIL_DAYS.includes(day)) return null;
+  const h = (at.getTime() - kstStartOfDay(at).getTime()) / 3_600_000;
+  return h >= MAIL_HOUR ? day : null;
+}
+
+async function loadState(dbx: Dbx, userId: string, serverId: number, lock: boolean) {
+  const [r] = (await dbx.execute(sql`
+    select pos, lap, sock, next_double, next_move2, dice, rolls, orn::text orn, gem::text gem, box, tax::text tax
+      from christmas_board where user_id = ${userId}::uuid and server_id = ${serverId}
+      ${lock ? sql`for update` : sql``}
+  `)) as unknown as {
+    pos: number; lap: number; sock: number; next_double: boolean; next_move2: boolean; dice: number; rolls: number;
+    orn: string; gem: string; box: number; tax: string;
+  }[];
+  return r ?? null;
+}
+
+async function ensureRow(dbx: Dbx, userId: string, serverId: number) {
+  await dbx.execute(sql`
+    insert into christmas_board (user_id, server_id) values (${userId}::uuid, ${serverId})
+    on conflict (user_id, server_id) do nothing
+  `);
+}
+
+async function ensureDaily(dbx: Dbx, userId: string, serverId: number, day: string) {
+  await dbx.execute(sql`
+    insert into christmas_board_daily (user_id, server_id, kst_day) values (${userId}::uuid, ${serverId}, ${day}::date)
+    on conflict do nothing
+  `);
+}
+
+/** 오늘(KST) 할 일 달성 여부 — 기록에서 파생(훅 없음). 접속은 늘 참. */
+async function taskDone(dbx: Dbx, userId: string, serverId: number, at: Date): Promise<Record<BoardDailyTask, boolean>> {
+  const from = kstStartOfDay(at).toISOString();
+  const day = kstDateString(at);
+  const [r] = (await dbx.execute(sql`
+    select
+      exists(select 1 from raid_attacks a join raids r on r.id = a.raid_id
+              where a.user_id = ${userId}::uuid and r.server_id = ${serverId} and a.created_at >= ${from}) raid,
+      exists(select 1 from expeditions e where e.user_id = ${userId}::uuid and e.server_id = ${serverId} and e.started_at >= ${from}) expedition,
+      exists(select 1 from melee_participants p join melee_battles b on b.id = p.battle_id
+              where p.user_id = ${userId}::uuid and b.server_id = ${serverId} and b.battle_date = ${day}::date) melee,
+      exists(select 1 from tower_battles t where t.user_id = ${userId}::uuid and t.server_id = ${serverId} and t.created_at >= ${from}) tower
+  `)) as unknown as { raid: boolean; expedition: boolean; melee: boolean; tower: boolean }[];
+  return { login: true, raid: !!r?.raid, expedition: !!r?.expedition, melee: !!r?.melee, tower: !!r?.tower };
+}
+
+/** 화면용 요약. */
+export async function getBoardOverview(userId: string, serverId: number, at = new Date(), dbx: DbLike = db): Promise<BoardOverview> {
+  const day = kstDateString(at);
+  const [st, daily, done, bal, guild, recent] = await Promise.all([
+    loadState(dbx, userId, serverId, false),
+    dbx.execute(sql`
+      select tasks, buy_point, buy_orn from christmas_board_daily
+       where user_id = ${userId}::uuid and server_id = ${serverId} and kst_day = ${day}::date
+    `) as unknown as Promise<{ tasks: string[]; buy_point: number; buy_orn: number }[]>,
+    taskDone(dbx, userId, serverId, at),
+    dbx.execute(sql`
+      select coalesce((select melee_points from characters where user_id = ${userId}::uuid and server_id = ${serverId}), 0)::int mp,
+             coalesce((select balance from mileage_wallets where user_id = ${userId}::uuid and server_id = ${serverId}), 0)::int ml,
+             coalesce((select total + bonus - spent from christmas_ornament where user_id = ${userId}::uuid and server_id = ${serverId}), 0)::int orn
+    `) as unknown as Promise<{ mp: number; ml: number; orn: number }[]>,
+    loadGuild(dbx, userId, serverId),
+    dbx.execute(sql`
+      select roll_no, die, events from christmas_board_rolls
+       where user_id = ${userId}::uuid and server_id = ${serverId} order by id desc limit 30
+    `) as unknown as Promise<{ roll_no: number; die: number; events: BoardEvent[] }[]>,
+  ]);
+  const d = daily[0];
+  const claimed = new Set(d?.tasks ?? []);
+  const tasks: BoardTaskState[] = BOARD_DAILY_TASKS.map((t) => ({ task: t.task, label: t.label, dice: t.dice, done: done[t.task], claimed: claimed.has(t.task) }));
+  const md = mailDayOpen(at);
+  if (md) tasks.push({ task: 'mail', label: MAIL_LABEL, dice: BOARD_MAIL_DICE, done: true, claimed: claimed.has('mail') });
+  const b = bal[0];
+  return {
+    phase: christmasPhase(at),
+    state: st
+      ? { pos: st.pos, lap: st.lap, sock: st.sock, nextDouble: st.next_double, nextMove2: st.next_move2 }
+      : { pos: 0, lap: 0, sock: 0, nextDouble: false, nextMove2: false },
+    dice: st?.dice ?? 0,
+    rolls: st?.rolls ?? 0,
+    totals: { orn: Number(st?.orn ?? 0), gem: Number(st?.gem ?? 0), box: st?.box ?? 0, tax: Number(st?.tax ?? 0) },
+    tasks,
+    buy: {
+      pointBought: d?.buy_point ?? 0,
+      nextPointPrice: boardPointPrice(d?.buy_point ?? 0),
+      ornBought: d?.buy_orn ?? 0,
+      ornPrice: BOARD_BUY_ORN_PRICE,
+      ornDaily: BOARD_BUY_ORN_DAILY,
+      melee: Number(b?.mp ?? 0),
+      mileage: Number(b?.ml ?? 0),
+      ornAvailable: Number(b?.orn ?? 0),
+    },
+    guild,
+    recent: recent.reverse().map((r) => ({ no: r.roll_no, die: r.die, events: r.events })),
+  };
+}
+
+async function loadGuild(dbx: Dbx, userId: string, serverId: number): Promise<BoardOverview['guild']> {
+  const [g] = (await dbx.execute(sql`
+    select g.id::text id, g.name from guild_members gm join guilds g on g.id = gm.guild_id
+     where gm.user_id = ${userId}::uuid and gm.server_id = ${serverId} limit 1
+  `)) as unknown as { id: string; name: string }[];
+  if (!g) return null;
+  const rows = (await dbx.execute(sql`
+    select c.nickname, gm.user_id::text uid, coalesce(b.tax, 0)::int tax
+      from guild_members gm
+      join characters c on c.user_id = gm.user_id and c.server_id = gm.server_id
+      left join christmas_board b on b.user_id = gm.user_id and b.server_id = gm.server_id
+     where gm.guild_id = ${g.id}::bigint
+     order by coalesce(b.tax, 0) desc, c.nickname
+  `)) as unknown as { nickname: string; uid: string; tax: number }[];
+  return {
+    id: g.id,
+    name: g.name,
+    total: rows.reduce((a, r) => a + Number(r.tax), 0),
+    members: rows.filter((r) => r.tax > 0 || r.uid === userId).map((r) => ({ nickname: r.nickname, tax: Number(r.tax), me: r.uid === userId })),
+  };
+}
+
+function requireOpen(at: Date) {
+  if (christmasPhase(at) !== 'accrue') throw new BoardError('CLOSED');
+}
+
+async function addDice(dbx: Dbx, userId: string, serverId: number, n: number, reason: string, ref: string | null): Promise<boolean> {
+  if (ref) {
+    const ins = (await dbx.execute(sql`
+      insert into christmas_board_dice_ledger (user_id, server_id, delta, reason, ref)
+      values (${userId}::uuid, ${serverId}, ${n}, ${reason}, ${ref})
+      on conflict (ref) where ref is not null do nothing returning id
+    `)) as unknown as { id: string }[];
+    if (ins.length === 0) return false;
+  } else {
+    await dbx.execute(sql`
+      insert into christmas_board_dice_ledger (user_id, server_id, delta, reason) values (${userId}::uuid, ${serverId}, ${n}, ${reason})
+    `);
+  }
+  await dbx.execute(sql`
+    update christmas_board set dice = dice + ${n}, updated_at = now() where user_id = ${userId}::uuid and server_id = ${serverId}
+  `);
+  return true;
+}
+
+async function hasCharacter(dbx: Dbx, userId: string, serverId: number) {
+  const [c] = (await dbx.execute(sql`select 1 from characters where user_id = ${userId}::uuid and server_id = ${serverId}`)) as unknown as unknown[];
+  return !!c;
+}
+
+/** 오늘의 할 일·보급 주사위 받기 — 달성은 서버가 기록에서 다시 판정. */
+export async function claimBoardTask(userId: string, serverId: number, task: BoardDailyTask | 'mail', at = new Date(), dbx: DbLike = db): Promise<{ dice: number; gained: number }> {
+  requireOpen(at);
+  const def = task === 'mail' ? { dice: BOARD_MAIL_DICE } : BOARD_DAILY_TASKS.find((t) => t.task === task);
+  if (!def) throw new BoardError('BAD_REQUEST');
+  const day = kstDateString(at);
+  if (task === 'mail') {
+    if (mailDayOpen(at) !== day) throw new BoardError('NOT_DONE');
+  } else {
+    const done = await taskDone(dbx, userId, serverId, at);
+    if (!done[task]) throw new BoardError('NOT_DONE');
+  }
+  return dbx.transaction(async (tx) => {
+    if (!(await hasCharacter(tx, userId, serverId))) throw new BoardError('NO_CHARACTER');
+    await ensureRow(tx, userId, serverId);
+    await loadState(tx, userId, serverId, true);
+    await ensureDaily(tx, userId, serverId, day);
+    const upd = (await tx.execute(sql`
+      update christmas_board_daily set tasks = array_append(tasks, ${task})
+       where user_id = ${userId}::uuid and server_id = ${serverId} and kst_day = ${day}::date and not (${task} = any(tasks))
+       returning 1
+    `)) as unknown as unknown[];
+    if (upd.length === 0) throw new BoardError('ALREADY');
+    await addDice(tx, userId, serverId, def.dice, task === 'mail' ? 'mail' : 'task', `${task}:${day}:${userId}:${serverId}`);
+    const st = await loadState(tx, userId, serverId, false);
+    return { dice: st!.dice, gained: def.dice };
+  });
+}
+
+/** 받을 수 있는 할 일·보급 주사위를 한 번에. 받은 개수 합(0이면 받을 게 없음). */
+export async function claimAllBoardTasks(userId: string, serverId: number, at = new Date(), dbx: DbLike = db): Promise<{ dice: number; gained: number }> {
+  const ov = await getBoardOverview(userId, serverId, at, dbx);
+  let gained = 0;
+  let dice = ov.dice;
+  for (const t of ov.tasks) {
+    if (!t.done || t.claimed) continue;
+    try {
+      const r = await claimBoardTask(userId, serverId, t.task, at, dbx);
+      gained += r.gained;
+      dice = r.dice;
+    } catch (e) {
+      if (!(e instanceof BoardError && (e.code === 'ALREADY' || e.code === 'NOT_DONE'))) throw e;
+    }
+  }
+  return { dice, gained };
+}
+
+/**
+ * 주사위 사기 — 대난투 포인트·마일리지(그날 산 순서대로 값이 오름) 또는 장식볼(고정 값). 각 하루 5개.
+ * key = 요청마다 클라가 만든 값(같은 요청 재전송은 한 번만). expectedPrice = 화면이 본 값(다르면 PRICE_CHANGED).
+ */
+export async function buyBoardDice(
+  userId: string,
+  serverId: number,
+  input: { kind: 'melee' | 'mileage' | 'orn'; key: string; expectedPrice?: number },
+  at = new Date(),
+  dbx: DbLike = db,
+): Promise<{ dice: number; spent: number }> {
+  requireOpen(at);
+  if (!/^[\w-]{8,64}$/.test(input.key)) throw new BoardError('BAD_REQUEST');
+  const day = kstDateString(at);
+  return dbx.transaction(async (tx) => {
+    if (!(await hasCharacter(tx, userId, serverId))) throw new BoardError('NO_CHARACTER');
+    await ensureRow(tx, userId, serverId);
+    await loadState(tx, userId, serverId, true);
+    await ensureDaily(tx, userId, serverId, day);
+    const [d] = (await tx.execute(sql`
+      select buy_point, buy_orn from christmas_board_daily
+       where user_id = ${userId}::uuid and server_id = ${serverId} and kst_day = ${day}::date for update
+    `)) as unknown as { buy_point: number; buy_orn: number }[];
+    const ref = `buy:${userId}:${serverId}:${input.key}`;
+    let spent = 0;
+    if (input.kind === 'orn') {
+      if (d!.buy_orn >= BOARD_BUY_ORN_DAILY) throw new BoardError('MAX_REACHED');
+      if (input.expectedPrice !== undefined && input.expectedPrice !== BOARD_BUY_ORN_PRICE) throw new BoardError('PRICE_CHANGED');
+      const upd = (await tx.execute(sql`
+        update christmas_ornament set spent = spent + ${BOARD_BUY_ORN_PRICE}, updated_at = now()
+         where user_id = ${userId}::uuid and server_id = ${serverId} and total + bonus - spent >= ${BOARD_BUY_ORN_PRICE}
+         returning 1
+      `)) as unknown as unknown[];
+      if (upd.length === 0) throw new BoardError('INSUFFICIENT');
+      const fresh = await addDice(tx, userId, serverId, 1, 'buy_orn', ref);
+      if (!fresh) throw new BoardError('ALREADY');
+      await tx.execute(sql`
+        insert into christmas_ornament_ledger (user_id, server_id, kind, delta, note, ref)
+        values (${userId}::uuid, ${serverId}, 'exchange', ${-BOARD_BUY_ORN_PRICE}, '성탄 보드 주사위 1개', ${`ex:${ref}`})
+      `);
+      await tx.execute(sql`
+        update christmas_board_daily set buy_orn = buy_orn + 1 where user_id = ${userId}::uuid and server_id = ${serverId} and kst_day = ${day}::date
+      `);
+      spent = BOARD_BUY_ORN_PRICE;
+    } else {
+      const price = boardPointPrice(d!.buy_point);
+      if (price === null) throw new BoardError('MAX_REACHED');
+      if (input.expectedPrice !== undefined && input.expectedPrice !== price) throw new BoardError('PRICE_CHANGED');
+      const amount = input.kind === 'mileage' ? price * MILEAGE_PER_MELEE_POINT : price;
+      const fresh = await addDice(tx, userId, serverId, 1, input.kind === 'mileage' ? 'buy_mileage' : 'buy_point', ref);
+      if (!fresh) throw new BoardError('ALREADY');
+      try {
+        await spendPoints(tx, { userId, serverId, kind: input.kind, amount, note: '성탄 보드 주사위 1개', ref });
+      } catch {
+        throw new BoardError('INSUFFICIENT');
+      }
+      await tx.execute(sql`
+        update christmas_board_daily set buy_point = buy_point + 1 where user_id = ${userId}::uuid and server_id = ${serverId} and kst_day = ${day}::date
+      `);
+      spent = amount;
+    }
+    const st = await loadState(tx, userId, serverId, false);
+    return { dice: st!.dice, spent };
+  });
+}
+
+async function grantBoxes(dbx: Dbx, userId: string, serverId: number, boxes: number): Promise<void> {
+  const per = boxes / 3;
+  for (const slot of ['weapon', 'armor', 'accessory'] as const) {
+    await dbx.execute(sql`
+      insert into user_supply_boxes (user_id, server_id, slot, count)
+      values (${userId}::uuid, ${serverId}, ${slot}, ${per})
+      on conflict (user_id, server_id, slot) do update set count = user_supply_boxes.count + ${per}
+    `);
+  }
+}
+
+export type BoardRollResult = {
+  rolls: BoardRollRow[];
+  state: BoardState;
+  dice: number;
+  gained: { orn: number; gem: number; box: number; dice: number; tax: number; titles: string[] };
+  totals: BoardOverview['totals'];
+  guildTotal: number | null;
+};
+
+/**
+ * 굴리기 — times(1·5·10)번을 한 트랜잭션에서. 주사위가 모자라면 있는 만큼만(0이면 NO_DICE).
+ * 눈·편지·선물은 crypto 난수(CLAUDE.md §3.1). 칸에서 얻은 주사위는 같은 묶음 안에서 바로 쓰지 않는다(화면의 남은 수와 맞추려고).
+ */
+export async function rollBoard(userId: string, serverId: number, times: number, at = new Date(), dbx: DbLike = db): Promise<BoardRollResult> {
+  requireOpen(at);
+  if (!BOARD_MULTI.includes(times)) throw new BoardError('BAD_REQUEST');
+  return dbx.transaction(async (tx) => {
+    if (!(await hasCharacter(tx, userId, serverId))) throw new BoardError('NO_CHARACTER');
+    await ensureRow(tx, userId, serverId);
+    const row = (await loadState(tx, userId, serverId, true))!;
+    const n = Math.min(times, row.dice);
+    if (n <= 0) throw new BoardError('NO_DICE');
+    const [gm] = (await tx.execute(sql`
+      select guild_id::text gid from guild_members where user_id = ${userId}::uuid and server_id = ${serverId} limit 1
+    `)) as unknown as { gid: string }[];
+    const hasGuild = !!gm;
+
+    let state: BoardState = { pos: row.pos, lap: row.lap, sock: row.sock, nextDouble: row.next_double, nextMove2: row.next_move2 };
+    const rng = () => randomInt(0, 1_000_000) / 1_000_000;
+    const sum = emptyTotals();
+    const rolls: BoardRollRow[] = [];
+    for (let i = 0; i < n; i++) {
+      const die = randomInt(1, 7);
+      const r = rollOnce(state, die, rng, hasGuild);
+      state = r.state;
+      sum.orn += r.totals.orn;
+      sum.gem += r.totals.gem;
+      sum.box += r.totals.box;
+      sum.dice += r.totals.dice;
+      sum.tax += r.totals.tax;
+      sum.titles.push(...r.totals.titles);
+      rolls.push({ no: row.rolls + i + 1, die, events: r.events });
+    }
+
+    const ids = (await tx.execute(sql`
+      insert into christmas_board_rolls (user_id, server_id, roll_no, die, events)
+      select ${userId}::uuid, ${serverId}, x.no, x.die, x.ev
+        from jsonb_to_recordset(${JSON.stringify(rolls.map((r) => ({ no: r.no, die: r.die, ev: r.events })))}::jsonb)
+             as x(no int, die smallint, ev jsonb)
+      returning id::text
+    `)) as unknown as { id: string }[];
+    const ref = `roll:${ids[0]!.id}`;
+
+    await tx.execute(sql`
+      insert into christmas_board_dice_ledger (user_id, server_id, delta, reason, ref) values (${userId}::uuid, ${serverId}, ${-n}, 'roll', ${ref})
+    `);
+    if (sum.dice > 0) {
+      await tx.execute(sql`
+        insert into christmas_board_dice_ledger (user_id, server_id, delta, reason, ref) values (${userId}::uuid, ${serverId}, ${sum.dice}, 'tile', ${`${ref}:tile`})
+      `);
+    }
+    await tx.execute(sql`
+      update christmas_board set pos = ${state.pos}, lap = ${state.lap}, sock = ${state.sock},
+             next_double = ${state.nextDouble}, next_move2 = ${state.nextMove2},
+             dice = dice - ${n} + ${sum.dice}, rolls = rolls + ${n},
+             orn = orn + ${sum.orn}, gem = gem + ${sum.gem}, box = box + ${sum.box}, tax = tax + ${sum.tax}, updated_at = now()
+       where user_id = ${userId}::uuid and server_id = ${serverId}
+    `);
+
+    if (sum.orn > 0) {
+      // 보드 장식볼은 bonus(교환 전용) — 도달 보상 누적(total)에는 넣지 않는다(12-17 확정).
+      await tx.execute(sql`
+        insert into christmas_ornament (user_id, server_id, total, spent, bonus, updated_at)
+        values (${userId}::uuid, ${serverId}, 0, 0, ${sum.orn}, now())
+        on conflict (user_id, server_id) do update set bonus = christmas_ornament.bonus + ${sum.orn}, updated_at = now()
+      `);
+      await tx.execute(sql`
+        insert into christmas_ornament_ledger (user_id, server_id, kind, delta, note, ref)
+        values (${userId}::uuid, ${serverId}, 'board', ${sum.orn}, ${`성탄 보드 ${n}회`}, ${`board:${ref}`})
+      `);
+    }
+    if (sum.box > 0) await grantBoxes(tx, userId, serverId, sum.box);
+    let guildTotal: number | null = null;
+    if (sum.tax > 0 && gm) {
+      // for no key update — 월드보스 정산과 같은 잠금(길드 해산과 교착 방지, world-boss/spawn.ts).
+      const [g] = (await tx.execute(sql`select id from guilds where id = ${gm.gid}::bigint for no key update`)) as unknown as { id: string }[];
+      if (g) {
+        await tx.execute(sql`update guilds set tax_pool_diamond = tax_pool_diamond + ${sum.tax}::bigint where id = ${gm.gid}::bigint`);
+        // 길드 기록 — 길드원 1명·하루 1줄로 합산(굴릴 때마다 줄이 쌓이지 않게).
+        const from = kstStartOfDay(at).toISOString();
+        const upd = (await tx.execute(sql`
+          update guild_audit_log
+             set detail = jsonb_build_object('diamond', coalesce((detail->>'diamond')::int, 0) + ${sum.tax}), created_at = now()
+           where id = (select id from guild_audit_log
+                        where guild_id = ${gm.gid}::bigint and action = 'xmas_board_tax' and actor_user_id = ${userId}::uuid and created_at >= ${from}
+                        order by id desc limit 1)
+          returning 1
+        `)) as unknown as unknown[];
+        if (upd.length === 0) {
+          await tx.execute(sql`
+            insert into guild_audit_log (server_id, guild_id, actor_user_id, action, detail)
+            values (${serverId}, ${gm.gid}::bigint, ${userId}::uuid, 'xmas_board_tax', ${JSON.stringify({ diamond: sum.tax })}::jsonb)
+          `);
+        }
+        const [t] = (await tx.execute(sql`
+          select coalesce(sum(b.tax), 0)::int t from guild_members m join christmas_board b on b.user_id = m.user_id and b.server_id = m.server_id
+           where m.guild_id = ${gm.gid}::bigint
+        `)) as unknown as { t: number }[];
+        guildTotal = Number(t?.t ?? 0);
+      }
+    }
+    for (const code of sum.titles) {
+      await tx.execute(sql`
+        insert into user_titles (user_id, server_id, title_code) values (${userId}::uuid, ${serverId}, ${code})
+        on conflict (user_id, server_id, title_code) do nothing
+      `);
+    }
+    if (sum.gem > 0) await walletAdd(tx, userId, serverId, sum.gem, 'christmas_board', ref);
+
+    const after = (await loadState(tx, userId, serverId, false))!;
+    return {
+      rolls,
+      state,
+      dice: after.dice,
+      gained: sum,
+      totals: { orn: Number(after.orn), gem: Number(after.gem), box: after.box, tax: Number(after.tax) },
+      guildTotal,
+    };
+  });
+}

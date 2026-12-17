@@ -19,6 +19,8 @@ export const christmasOrnament = pgTable(
     serverId: smallint('server_id').notNull(),
     total: bigint('total', { mode: 'bigint' }).notNull().default(0n),
     spent: bigint('spent', { mode: 'bigint' }).notNull().default(0n),
+    /** 성탄 보드 장식볼(0264) — 교환에만 쓰이고 도달 보상 누적(total)에는 넣지 않는다. 사용 가능 = total + bonus − spent. */
+    bonus: bigint('bonus', { mode: 'bigint' }).notNull().default(0n),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.userId, t.serverId] })],

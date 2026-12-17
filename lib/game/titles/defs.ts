@@ -5570,6 +5570,17 @@ export const TITLE_DEFS: TitleDef[] = [
   }
  },
  {
+  code: "xmas26_board",
+  kind: "permanent",
+  label: "성탄 보드 완주",
+  hidden: false,
+  cat: "크리스마스",
+  style: {
+   color: "#98aaff",
+   glow: true
+  }
+ },
+ {
   code: "xmas26_rank3",
   kind: "permanent",
   label: "CHRISTMAS",

@@ -41,6 +41,8 @@ export type LedgerReason =
   | 'christmas_ladder'
   /** 크리스마스 장식볼 교환(다이아 상품) — ref=ex:<uuid>. */
   | 'christmas_exchange'
+  /** 크리스마스 성탄 보드(2026-12) 칸·이정표 💎 — ref=roll:<id>. */
+  | 'christmas_board'
   /** 상점 무료 수령(일일/주간/월간). */
   | 'shop_free'
   /** 결제 상품 지급 — ref=주문 id. */

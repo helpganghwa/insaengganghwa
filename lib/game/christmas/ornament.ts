@@ -66,6 +66,8 @@ export type OrnamentOverview = {
   total: number;
   spent: number;
   available: number;
+  /** 성탄 보드에서 받은 장식볼(교환 전용, 도달 보상 누적에는 빠진다). */
+  bonus: number;
   /** 받은 단계 번호. */
   claimed: number[];
   /** 지금 받을 수 있는 단계 수(누적 도달 & 미수령). */
@@ -116,12 +118,12 @@ async function loadItemStates(userId: string, serverId: number, dbx: Dbx): Promi
  */
 export async function getOrnamentOverview(userId: string, serverId: number, at = new Date(), dbx: DbLike = db, withItems = true): Promise<OrnamentOverview> {
   const [row] = (await dbx.execute(sql`
-    select coalesce(w.total, 0)::text as total, coalesce(w.spent, 0)::text as spent,
+    select coalesce(w.total, 0)::text as total, coalesce(w.spent, 0)::text as spent, coalesce(w.bonus, 0)::text as bonus,
            coalesce((select json_agg(step order by step) from christmas_ornament_claims c
                       where c.user_id = ${userId}::uuid and c.server_id = ${serverId}), '[]'::json) as claimed
       from (select 1) x
       left join christmas_ornament w on w.user_id = ${userId}::uuid and w.server_id = ${serverId}
-  `)) as unknown as { total: string; spent: string; claimed: number[] }[];
+  `)) as unknown as { total: string; spent: string; bonus: string; claimed: number[] }[];
   const total = Number(row?.total ?? 0);
   const spent = Number(row?.spent ?? 0);
   const claimed = (row?.claimed ?? []).map(Number);
@@ -132,7 +134,9 @@ export async function getOrnamentOverview(userId: string, serverId: number, at =
     phase: christmasPhase(at),
     total,
     spent,
-    available: total - spent,
+    // 보드 장식볼(bonus)은 교환에만 — 도달 보상(claimable)은 total(강화 적립)만 본다(12-17 확정).
+    available: total + Number(row?.bonus ?? 0) - spent,
+    bonus: Number(row?.bonus ?? 0),
     claimed,
     claimable,
     accrueEndMs: CHRISTMAS_ACCRUE_END_MS,
@@ -224,7 +228,7 @@ export async function exchangeOrnament(
   const boxes = kind === 'box' ? ORNAMENT_EXCHANGE.box.boxes * count : 0;
   return dbx.transaction(async (tx) => {
     const [w] = (await tx.execute(sql`
-      select total::text as total, spent::text as spent from christmas_ornament
+      select (total + bonus)::text as total, spent::text as spent from christmas_ornament
        where user_id = ${userId}::uuid and server_id = ${serverId} for update
     `)) as unknown as { total: string; spent: string }[];
     const available = Number(w?.total ?? 0) - Number(w?.spent ?? 0);
@@ -269,7 +273,7 @@ export async function exchangeOrnamentForItem(
   const cost = ORNAMENT_ITEM_EXCHANGE.ornament * count;
   const done = await dbx.transaction(async (tx) => {
     const [w] = (await tx.execute(sql`
-      select total::text as total, spent::text as spent from christmas_ornament
+      select (total + bonus)::text as total, spent::text as spent from christmas_ornament
        where user_id = ${userId}::uuid and server_id = ${serverId} for update
     `)) as unknown as { total: string; spent: string }[];
     const available = Number(w?.total ?? 0) - Number(w?.spent ?? 0);

@@ -131,7 +131,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
     exchangeOrnamentAction(kind, count)
       .then((r) => {
         if (r.status !== 'success') rollback(r.message);
-        else if (mySeq === reqSeq.current) setOv((o) => ({ ...o, available: r.available, spent: o.total - r.available }));
+        else if (mySeq === reqSeq.current) setOv((o) => ({ ...o, available: r.available, spent: o.total + o.bonus - r.available }));
       })
       .catch(() => rollback('지금은 교환할 수 없어요. 잠시 후 다시 시도해 주세요.'));
   };
@@ -167,7 +167,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
         setOv((o) => ({
           ...o,
           available: r.available,
-          spent: o.total - r.available,
+          spent: o.total + o.bonus - r.available,
           maxTranscend: r.maxTranscend,
           items: o.items.map((x) => (x.code === code ? r.item : x)),
         }));
