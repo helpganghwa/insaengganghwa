@@ -178,7 +178,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
   return (
     <div className="mt-3">
       {/* 누적 · 사용 가능 — 큰 오너먼트 아이콘 + 글로우 숫자 + 다음 단계 진행 바(2026-10-27 UI 시안 4). */}
-      <div className="relative overflow-hidden rounded-xl border border-amber-500/40 bg-gradient-to-br from-[#2a1b08] via-[#1a1424] to-[#1a1424] px-3 py-3">
+      <div className="relative overflow-hidden rounded-xl border border-amber-500/40 bg-gradient-to-br from-[#2a1b08] via-[#131c2e] to-[#131c2e] px-3 py-3">
         <div aria-hidden className="absolute -right-6 -top-6 h-28 w-28 rounded-full bg-amber-500/15 blur-2xl" />
         <div className="relative flex items-center gap-3">
           <span className="drop-shadow-[0_0_10px_rgba(251,191,36,0.5)]">
@@ -206,7 +206,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
                 <span className="font-mono tabular-nums text-amber-200">{nxt ? `${n(nxt.remain)}개 남음` : `${n(prevAt)} 달성`}</span>
               </div>
               <div className="mt-1 h-2 overflow-hidden rounded-full bg-black/40" role="progressbar" aria-label="다음 단계 진행" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
-                <div className="h-full rounded-full bg-gradient-to-r from-orange-500 via-amber-400 to-amber-200 shadow-[0_0_8px_rgba(251,191,36,0.6)] transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${pct}%` }} />
+                <div className="h-full rounded-full bg-gradient-to-r from-red-500 via-amber-400 to-amber-200 shadow-[0_0_8px_rgba(251,191,36,0.6)] transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${pct}%` }} />
               </div>
             </div>
           );
@@ -219,7 +219,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
         도달 보상
       </p>
       {/* "오너먼트 길"(2026-10-27 UI 시안 5) — 주황→보라 트랙, 노드는 잭오랜턴 그림(받음=초록 링, 받기=앰버 링·글로우, 미도달=흐림). */}
-      <ol className="relative ml-3 flex flex-col gap-1.5 border-l-[3px] pl-[18px]" style={{ borderImage: 'linear-gradient(to bottom, #f97316, #f59e0b 50%, #7c3aed) 1' }}>
+      <ol className="relative ml-3 flex flex-col gap-1.5 border-l-[3px] pl-[18px]" style={{ borderImage: 'linear-gradient(to bottom, #ef4444, #f59e0b 50%, #10b981) 1' }}>
         {ORNAMENT_LADDER.map((l) => {
           const done = claimedSet.has(l.step);
           const ready = !done && ov.total >= l.at && open;
@@ -291,7 +291,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
           // 버튼이 왜 눌리지 않는지 그 자리에서 알린다(2026-09-23 UX 점검): 부족분 또는 기간 종료.
           const sub = !open ? `${x.sub} · 기간 종료` : need > 0 ? (ov.phase === 'claim' ? `오너먼트 ${n(need)}개 모자라요` : `오너먼트 ${n(need)}개 더 모으면 교환할 수 있어요`) : x.sub;
           return (
-            <div key={x.kind} className="flex flex-col gap-1.5 rounded-xl border border-violet-300/15 bg-[#1a1424] px-3 py-2.5">
+            <div key={x.kind} className="flex flex-col gap-1.5 rounded-xl border border-sky-200/15 bg-[#131c2e] px-3 py-2.5">
               <b className="text-[13px]">{x.title}</b>
               <span className={`flex min-h-[30px] items-start gap-1 break-keep text-[10.5px] leading-snug [overflow-wrap:anywhere] ${open && need > 0 ? 'text-amber-300/80' : 'text-zinc-500'}`}>
                 {need > 0 || !open ? null : <OrnamentIcon size={12} />}
@@ -316,7 +316,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
       <div className="relative -mx-4 mt-4 overflow-hidden px-4 pb-2 pt-1">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={assetUrl('/sprites/christmas/banner-ornament.png')} alt="" aria-hidden draggable={false} className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-[0.14]" style={{ imageRendering: 'pixelated' }} />
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0f0b16] via-transparent to-[#0f0b16]" />
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0b1220] via-transparent to-[#0b1220]" />
         <div className="relative">
       <p className="mb-0.5 text-[12.5px] font-bold">크리스마스 장비 교환</p>
       <p className="mb-1.5 text-[10.5px] text-zinc-500">
@@ -338,7 +338,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
           const canPay = ov.available >= ORNAMENT_ITEM_EXCHANGE.ornament;
           const why = !open ? (ov.phase === 'before' ? '시작 전' : '기간 종료') : it.allowed === 0 ? '내 최고 초월 단계예요. 다른 장비 초월이 오르면 더 받을 수 있어요' : !canPay ? (ov.phase === 'claim' ? `오너먼트 ${n(ORNAMENT_ITEM_EXCHANGE.ornament - ov.available)}개 모자라요` : `오너먼트 ${n(ORNAMENT_ITEM_EXCHANGE.ornament - ov.available)}개 더 모으면 교환할 수 있어요`) : null;
           return (
-            <li key={it.code} className="grid grid-cols-[auto_1fr_auto] items-center gap-x-2.5 rounded-xl border border-violet-300/15 bg-[#1a1424]/90 px-2.5 py-2">
+            <li key={it.code} className="grid grid-cols-[auto_1fr_auto] items-center gap-x-2.5 rounded-xl border border-sky-200/15 bg-[#131c2e]/90 px-2.5 py-2">
               <ItemImg code={it.code} size={36} />
               <div className="min-w-0">
                 {/* 이름 오른쪽에 보유 상태(미보유 / T13 · 진행 7/14), 아래 줄에 가격 · 교환 가능 개수(2026-10-27 사용자 요청 배치). */}

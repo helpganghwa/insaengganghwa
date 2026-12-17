@@ -301,7 +301,7 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
             setGift(null);
           }
           if (e.kind === 'tax') {
-            await showReward({ kind: 'tax', img: 'tax', big: `💎 +${n(e.amount)}`, label: '우리 길드 곳간으로' });
+            await showReward({ kind: 'tax', img: 'tax', big: `💎 +${n(e.amount)}`, label: '길드 세금으로' });
             await fly({ img: 'tax' });
           } else if (e.kind === 'dice') {
             await showReward({ kind: '', img: 'dice', big: '+1', label: '주사위' });
@@ -404,7 +404,7 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
   return (
     <div ref={rootRef} className="relative mt-3">
       <div className={s.wood}>
-        {/* 지붕: 완주 바퀴 · 다음 이정표 · 총 획득 */}
+        {/* 지붕: 완주 바퀴 · 다음 이정표 · 받은 보상 */}
         <div>
           <div className={s.head}>
             <span className="min-w-0 truncate text-[12.5px] font-extrabold text-[#f3e8cf]">
@@ -418,7 +418,7 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
               onClick={() => setPopup('tot')}
               className={`${s.tbtn} ${s.cream} ${bumpKey ? s.bump : ''} flex-none px-3 py-1.5 text-[11.5px] font-extrabold`}
             >
-              총 획득
+              받은 보상
             </button>
           </div>
           <div className={s.track}>
@@ -614,21 +614,21 @@ function CloseFooter({ onClose }: { onClose: () => void }) {
 function TotalPopup({ ov, onClose }: { ov: BoardOverview; onClose: () => void }) {
   const g = ov.guild;
   return (
-    <ModalShell onClose={onClose} label="총 획득">
-      <ModalLayout title="총 획득" subtitle="성탄 보드에서 얻은 것" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[460px]">
-        <h3 className="text-[12px] font-extrabold text-zinc-400">개인 획득</h3>
+    <ModalShell onClose={onClose} label="받은 보상">
+      <ModalLayout title="받은 보상" subtitle="성탄 보드에서 지금까지" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[460px]">
+        <h3 className="text-[12px] font-extrabold text-zinc-400">나</h3>
         <div className="mt-1">
           <Row icon={<Img k="ornament" className="h-7 w-7" />} label="오너먼트" value={n(ov.totals.orn)} cls="text-amber-200" />
           <Row icon="💎" label="다이아" value={n(ov.totals.gem)} cls="text-sky-200" />
           <Row icon="📦" label="보급 상자" value={n(ov.totals.box)} cls="text-zinc-100" />
         </div>
-        <p className="mt-1 text-[11px] text-zinc-500">보드에서 받은 오너먼트는 교환에만 쓰이고, 오너먼트 도달 보상에는 더해지지 않아요.</p>
-        <h3 className="mt-5 text-[12px] font-extrabold text-zinc-400">길드 획득</h3>
+        <p className="mt-1 text-[11px] text-zinc-500">보드에서 받은 오너먼트는 교환에만 쓸 수 있고, 도달 보상 단계에는 들어가지 않아요.</p>
+        <h3 className="mt-5 text-[12px] font-extrabold text-zinc-400">길드</h3>
         {g ? (
           <>
             <div className="mt-1">
-              <Row icon={<Img k="tax" className="h-7 w-7" />} label="우리 길드 곳간에 쌓인 세금" value={n(g.total)} cls="text-emerald-300" />
-              <Row icon="💎" label="그중 내가 보낸 세금" value={n(ov.totals.tax)} cls="text-emerald-200" />
+              <Row icon={<Img k="tax" className="h-7 w-7" />} label="길드 세금으로 모인 💎" value={n(g.total)} cls="text-emerald-300" />
+              <Row icon="💎" label="그중 내 몫" value={n(ov.totals.tax)} cls="text-emerald-200" />
             </div>
             {g.members.length > 0 && (
               <>
@@ -649,7 +649,7 @@ function TotalPopup({ ov, onClose }: { ov: BoardOverview; onClose: () => void })
             )}
           </>
         ) : (
-          <p className="mt-2 text-[12px] text-zinc-400">길드에 들어가면 세금 칸의 💎이 길드 곳간에 쌓여요. 지금은 세금 칸에서 오너먼트를 받아요.</p>
+          <p className="mt-2 text-[12px] text-zinc-400">길드에 들어가면 세금 칸의 💎이 길드 세금으로 모여요. 지금은 세금 칸에서 오너먼트를 받아요.</p>
         )}
       </ModalLayout>
     </ModalShell>
@@ -710,7 +710,7 @@ function GetPopup({
             </li>
           ))}
         </ul>
-        <h3 className="mt-5 text-[12px] font-extrabold text-zinc-400">사기</h3>
+        <h3 className="mt-5 text-[12px] font-extrabold text-zinc-400">구매</h3>
         <div className="mt-1">
           <div className="flex items-center gap-2 border-b border-white/[.06] py-2">
             <div className="min-w-0 flex-1">
@@ -720,7 +720,7 @@ function GetPopup({
               </p>
             </div>
             <button type="button" disabled={!live || busy || pt === null || b.melee < (pt ?? 0)} onClick={() => onBuy('melee')} className={btn}>
-              {pt === null ? '오늘 끝' : `${pt}pt`}
+              {pt === null ? '내일 다시' : `${pt}pt`}
             </button>
             <button
               type="button"
@@ -728,7 +728,7 @@ function GetPopup({
               onClick={() => onBuy('mileage')}
               className={btn}
             >
-              {pt === null ? '오늘 끝' : `마일리지 ${n(pt * MILEAGE_PER_MELEE_POINT)}`}
+              {pt === null ? '내일 다시' : `마일리지 ${n(pt * MILEAGE_PER_MELEE_POINT)}`}
             </button>
           </div>
           <div className="flex items-center gap-2 py-2">
@@ -739,10 +739,10 @@ function GetPopup({
               </p>
             </div>
             <button type="button" disabled={!live || busy || b.ornBought >= b.ornDaily || b.ornAvailable < b.ornPrice} onClick={() => onBuy('orn')} className={btn}>
-              {b.ornBought >= b.ornDaily ? '오늘 끝' : `오너먼트 ${n(b.ornPrice)}`}
+              {b.ornBought >= b.ornDaily ? '내일 다시' : `오너먼트 ${n(b.ornPrice)}`}
             </button>
           </div>
-          <p className="mt-1 text-[11px] text-zinc-500">포인트로 사는 값은 그날 산 순서대로 {BOARD_BUY_POINT_PRICES.join('·')}pt예요. 마일리지는 그 {MILEAGE_PER_MELEE_POINT}배예요.</p>
+          <p className="mt-1 text-[11px] text-zinc-500">포인트 가격은 하루에 산 순서대로 {BOARD_BUY_POINT_PRICES.join('·')}pt로 올라요. 마일리지로 사면 그 {MILEAGE_PER_MELEE_POINT}배예요.</p>
         </div>
       </ModalLayout>
     </ModalShell>
@@ -772,14 +772,14 @@ function InfoPopup({ onClose }: { onClose: () => void }) {
         <div className="space-y-4 text-[12px] leading-relaxed text-zinc-300">
           <section>
             <h3 className="mb-1 text-[12px] font-extrabold text-zinc-100">주사위</h3>
-            <p>눈은 1~6이 각각 1/6이에요. 매일 접속하면 1개, 레이드 공격·파견 보내기·대난투 참가·무한의 탑 도전마다 1개씩 받아요. 12/24~26 저녁 8시부터 그날 안에 보급 주사위 5개를 받을 수 있어요.</p>
+            <p>1~6이 각각 1/6로 나와요. 접속, 레이드 공격, 파견, 대난투 참가, 무한의 탑 도전을 하면 하루에 하나씩 1개를 받아요. 12/24~26에는 저녁 8시부터 그날 자정까지 주사위 5개를 더 받을 수 있어요.</p>
             <p className="mt-1">남은 주사위는 {CHRISTMAS_ACCRUE_END_LABEL}에 사라져요.</p>
           </section>
           <section>
             <h3 className="mb-1 text-[12px] font-extrabold text-zinc-100">완주 보상</h3>
             <p>
-              출발 칸을 지날 때마다 오너먼트 {n(boardLapOrnament(1))}개, 한 바퀴 더 돌 때마다 {n(boardLapOrnament(2) - boardLapOrnament(1))}개씩 늘어요. 보드에서 받은 오너먼트는 교환에만 쓰이고 오너먼트 도달 보상에는
-              더해지지 않아요.
+              출발 칸을 지날 때마다 오너먼트 {n(boardLapOrnament(1))}개, 한 바퀴 더 돌 때마다 {n(boardLapOrnament(2) - boardLapOrnament(1))}개씩 늘어요. 보드에서 받은 오너먼트는 교환에만 쓸 수 있고 도달 보상 단계에는
+              들어가지 않아요.
             </p>
             <ul className="mt-1 grid grid-cols-2 gap-x-3 text-zinc-400">
               {BOARD_MILESTONES.map((m) => (

@@ -96,11 +96,11 @@ export async function exchangeOrnamentItemAction(
 const BOARD_MSG: Record<string, string> = {
   ...MSG,
   NO_DICE: '주사위가 없어요.',
-  BAD_REQUEST: '요청을 다시 확인해 주세요.',
+  BAD_REQUEST: '다시 시도해 주세요.',
   NOT_DONE: '아직 받을 수 없어요.',
   MAX_REACHED: '오늘은 더 살 수 없어요.',
   INSUFFICIENT: '포인트나 오너먼트가 모자라요.',
-  PRICE_CHANGED: '값이 바뀌었어요. 다시 확인해 주세요.',
+  PRICE_CHANGED: '가격이 바뀌었어요. 다시 확인해 주세요.',
   NO_CHARACTER: '이 서버에 캐릭터가 없어요.',
 };
 const boardErr = makeErr(BOARD_MSG);

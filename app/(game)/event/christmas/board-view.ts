@@ -71,7 +71,7 @@ export function tileInfo(t: BoardTile): { title: string; detail: string } {
     case 'dice':
       return { title: '주사위 +1', detail: '주사위를 하나 더 받아요' };
     case 'tax':
-      return { title: `길드 세금 💎 ${n(BOARD_TAX)}`, detail: `우리 길드 곳간에 쌓여요. 길드가 없으면 오너먼트 ${n(BOARD_ORN.m)}` };
+      return { title: `길드 세금 💎 ${n(BOARD_TAX)}`, detail: `길드 세금으로 모여요. 길드가 없으면 오너먼트 ${n(BOARD_ORN.m)}` };
     case 'letter':
       return { title: '산타의 편지', detail: '카드를 한 장 뽑아요' };
     case 'chim':

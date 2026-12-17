@@ -58,8 +58,8 @@ export function ChristmasEventClient({
     board.phase === 'before' ? `${CHRISTMAS_START_LABEL} 시작` : live && !over ? (now === null ? ' ' : `${fmtLeft(CHRISTMAS_ACCRUE_END_MS - now)} 남음`) : `${CHRISTMAS_ACCRUE_END_LABEL} 확정`;
   // 남은 시간 칩 — 대회 중엔 주황 유리, 결과 기간엔 보라(2026-10-27 UI 시안 9).
   const chip = live && !over
-    ? 'border-orange-400/50 bg-orange-500/25 text-amber-100 shadow-[0_0_12px_rgba(249,115,22,.35)]'
-    : 'border-violet-400/50 bg-violet-500/25 text-violet-100 shadow-[0_0_12px_rgba(139,92,246,.35)]';
+    ? 'border-red-400/50 bg-red-500/25 text-red-50 shadow-[0_0_12px_rgba(239,68,68,.35)]'
+    : 'border-emerald-400/50 bg-emerald-500/25 text-emerald-50 shadow-[0_0_12px_rgba(16,185,129,.35)]';
   const right = <span className={`inline-block min-w-[104px] rounded-lg border px-2 py-1 text-center font-mono text-[11px] font-extrabold tabular-nums backdrop-blur-sm ${chip}`}>{rightText}</span>;
   // 오너먼트 탭에 받을 도달 보상 수를 붉은 배지로(2026-09-23 UX 점검) — 순위 탭에 있다가 놓치지 않게. 기간 밖엔 없음.
   const claimable = ornament.phase === 'accrue' || ornament.phase === 'claim' ? ornament.claimable : 0;
@@ -71,16 +71,16 @@ export function ChristmasEventClient({
   return (
     // 이벤트 페이지만 밤보라 톤(2026-10-27 UI 시안 2) — 카드·테두리 색은 각 패널에서 같은 팔레트를 쓴다.
     // flex-1: main이 flex-col이라 내용이 짧아도 밤보라 배경이 화면 끝까지 간다. 하단 여백은 채팅 미니바 높이(--chat-dock-h)만큼 더한다.
-    <div className="flex-1 bg-[#0f0b16] pb-[calc(24px+var(--chat-dock-h,0px))]">
+    <div className="flex-1 bg-[#0b1220] pb-[calc(24px+var(--chat-dock-h,0px))]">
       {/* 헤더 뒤에 탭별 배너 그림(대회·오너먼트·성탄 보드, 12-17 확정) + 아래로 녹는 그라데이션(시안 1). */}
       <div className="relative isolate overflow-hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={assetUrl(tab === 'board' ? '/sprites/christmas/banner-board.png' : tab === 'ornament' ? '/sprites/christmas/banner-ornament.png' : '/sprites/christmas/banner-contest.png')} alt="" aria-hidden draggable={false} className="absolute inset-0 h-full w-full object-cover opacity-90" style={{ imageRendering: 'pixelated' }} />
-        <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-black/35 via-[#0f0b16]/55 to-[#0f0b16]" />
+        <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-black/35 via-[#0b1220]/55 to-[#0b1220]" />
         <div className="relative px-4 pb-2 pt-3">
           <PageHeader title={<span className="drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">크리스마스 강화 이벤트</span>} fallback="/" right={right} />
           <div className="mt-3">
-            <Tabs items={tabs} value={tab} onChange={setTab} className="!bg-black/45 border border-violet-300/15 backdrop-blur-sm" />
+            <Tabs items={tabs} value={tab} onChange={setTab} className="!bg-black/45 border border-sky-200/15 backdrop-blur-sm" />
           </div>
         </div>
       </div>
