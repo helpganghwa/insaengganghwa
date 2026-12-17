@@ -10,6 +10,7 @@ import { join } from 'node:path';
 
 import { config } from 'dotenv';
 
+import { buildArt, type ItemV2 } from './items-v2';
 import { scriptKeyFor, scriptKeyLabel } from './pixellab-script-key';
 
 config({ path: '.env.local' });
@@ -33,7 +34,7 @@ export type XmasCand = {
   tone: 'grand' | 'costume';
   concept: string;
   art: string;
-  batch: 1 | 2 | 3 | 4;
+  batch: 1 | 2 | 3 | 4 | 5;
 };
 
 const TAIL_GRAND: Record<Slot, string> = {
@@ -69,6 +70,61 @@ export const SET_NAME: Record<XmasCand['set'], string> = {
 };
 
 export const CANDIDATES: XmasCand[] = [
+  // 5차(12-17): 4차는 그림체·비율이 기존 장비와 달라 리젝. 이전 이벤트(추석·할로윈 채택작)와 같이 'a <종류> — 핵심 특징 2~3개' 짧은 설명 + 기존 장비 공통 꼬리표(items-v2 TAIL).
+  { key: 'xm5_santa_sack', nameKo: '산타의 선물 자루', set: 'santa', slot: 'weapon', tone: 'grand', batch: 5,
+    concept: '산타의 선물 자루',
+    art: "a Santa's gift sack weapon — a round crimson sack with white fur trim tied with a gold ribbon, little presents peeking out, swung on a gold cord, festive and charming" },
+  { key: 'xm5_santa_coat', nameKo: '산타클로스 코스튬', set: 'santa', slot: 'armor', tone: 'grand', batch: 5,
+    concept: '산타클로스 코스튬',
+    art: "a Santa Claus costume — a crimson coat with white fur trim and a gold-buckled black belt, red trousers and black boots, festive and stylish" },
+  { key: 'xm5_santa_hat', nameKo: '산타 모자', set: 'santa', slot: 'accessory', tone: 'grand', batch: 5,
+    concept: '산타 모자',
+    art: "a Santa hat — a small crimson hat with a white fur brim and a white pompom on the drooping tip, clean and minimal" },
+  { key: 'xm5_appr_hammer', nameKo: '선물 상자 망치', set: 'apprentice', slot: 'weapon', tone: 'costume', batch: 5,
+    concept: '선물 상자 망치',
+    art: "a gift box hammer — a slender candy-striped handle topped by a small red gift box tied with a gold bow, playful and charming" },
+  { key: 'xm5_appr_dress', nameKo: '산타 견습생 원피스', set: 'apprentice', slot: 'armor', tone: 'costume', batch: 5,
+    concept: '산타 견습생 원피스',
+    art: "a little Santa helper costume — a red fur-trimmed dress with a short hooded capelet, striped stockings and red boots, cute and festive" },
+  { key: 'xm5_appr_minihat', nameKo: '꼬마 산타 모자 머리띠', set: 'apprentice', slot: 'accessory', tone: 'costume', batch: 5,
+    concept: '꼬마 산타 모자 머리띠',
+    art: "a mini Santa hat headband — a tiny tilted red Santa hat with a white pompom on a thin band, clean and minimal" },
+  { key: 'xm5_ginger_lance', nameKo: '사탕 지팡이 창', set: 'ginger', slot: 'weapon', tone: 'costume', batch: 5,
+    concept: '사탕 지팡이 창',
+    art: "a candy cane spear — a slender red and white striped shaft with a small gingerbread cookie charm and a green ribbon near the tip, sweet and charming" },
+  { key: 'xm5_ginger_dress', nameKo: '진저브레드 쿠키 드레스', set: 'ginger', slot: 'armor', tone: 'costume', batch: 5,
+    concept: '진저브레드 쿠키 드레스',
+    art: "a gingerbread cookie costume dress — a cookie-brown dress with wavy white icing trim and gumdrop buttons, a cream apron, sweet and cute" },
+  { key: 'xm5_ginger_pin', nameKo: '진저브레드 리본 머리핀', set: 'ginger', slot: 'accessory', tone: 'costume', batch: 5,
+    concept: '진저브레드 리본 머리핀',
+    art: "a gingerbread ribbon hairpin — a red ribbon bow with a small gingerbread man cookie in the center, clean and minimal" },
+  { key: 'xm5_snow_twig', nameKo: '눈사람 나뭇가지 팔', set: 'snow', slot: 'weapon', tone: 'costume', batch: 5,
+    concept: '눈사람 나뭇가지 팔',
+    art: "a snowman twig staff — a long forked brown branch with a red knitted mitten on its tip and a little snow, playful and charming" },
+  { key: 'xm5_snow_coat', nameKo: '눈사람 코트', set: 'snow', slot: 'armor', tone: 'costume', batch: 5,
+    concept: '눈사람 코트',
+    art: "a snowman costume — a white padded coat with three black coal buttons and a striped red and green knitted scarf, white boots, cute and cozy" },
+  { key: 'xm5_snow_tophat', nameKo: '눈사람 실크햇', set: 'snow', slot: 'accessory', tone: 'costume', batch: 5,
+    concept: '눈사람 실크햇',
+    art: "a snowman top hat — a small black top hat with a red band and a tiny carrot and holly sprig, clean and minimal" },
+  { key: 'xm5_tree_star', nameKo: '전구 별 지팡이', set: 'tree', slot: 'weapon', tone: 'costume', batch: 5,
+    concept: '전구 별 지팡이',
+    art: "a Christmas star wand — a slender green wand wrapped in tiny colorful lights, topped by a shining gold star, festive and magical" },
+  { key: 'xm5_tree_dress', nameKo: '크리스마스 트리 드레스', set: 'tree', slot: 'armor', tone: 'costume', batch: 5,
+    concept: '크리스마스 트리 드레스',
+    art: "a Christmas tree costume dress — a tiered green dress like a fir tree hung with small ornaments and gold tinsel, festive and pretty" },
+  { key: 'xm5_tree_topper', nameKo: '트리 별 머리띠', set: 'tree', slot: 'accessory', tone: 'costume', batch: 5,
+    concept: '트리 별 머리띠',
+    art: "a tree topper headband — a thin band with a small shining gold star and holly leaves, clean and minimal" },
+  { key: 'xm5_deer_lantern', nameKo: '빨간 코 등불 지팡이', set: 'reindeer', slot: 'weapon', tone: 'costume', batch: 5,
+    concept: '빨간 코 등불 지팡이',
+    art: "a red-nose lantern staff — a slender wooden staff with a small antler fork holding a glowing round red lantern and a gold bell, warm and charming" },
+  { key: 'xm5_deer_suit', nameKo: '순록 코스튬', set: 'reindeer', slot: 'armor', tone: 'costume', batch: 5,
+    concept: '순록 코스튬',
+    art: "a reindeer costume — a soft brown fur onesie with a cream belly and a red collar with a gold jingle bell, simple and cute" },
+  { key: 'xm5_deer_antlers', nameKo: '순록 뿔 머리띠', set: 'reindeer', slot: 'accessory', tone: 'costume', batch: 5,
+    concept: '순록 뿔 머리띠',
+    art: "a reindeer antler headband — two small brown antlers and soft ears on a thin band, clean and minimal" },
   { key: 'xm4_santa_sack', nameKo: '산타의 선물 자루', set: 'santa', slot: 'weapon', tone: 'grand', batch: 4,
     concept: '산타 선물 자루 무기, 큰 금 리본',
     art: "a big round red Santa gift sack with white fur trim and a big gold ribbon bow, colorful presents peeking out, held by a long gold cord, clearly a held sack weapon, diagonal" },
@@ -181,6 +237,7 @@ export const CANDIDATES: XmasCand[] = [
 ];
 
 export function promptOf(c: XmasCand): string {
+  if (c.batch === 5) return buildArt({ key: c.key, slot: c.slot, art: c.art } as unknown as ItemV2);
   const tail = (c.batch === 4 ? TAIL_GAME : c.batch === 3 ? TAIL_PRETTY : c.tone === 'grand' ? TAIL_GRAND : TAIL_COSTUME)[c.slot];
   return `${c.art}, ${tail}`;
 }
