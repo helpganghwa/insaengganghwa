@@ -28,13 +28,13 @@ type Slot = 'weapon' | 'armor' | 'accessory';
 export type XmasCand = {
   key: string;
   nameKo: string;
-  set: 'santa' | 'apprentice' | 'ginger' | 'snow' | 'tree' | 'reindeer';
+  set: 'santa' | 'apprentice' | 'ginger' | 'snow' | 'tree' | 'reindeer' | 'santa2' | 'santa3' | 'appr2' | 'appr3' | 'snow2' | 'snow3' | 'tree2' | 'tree3';
   slot: Slot;
   /** grand = 어른 산타처럼 격식 있는 세트, costume = 귀여운 축제 분장. */
   tone: 'grand' | 'costume';
   concept: string;
   art: string;
-  batch: 1 | 2 | 3 | 4 | 5;
+  batch: 1 | 2 | 3 | 4 | 5 | 6;
 };
 
 const TAIL_GRAND: Record<Slot, string> = {
@@ -67,9 +67,90 @@ export const SET_NAME: Record<XmasCand['set'], string> = {
   snow: '눈사람',
   tree: '크리스마스 트리',
   reindeer: '빨간 코 순록',
+  santa2: '산타 아가씨',
+  santa3: '산타 기사',
+  appr2: '산타의 요정',
+  appr3: '선물 배달부',
+  snow2: '눈꽃 공주',
+  snow3: '눈사람 기사',
+  tree2: '트리 요정',
+  tree3: '트리 기사',
 };
 
 export const CANDIDATES: XmasCand[] = [
+  // 6차(12-17): 5차 보류 4세트(산타·견습생·눈사람·트리)를 다른 결로 2세트씩 — 치마 산타·갑옷·요정·공주 등. 5차와 같은 방식(공통 꼬리표 + 짧은 설명).
+  { key: 'xm6_santa2_bell', nameKo: '금방울 지팡이', set: 'santa2', slot: 'weapon', tone: 'costume', batch: 6,
+    concept: '금방울 지팡이',
+    art: "a Santa girl's bell staff — a slender red and white staff topped with a cluster of golden jingle bells and a red velvet bow with white fur, festive and pretty" },
+  { key: 'xm6_santa2_dress', nameKo: '산타 아가씨 드레스', set: 'santa2', slot: 'armor', tone: 'costume', batch: 6,
+    concept: '산타 아가씨 드레스',
+    art: "a Santa girl dress — a red velvet dress with a full flared skirt trimmed in white fur, a short fur-trimmed capelet and a gold-buckled black belt, white stockings and red boots, pretty and elegant" },
+  { key: 'xm6_santa2_beret', nameKo: '털방울 산타 베레모', set: 'santa2', slot: 'accessory', tone: 'costume', batch: 6,
+    concept: '털방울 산타 베레모',
+    art: "a Santa beret — a soft red velvet beret with a white fur band, a fluffy white pompom and a small gold bell, clean and minimal" },
+  { key: 'xm6_santa3_sword', nameKo: '금방울 대검', set: 'santa3', slot: 'weapon', tone: 'costume', batch: 6,
+    concept: '금방울 대검',
+    art: "a Santa knight's sword — a long silver blade with a red and gold hilt, a crossguard wrapped in white fur and a golden jingle bell on the pommel, festive and heroic" },
+  { key: 'xm6_santa3_armor', nameKo: '산타 기사 갑옷', set: 'santa3', slot: 'armor', tone: 'costume', batch: 6,
+    concept: '산타 기사 갑옷',
+    art: "a Santa knight armor — polished red plate armor with gold edging and white fur trim on the collar and cuffs, a black belt with a gold buckle and a short red cape, heroic and festive" },
+  { key: 'xm6_santa3_helm', nameKo: '털방울 기사 투구', set: 'santa3', slot: 'accessory', tone: 'costume', batch: 6,
+    concept: '털방울 기사 투구',
+    art: "a Santa knight helmet — a small red and gold helmet with a white fur rim and a white pompom crest, clean and heroic" },
+  { key: 'xm6_appr2_hammer', nameKo: '장난감 공방 망치', set: 'appr2', slot: 'weapon', tone: 'costume', batch: 6,
+    concept: '장난감 공방 망치',
+    art: "a toymaker elf's hammer — a small wooden mallet with a red and green striped handle and a brass bell, a tiny toy star tied to it, playful and charming" },
+  { key: 'xm6_appr2_tunic', nameKo: '요정 공방 옷', set: 'appr2', slot: 'armor', tone: 'costume', batch: 6,
+    concept: '요정 공방 옷',
+    art: "a Christmas elf outfit — a green tunic dress with red and white trim and golden bells, a brown leather belt with tiny tools, striped stockings and curled pointy shoes, cute and playful" },
+  { key: 'xm6_appr2_hat', nameKo: '방울 달린 요정 모자', set: 'appr2', slot: 'accessory', tone: 'costume', batch: 6,
+    concept: '방울 달린 요정 모자',
+    art: "an elf hat — a pointy green and red felt hat with a curled tip and a little golden bell, clean and minimal" },
+  { key: 'xm6_appr3_lance', nameKo: '리본 실타래 창', set: 'appr3', slot: 'weapon', tone: 'costume', batch: 6,
+    concept: '리본 실타래 창',
+    art: "a gift courier's lance — a slender gold lance wound with a long red satin ribbon, a ribbon bow and a small gift tag near the tip, festive and elegant" },
+  { key: 'xm6_appr3_coat', nameKo: '선물 배달부 코트', set: 'appr3', slot: 'armor', tone: 'costume', batch: 6,
+    concept: '선물 배달부 코트',
+    art: "a gift courier uniform — a navy double-breasted coat with red trim and gold buttons, a red scarf, a leather satchel full of small presents, white gloves and boots, smart and festive" },
+  { key: 'xm6_appr3_cap', nameKo: '배달부 모자', set: 'appr3', slot: 'accessory', tone: 'costume', batch: 6,
+    concept: '배달부 모자',
+    art: "a courier cap — a small navy cap with a red band, a gold star badge and a sprig of holly, clean and minimal" },
+  { key: 'xm6_snow2_wand', nameKo: '눈꽃 결정 지팡이', set: 'snow2', slot: 'weapon', tone: 'costume', batch: 6,
+    concept: '눈꽃 결정 지팡이',
+    art: "a snow princess wand — a slender silver wand topped by a large sparkling snowflake crystal, pale blue ribbons trailing, delicate and radiant" },
+  { key: 'xm6_snow2_gown', nameKo: '눈꽃 공주 드레스', set: 'snow2', slot: 'armor', tone: 'costume', batch: 6,
+    concept: '눈꽃 공주 드레스',
+    art: "a snow princess gown — a white and pale blue layered dress with snowflake embroidery, a soft white fur stole and silver details, elegant and graceful" },
+  { key: 'xm6_snow2_tiara', nameKo: '눈꽃 티아라', set: 'snow2', slot: 'accessory', tone: 'costume', batch: 6,
+    concept: '눈꽃 티아라',
+    art: "a snowflake tiara — a delicate silver tiara set with small snowflake crystals and pale blue gems, clean and radiant" },
+  { key: 'xm6_snow3_mace', nameKo: '눈덩이 철퇴', set: 'snow3', slot: 'weapon', tone: 'costume', batch: 6,
+    concept: '눈덩이 철퇴',
+    art: "a snowman knight's mace — a long wooden handle topped by a round packed snowball studded with ice, a red and green knitted scarf tied below it, playful and sturdy" },
+  { key: 'xm6_snow3_armor', nameKo: '눈사람 기사 갑옷', set: 'snow3', slot: 'armor', tone: 'costume', batch: 6,
+    concept: '눈사람 기사 갑옷',
+    art: "a snowman knight armor — rounded white plate armor with three black coal buttons on the chest, a striped red and green knitted scarf and white boots, cute and sturdy" },
+  { key: 'xm6_snow3_muffs', nameKo: '털 귀마개', set: 'snow3', slot: 'accessory', tone: 'costume', batch: 6,
+    concept: '털 귀마개',
+    art: "winter earmuffs — fluffy white fur earmuffs on a red band with a small snowflake charm, clean and minimal" },
+  { key: 'xm6_tree2_wand', nameKo: '트리 꼭대기 별 완드', set: 'tree2', slot: 'weapon', tone: 'costume', batch: 6,
+    concept: '트리 꼭대기 별 완드',
+    art: "a tree fairy wand — a slender gold wand topped by a shining star with tiny lights spiraling down the shaft, magical and pretty" },
+  { key: 'xm6_tree2_dress', nameKo: '트리 요정 드레스', set: 'tree2', slot: 'armor', tone: 'costume', batch: 6,
+    concept: '트리 요정 드레스',
+    art: "a Christmas tree fairy dress — a green dress with a tiered skirt like fir branches, decorated with tiny gold stars and ornaments and a sheer golden shawl, pretty and festive" },
+  { key: 'xm6_tree2_crown', nameKo: '호랑가시 화관', set: 'tree2', slot: 'accessory', tone: 'costume', batch: 6,
+    concept: '호랑가시 화관',
+    art: "a holly wreath crown — a small wreath of holly leaves and red berries with tiny gold bells and a ribbon, clean and pretty" },
+  { key: 'xm6_tree3_spear', nameKo: '전나무 창', set: 'tree3', slot: 'weapon', tone: 'costume', batch: 6,
+    concept: '전나무 창',
+    art: "a fir knight's spear — a slender green and gold spear with a star-shaped blade, small ornament balls and a gold tinsel tassel below the head, festive and heroic" },
+  { key: 'xm6_tree3_armor', nameKo: '트리 기사 갑옷', set: 'tree3', slot: 'armor', tone: 'costume', batch: 6,
+    concept: '트리 기사 갑옷',
+    art: "a Christmas tree knight armor — emerald green plate armor with gold tinsel trim and small ornament studs, a red cape and a star emblem on the chest, heroic and festive" },
+  { key: 'xm6_tree3_helm', nameKo: '별 장식 투구', set: 'tree3', slot: 'accessory', tone: 'costume', batch: 6,
+    concept: '별 장식 투구',
+    art: "a tree knight helmet — a small emerald and gold helmet with a gold star on the brow and a sprig of holly, clean and heroic" },
   // 5차(12-17): 4차는 그림체·비율이 기존 장비와 달라 리젝. 이전 이벤트(추석·할로윈 채택작)와 같이 'a <종류> — 핵심 특징 2~3개' 짧은 설명 + 기존 장비 공통 꼬리표(items-v2 TAIL).
   { key: 'xm5_santa_sack', nameKo: '산타의 선물 자루', set: 'santa', slot: 'weapon', tone: 'grand', batch: 5,
     concept: '산타의 선물 자루',
@@ -237,7 +318,7 @@ export const CANDIDATES: XmasCand[] = [
 ];
 
 export function promptOf(c: XmasCand): string {
-  if (c.batch === 5) return buildArt({ key: c.key, slot: c.slot, art: c.art } as unknown as ItemV2);
+  if (c.batch >= 5) return buildArt({ key: c.key, slot: c.slot, art: c.art } as unknown as ItemV2);
   const tail = (c.batch === 4 ? TAIL_GAME : c.batch === 3 ? TAIL_PRETTY : c.tone === 'grand' ? TAIL_GRAND : TAIL_COSTUME)[c.slot];
   return `${c.art}, ${tail}`;
 }

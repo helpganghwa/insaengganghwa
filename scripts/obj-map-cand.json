@@ -2066,5 +2066,101 @@
   "xm5_deer_antlers": {
     "key": "key1",
     "objectId": "ca0cc1ea-3451-4410-998a-f2f8d13eeab8"
+  },
+  "xm6_santa2_beret": {
+    "key": "key1",
+    "objectId": "8f49b746-a753-4acd-ab9f-19f47ca678d1"
+  },
+  "xm6_santa2_dress": {
+    "key": "key1",
+    "objectId": "b57005a5-6507-42b3-aa67-ae735d84c29f"
+  },
+  "xm6_santa2_bell": {
+    "key": "key1",
+    "objectId": "8f10b0c7-f095-40fc-b5ba-30d1344c680b"
+  },
+  "xm6_santa3_sword": {
+    "key": "key1",
+    "objectId": "b1072c31-5263-4de9-8d37-e4cf412221a9"
+  },
+  "xm6_santa3_armor": {
+    "key": "key1",
+    "objectId": "1db2d804-b51d-4cce-a02f-a97bb35a40d8"
+  },
+  "xm6_santa3_helm": {
+    "key": "key1",
+    "objectId": "f5d0770e-6dbe-418c-a1b6-95fb7cad9e77"
+  },
+  "xm6_appr2_hammer": {
+    "key": "key1",
+    "objectId": "e4e524f1-6cfc-4865-b7af-4f278f7ab7bb"
+  },
+  "xm6_appr2_tunic": {
+    "key": "key1",
+    "objectId": "5f4435e0-2b2c-4916-b4a6-1f96bb88fc38"
+  },
+  "xm6_appr2_hat": {
+    "key": "key1",
+    "objectId": "61b5b93b-14bb-49b9-b7a6-c671a596287b"
+  },
+  "xm6_appr3_lance": {
+    "key": "key1",
+    "objectId": "19744151-b49f-49b1-b9bf-551588663131"
+  },
+  "xm6_appr3_coat": {
+    "key": "key1",
+    "objectId": "9cc7050c-4a3a-4642-b637-b4a11fd2ae50"
+  },
+  "xm6_appr3_cap": {
+    "key": "key1",
+    "objectId": "5cdb178d-bc0a-4a35-933b-ca8a6ad7887b"
+  },
+  "xm6_snow2_wand": {
+    "key": "key1",
+    "objectId": "99206b10-13d2-4094-8412-354eabf1f6be"
+  },
+  "xm6_snow2_gown": {
+    "key": "key1",
+    "objectId": "c7c3e595-859e-49bc-8571-ef9a014fd13c"
+  },
+  "xm6_snow2_tiara": {
+    "key": "key1",
+    "objectId": "b3cab62b-5ba7-472c-a4c8-fcf1b4e3fd0a"
+  },
+  "xm6_snow3_mace": {
+    "key": "key1",
+    "objectId": "53e30280-921c-41df-bfb7-33aad2993389"
+  },
+  "xm6_snow3_armor": {
+    "key": "key1",
+    "objectId": "ae3fecf9-8c4a-4852-8e03-7d6d689b8e6f"
+  },
+  "xm6_snow3_muffs": {
+    "key": "key1",
+    "objectId": "1a536ea3-b8ae-496e-9f3f-46131b0bcdef"
+  },
+  "xm6_tree2_wand": {
+    "key": "key1",
+    "objectId": "c0d6d77b-afb2-43cc-bd54-bd4fd0d3321a"
+  },
+  "xm6_tree2_dress": {
+    "key": "key1",
+    "objectId": "4329fe2a-9f07-4611-9e69-2d2ca8117125"
+  },
+  "xm6_tree2_crown": {
+    "key": "key1",
+    "objectId": "e4d5ef85-4b65-49da-8f7b-b40fb273d447"
+  },
+  "xm6_tree3_spear": {
+    "key": "key1",
+    "objectId": "29f0ee77-2601-4690-8dee-9353cdaa062a"
+  },
+  "xm6_tree3_armor": {
+    "key": "key1",
+    "objectId": "cedf4852-7367-4c68-87e7-02db492ce246"
+  },
+  "xm6_tree3_helm": {
+    "key": "key1",
+    "objectId": "af817fb1-e9e6-4a41-95c6-de4a038beae7"
   }
 }
