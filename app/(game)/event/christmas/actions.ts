@@ -132,8 +132,8 @@ export async function rollBoardAction(times: number): Promise<ActionResult<{ r: 
   }
 }
 
-/** 오늘의 할 일·보급 주사위 받기. task 없으면 받을 수 있는 것 전부. */
-export async function claimBoardDiceAction(task?: BoardDailyTask | 'mail'): Promise<ActionResult<{ dice: number; gained: number; overview: BoardOverview }>> {
+/** 오늘의 할 일 주사위 받기. task 없으면 받을 수 있는 것 전부. */
+export async function claimBoardDiceAction(task?: BoardDailyTask): Promise<ActionResult<{ dice: number; gained: number; overview: BoardOverview }>> {
   const g = await boardGate();
   if (g.error) return g.error;
   try {

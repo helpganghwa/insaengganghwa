@@ -15,7 +15,6 @@ import {
   BOARD_BUY_ORN_DAILY,
   BOARD_BUY_ORN_PRICE,
   BOARD_DAILY_TASKS,
-  BOARD_MAIL_DICE,
   BOARD_MULTI,
   type BoardDailyTask,
   boardPointPrice,
@@ -33,17 +32,13 @@ import { christmasPhase } from './config';
 type Dbx = Pick<typeof db, 'execute'>;
 type DbLike = WalletDb;
 
-/** 보급 주사위 — 12/24·25·26 저녁 8시(KST)부터 그날 안에 받는다(우편 대신 보드에서, 12-17). */
-export const BOARD_MAIL_DAYS: readonly string[] = ['2026-12-24', '2026-12-25', '2026-12-26'];
-const MAIL_HOUR = 20;
-
 export class BoardError extends Error {
   constructor(public code: 'CLOSED' | 'NO_DICE' | 'BAD_REQUEST' | 'NOT_DONE' | 'ALREADY' | 'MAX_REACHED' | 'INSUFFICIENT' | 'PRICE_CHANGED' | 'NO_CHARACTER') {
     super(code);
   }
 }
 
-export type BoardTaskState = { task: BoardDailyTask | 'mail'; label: string; dice: number; done: boolean; claimed: boolean };
+export type BoardTaskState = { task: BoardDailyTask; label: string; dice: number; done: boolean; claimed: boolean };
 
 export type BoardRollRow = { no: number; die: number; events: BoardEvent[] };
 
@@ -58,16 +53,6 @@ export type BoardOverview = {
   guild: { id: string; name: string; total: number; members: { nickname: string; tax: number; me: boolean }[] } | null;
   recent: BoardRollRow[];
 };
-
-const MAIL_LABEL = '보급 주사위(저녁 8시)';
-
-/** 지금 받을 수 있는 보급 주사위 날짜(KST, 그날 20시 이후). */
-function mailDayOpen(at: Date): string | null {
-  const day = kstDateString(at);
-  if (!BOARD_MAIL_DAYS.includes(day)) return null;
-  const h = (at.getTime() - kstStartOfDay(at).getTime()) / 3_600_000;
-  return h >= MAIL_HOUR ? day : null;
-}
 
 async function loadState(dbx: Dbx, userId: string, serverId: number, lock: boolean) {
   const [r] = (await dbx.execute(sql`
@@ -135,8 +120,6 @@ export async function getBoardOverview(userId: string, serverId: number, at = ne
   const d = daily[0];
   const claimed = new Set(d?.tasks ?? []);
   const tasks: BoardTaskState[] = BOARD_DAILY_TASKS.map((t) => ({ task: t.task, label: t.label, dice: t.dice, done: done[t.task], claimed: claimed.has(t.task) }));
-  const md = mailDayOpen(at);
-  if (md) tasks.push({ task: 'mail', label: MAIL_LABEL, dice: BOARD_MAIL_DICE, done: true, claimed: claimed.has('mail') });
   const b = bal[0];
   return {
     phase: christmasPhase(at),
@@ -212,18 +195,14 @@ async function hasCharacter(dbx: Dbx, userId: string, serverId: number) {
   return !!c;
 }
 
-/** 오늘의 할 일·보급 주사위 받기 — 달성은 서버가 기록에서 다시 판정. */
-export async function claimBoardTask(userId: string, serverId: number, task: BoardDailyTask | 'mail', at = new Date(), dbx: DbLike = db): Promise<{ dice: number; gained: number }> {
+/** 오늘의 할 일 주사위 받기 — 달성은 서버가 기록에서 다시 판정. 보급 주사위는 우편으로 온다(grantMailDice). */
+export async function claimBoardTask(userId: string, serverId: number, task: BoardDailyTask, at = new Date(), dbx: DbLike = db): Promise<{ dice: number; gained: number }> {
   requireOpen(at);
-  const def = task === 'mail' ? { dice: BOARD_MAIL_DICE } : BOARD_DAILY_TASKS.find((t) => t.task === task);
+  const def = BOARD_DAILY_TASKS.find((t) => t.task === task);
   if (!def) throw new BoardError('BAD_REQUEST');
   const day = kstDateString(at);
-  if (task === 'mail') {
-    if (mailDayOpen(at) !== day) throw new BoardError('NOT_DONE');
-  } else {
-    const done = await taskDone(dbx, userId, serverId, at);
-    if (!done[task]) throw new BoardError('NOT_DONE');
-  }
+  const done = await taskDone(dbx, userId, serverId, at);
+  if (!done[task]) throw new BoardError('NOT_DONE');
   return dbx.transaction(async (tx) => {
     if (!(await hasCharacter(tx, userId, serverId))) throw new BoardError('NO_CHARACTER');
     await ensureRow(tx, userId, serverId);
@@ -235,13 +214,13 @@ export async function claimBoardTask(userId: string, serverId: number, task: Boa
        returning 1
     `)) as unknown as unknown[];
     if (upd.length === 0) throw new BoardError('ALREADY');
-    await addDice(tx, userId, serverId, def.dice, task === 'mail' ? 'mail' : 'task', `${task}:${day}:${userId}:${serverId}`);
+    await addDice(tx, userId, serverId, def.dice, 'task', `${task}:${day}:${userId}:${serverId}`);
     const st = await loadState(tx, userId, serverId, false);
     return { dice: st!.dice, gained: def.dice };
   });
 }
 
-/** 받을 수 있는 할 일·보급 주사위를 한 번에. 받은 개수 합(0이면 받을 게 없음). */
+/** 받을 수 있는 할 일 주사위를 한 번에. 받은 개수 합(0이면 받을 게 없음). */
 export async function claimAllBoardTasks(userId: string, serverId: number, at = new Date(), dbx: DbLike = db): Promise<{ dice: number; gained: number }> {
   const ov = await getBoardOverview(userId, serverId, at, dbx);
   let gained = 0;
@@ -467,4 +446,15 @@ export async function rollBoard(userId: string, serverId: number, times: number,
       guildTotal,
     };
   });
+}
+
+/**
+ * 보급 우편에 담긴 주사위 지급(12/24·25·26 보급 우편, 12-18 보드 받기에서 우편으로 옮김) — 우편 수령 트랜잭션 안에서 부른다.
+ * 오너먼트 적립 기간(accrue)이 아니면 주사위는 쓸 데가 없어 지급하지 않는다(0 반환, 💎·📦은 우편 쪽에서 그대로 지급).
+ * 멱등: 원장 ref `mail:<우편 id>` — 같은 우편으로 두 번 들어오지 않는다. 잠금 순서(머리말): 지갑(characters)보다 먼저 부를 것.
+ */
+export async function grantMailDice(tx: Dbx, userId: string, serverId: number, n: number, mailId: bigint | string, at = new Date()): Promise<number> {
+  if (n <= 0 || christmasPhase(at) !== 'accrue') return 0;
+  await ensureRow(tx, userId, serverId);
+  return (await addDice(tx, userId, serverId, n, 'mail', `mail:${mailId}`)) ? n : 0;
 }

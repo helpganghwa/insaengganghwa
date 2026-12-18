@@ -7,6 +7,7 @@ import type { Slot } from '@/lib/db/schema/equipment';
 import { useDiamondActions } from '@/components/DiamondContext';
 import { useResourceToast, type HeaderReward } from '@/components/ResourceToast';
 import { PageHeader } from '@/components/ui/PageHeader';
+import { assetUrl } from '@/lib/asset-versions';
 import { useNowMinuteMs } from '@/lib/client/use-now-minute';
 import { formatClaimedAt } from '@/lib/ui/format-claimed';
 import { parseMailBody } from '@/lib/ui/mail-links';
@@ -25,7 +26,7 @@ export type MailItem = {
   title: string;
   body: string;
   senderLabel: string;
-  payload: { diamond?: number | string; boxes?: Partial<Record<Slot, number>> };
+  payload: { diamond?: number | string; boxes?: Partial<Record<Slot, number>>; xmasDice?: number | string };
   claimedAtIso: string | null;
   expiresAtIso: string;
   createdAtIso: string;
@@ -33,14 +34,21 @@ export type MailItem = {
 
 const SLOT_EMOJI: Record<Slot, string> = { weapon: '⚔️', armor: '🛡️', accessory: '💍' };
 
-/** payload → 헤더 토스트 보상 칩(💎 → ⚔️ → 🛡️ → 💍 순, 0은 제외). */
-function buildRewards(diamond: number, boxes: Partial<Record<Slot, number>>): HeaderReward[] {
+/** 성탄 보드 주사위(크리스마스 2026 보급 우편) — 이모지 대신 보드와 같은 주사위 그림. */
+function DiceIcon({ className = 'h-3.5 w-3.5' }: { className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={assetUrl('/sprites/christmas/board/dice.png')} alt="주사위" draggable={false} className={`inline-block [image-rendering:pixelated] ${className}`} />;
+}
+
+/** payload → 헤더 토스트 보상 칩(💎 → ⚔️ → 🛡️ → 💍 → 주사위 순, 0은 제외). */
+function buildRewards(diamond: number, boxes: Partial<Record<Slot, number>>, dice = 0): HeaderReward[] {
   const out: HeaderReward[] = [];
   if (diamond > 0) out.push({ icon: '💎', amount: diamond });
   for (const s of ['weapon', 'armor', 'accessory'] as Slot[]) {
     const n = boxes[s] ?? 0;
     if (n > 0) out.push({ icon: SLOT_EMOJI[s], amount: n });
   }
+  if (dice > 0) out.push({ icon: <DiceIcon />, amount: dice });
   return out;
 }
 
@@ -140,6 +148,7 @@ function useMinuteClock(): number | null {
 
 function hasPayload(payload: MailItem['payload']): boolean {
   if (Number(payload.diamond ?? 0) > 0) return true;
+  if (Number(payload.xmasDice ?? 0) > 0) return true;
   const b = payload.boxes ?? {};
   return (['weapon', 'armor', 'accessory'] as Slot[]).some((s) => (b[s] ?? 0) > 0);
 }
@@ -166,6 +175,11 @@ function PayloadChips({ payload }: { payload: MailItem['payload'] }) {
           </span>
         );
       })}
+      {Number(payload.xmasDice ?? 0) > 0 ? (
+        <span className="inline-flex items-center gap-0.5 rounded-md bg-emerald-100 px-1.5 py-0.5 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200">
+          <DiceIcon /> {Number(payload.xmasDice)}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -195,6 +209,7 @@ export type UnreadAggregate = {
   count: number;
   diamond: number;
   boxes: { weapon: number; armor: number; accessory: number };
+  xmasDice: number;
 };
 
 export function MailList({
@@ -235,18 +250,20 @@ export function MailList({
   // 폴백: displayItems 기반(레거시 호환, 보통 닿지 않음).
   const totals = useMemo(() => {
     if (unreadAggregate) {
-      return { diamond: unreadAggregate.diamond, boxes: unreadAggregate.boxes };
+      return { diamond: unreadAggregate.diamond, boxes: unreadAggregate.boxes, xmasDice: unreadAggregate.xmasDice };
     }
     let diamond = 0;
+    let xmasDice = 0;
     const boxes: Record<Slot, number> = { weapon: 0, armor: 0, accessory: 0 };
     for (const m of displayItems) {
       diamond += Number(m.payload.diamond ?? 0);
+      xmasDice += Number(m.payload.xmasDice ?? 0);
       const b = m.payload.boxes ?? {};
       for (const s of ['weapon', 'armor', 'accessory'] as Slot[]) {
         boxes[s] += b[s] ?? 0;
       }
     }
-    return { diamond, boxes };
+    return { diamond, boxes, xmasDice };
   }, [displayItems, unreadAggregate]);
 
   // 표시 카운트: 서버 권위 + displayItems 중 작은 쪽 — optimistic clear(displayItems=0)
@@ -264,6 +281,7 @@ export function MailList({
       const n = totals.boxes[s];
       if (n > 0) parts.push(`${SLOT_EMOJI[s]} +${n}`);
     }
+    if (totals.xmasDice > 0) parts.push(`주사위 +${totals.xmasDice}`);
     return parts;
   }, [totals]);
 
@@ -292,10 +310,11 @@ export function MailList({
         return;
       }
       // 성공 — 공용 헤더 토스트로 '우편 수령 │ 보상' 노출(보상 없는 우편은 제목만).
+      // 주사위는 서버가 실제로 넣은 수(이벤트가 끝난 뒤 열면 0)로 보여 준다.
       if (target) {
         showHeaderToast({
           title: '우편 수령',
-          rewards: buildRewards(Number(target.payload.diamond ?? 0), target.payload.boxes ?? {}),
+          rewards: buildRewards(Number(target.payload.diamond ?? 0), target.payload.boxes ?? {}, r.result.xmasDice),
         });
       }
       // router.refresh() 제거(2026-07-23, §11.7) — claimMailAction의 revalidatePath('/mail')가
@@ -327,7 +346,7 @@ export function MailList({
       // 성공 — 모두 받기 합계를 헤더 토스트로 노출(서버 권위 totals 기준).
       showHeaderToast({
         title: '우편 모두 받기',
-        rewards: buildRewards(totals.diamond, totals.boxes),
+        rewards: buildRewards(totals.diamond, totals.boxes, r.result.xmasDice),
       });
       // router.refresh() 제거(2026-07-23, §11.7) — claimAllMailAction revalidate로 prop 갱신.
     });

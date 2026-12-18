@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { BOARD_BUY_ORN_PRICE } from '@/lib/game/christmas/board-config';
-import { BoardError, buyBoardDice, claimBoardTask, getBoardOverview, rollBoard } from '@/lib/game/christmas/board';
+import { BoardError, buyBoardDice, claimBoardTask, getBoardOverview, grantMailDice, rollBoard } from '@/lib/game/christmas/board';
 import { CHRISTMAS_ACCRUE_END_MS, CHRISTMAS_START_MS } from '@/lib/game/christmas/config';
 import { getWalletDiamond, type WalletDb } from '@/lib/game/wallet';
 
@@ -44,6 +44,24 @@ afterAll(async () => {
 });
 
 describe.skipIf(skip)('성탄 보드 통합(롤백 tx)', () => {
+  it('보급 우편 주사위: 기간 안엔 우편당 한 번만, 기간 밖엔 0', async () => {
+    await inRollback(async (tx) => {
+      await tx.execute(sql`delete from christmas_board where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}`);
+      const MAIL = 'test-mail-dice-1';
+      expect(await grantMailDice(tx, TEST_USER_ID, SERVER_ID, 5, MAIL, IN)).toBe(5);
+      expect(await grantMailDice(tx, TEST_USER_ID, SERVER_ID, 5, MAIL, IN)).toBe(0); // 같은 우편 두 번 → 멱등
+      expect(await grantMailDice(tx, TEST_USER_ID, SERVER_ID, 5, 'test-mail-dice-2', AFTER)).toBe(0); // 적립 마감 뒤
+      const [b] = (await tx.execute(
+        sql`select dice from christmas_board where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}`,
+      )) as unknown as { dice: number }[];
+      expect(b!.dice).toBe(5);
+      const led = (await tx.execute(
+        sql`select delta, reason from christmas_board_dice_ledger where ref = ${'mail:' + MAIL}`,
+      )) as unknown as { delta: number; reason: string }[];
+      expect(led).toEqual([{ delta: 5, reason: 'mail' }]);
+    });
+  });
+
   it('접속 주사위: 한 번만, 굴리기: 주사위 차감·결과가 지갑·오너먼트 bonus·보드 행에 일치', async () => {
     await inRollback(async (tx) => {
       await tx.execute(sql`delete from christmas_board where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}`);

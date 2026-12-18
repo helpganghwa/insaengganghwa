@@ -129,7 +129,7 @@ export const BOARD_BUY_POINT_PRICES: readonly number[] = [3, 4, 5, 7, 10];
 export const BOARD_BUY_ORN_PRICE = 500;
 export const BOARD_BUY_ORN_DAILY = 5;
 
-/** 보급 우편 동봉 주사위(12/24·25·26 저녁 8시 우편마다). */
+/** 보급 우편 동봉 주사위(12/24·25·26 저녁 8시 우편마다, payload.xmasDice — 수령은 grantMailDice). */
 export const BOARD_MAIL_DICE = 5;
 
 /** 연속 굴리기 횟수. */

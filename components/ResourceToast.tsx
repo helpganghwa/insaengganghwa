@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import type { MyRanks } from '@/lib/game/leaderboard/queries';
@@ -13,7 +13,8 @@ type RankingToast = {
 };
 
 /** 공용 헤더 토스트 — 헤더(h-12)를 덮는 슬라이드 바. 제목 + 보상/상세 한 줄 중앙 정렬. */
-export type HeaderReward = { icon: string; amount: number };
+/** icon은 보통 이모지 글자, 이모지가 없는 재화(성탄 보드 주사위 등)는 작은 그림 요소. */
+export type HeaderReward = { icon: ReactNode; amount: number };
 type HeaderToast = {
   id: number;
   kind: 'header';

@@ -7,20 +7,25 @@ import { walletAdd } from '@/lib/game/wallet';
 import { userSupplyBoxes } from '@/lib/db/schema/supply';
 import { mailbox, mailClaimLogs } from '@/lib/db/schema/mailbox';
 import { SUPPLY_SLOTS, type SupplySlot } from '@/lib/game/balance';
+import { grantMailDice } from '@/lib/game/christmas/board';
 import { isServerClosedIn } from '@/lib/game/server-guard';
 
 /**
  * 우편함 수령 — SCHEMA §7. 비동기 보상(레이드 정산·프로필 검토 결과 등) 지급.
- * payload: { diamond?, boxes?: { weapon?, armor?, accessory? } }.
+ * payload: { diamond?, boxes?: { weapon?, armor?, accessory? }, xmasDice? }.
+ * xmasDice = 크리스마스 성탄 보드 주사위(2026 보급 우편). 이벤트 적립 기간 밖이면 지급하지 않는다(grantMailDice).
  * 멱등: claimed_at is null 조건부. 다이아/보급상자 지급 + claimed_at 기록 = 단일 tx.
  */
 export type MailPayload = {
   diamond?: number;
   boxes?: Partial<Record<SupplySlot, number>>;
+  xmasDice?: number;
 };
 export type ClaimResult = {
   diamond: number;
   boxes: Record<SupplySlot, number>;
+  /** 실제로 들어간 성탄 보드 주사위(이벤트 기간 밖이면 0). */
+  xmasDice: number;
 };
 
 export class MailError extends Error {
@@ -42,7 +47,10 @@ const toInt = (v: unknown): number => {
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-async function applyPayload(tx: Tx, userId: string, serverId: number, p: MailPayload, acc: ClaimResult) {
+async function applyPayload(tx: Tx, userId: string, serverId: number, mailId: bigint, p: MailPayload, acc: ClaimResult) {
+  // 주사위 먼저 — 보드 잠금 순서(christmas_board → … → characters 지갑)를 지키려고 지갑보다 앞에 둔다.
+  const dice = toInt(p.xmasDice);
+  if (dice > 0) acc.xmasDice += await grantMailDice(tx, userId, serverId, dice, mailId);
   const d = toInt(p.diamond);
   if (d > 0) {
     await walletAdd(tx, userId, serverId, d, 'mail_claim');
@@ -66,6 +74,7 @@ async function applyPayload(tx: Tx, userId: string, serverId: number, p: MailPay
 const emptyResult = (): ClaimResult => ({
   diamond: 0,
   boxes: { weapon: 0, armor: 0, accessory: 0 },
+  xmasDice: 0,
 });
 
 /** v1 갱신 — 만료(expires_at > now()) 체크 + mail_claim_logs 감사 insert. */
@@ -91,7 +100,7 @@ export function claimMail(input: { userId: string; serverId: number; mailId: big
     const payload = m.payload as MailPayload;
     const acc = emptyResult();
     // 보상은 메일이 귀속된 서버 지갑/상자로(발생 서버 — 활성 서버와 무관, SERVER.md).
-    await applyPayload(tx, userId, m.serverId, payload, acc);
+    await applyPayload(tx, userId, m.serverId, mailId, payload, acc);
     await tx.update(mailbox).set({ claimedAt: new Date() }).where(eq(mailbox.id, mailId));
     // 감사 — diamond/boxes 분배 결과 기록(mailbox cron 삭제 후에도 추적 가능).
     await tx.insert(mailClaimLogs).values({
@@ -154,6 +163,11 @@ export function claimAllMail(input: { userId: string; serverId: number }): Promi
       };
     });
 
+    // 주사위는 우편마다(원장 ref가 우편 id) — 지갑보다 먼저(잠금 순서, applyPayload와 같음).
+    for (const m of rows) {
+      const dice = toInt(((m.payload as MailPayload | null) ?? {}).xmasDice);
+      if (dice > 0) total.xmasDice += await grantMailDice(tx, userId, input.serverId, dice, m.id);
+    }
     if (total.diamond > 0) {
       await walletAdd(tx, userId, input.serverId, total.diamond, 'mail_claim');
     }

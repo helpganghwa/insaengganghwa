@@ -86,7 +86,8 @@ export default async function MailPage({
               coalesce(sum((payload->>'diamond')::bigint), 0)::bigint as diamond,
               coalesce(sum((payload->'boxes'->>'weapon')::int),    0)::int as weapon,
               coalesce(sum((payload->'boxes'->>'armor')::int),     0)::int as armor,
-              coalesce(sum((payload->'boxes'->>'accessory')::int), 0)::int as accessory
+              coalesce(sum((payload->'boxes'->>'accessory')::int), 0)::int as accessory,
+              coalesce(sum((payload->>'xmasDice')::int), 0)::int as xmas_dice
             from mailbox
             where user_id = ${userId}::uuid
               and server_id = ${serverId}
@@ -104,6 +105,7 @@ export default async function MailPage({
         weapon: number;
         armor: number;
         accessory: number;
+        xmas_dice: number;
       }[])[0]
     : null;
   const unreadAggregate =
@@ -116,6 +118,7 @@ export default async function MailPage({
             armor: Number(totalsRow.armor ?? 0),
             accessory: Number(totalsRow.accessory ?? 0),
           },
+          xmasDice: Number(totalsRow.xmas_dice ?? 0),
         }
       : null;
 
