@@ -100,6 +100,7 @@ const BOARD_MSG: Record<string, string> = {
   NOT_DONE: '아직 받을 수 없어요.',
   MAX_REACHED: '오늘은 더 살 수 없어요.',
   INSUFFICIENT: '포인트나 오너먼트가 모자라요.',
+  INSUFFICIENT_DIAMOND: '다이아가 모자라요.',
   PRICE_CHANGED: '가격이 바뀌었어요. 다시 확인해 주세요.',
   NO_CHARACTER: '이 서버에 캐릭터가 없어요.',
 };
@@ -145,15 +146,15 @@ export async function claimBoardDiceAction(task?: BoardDailyTask): Promise<Actio
   }
 }
 
-/** 주사위 사기 — 포인트·마일리지·오너먼트, 각 하루 5개. */
+/** 주사위 사기 — 포인트·마일리지·오너먼트·💎, 각 하루 5개. */
 export async function buyBoardDiceAction(
-  kind: 'melee' | 'mileage' | 'orn',
+  kind: 'melee' | 'mileage' | 'orn' | 'gem',
   key: string,
   expectedPrice?: number,
 ): Promise<ActionResult<{ dice: number; spent: number; overview: BoardOverview }>> {
   const g = await boardGate();
   if (g.error) return g.error;
-  if (kind !== 'melee' && kind !== 'mileage' && kind !== 'orn') return boardErr('BAD_REQUEST');
+  if (kind !== 'melee' && kind !== 'mileage' && kind !== 'orn' && kind !== 'gem') return boardErr('BAD_REQUEST');
   try {
     const r = await buyBoardDice(g.userId, g.serverId, { kind, key: String(key), expectedPrice: expectedPrice === undefined ? undefined : Number(expectedPrice) });
     const overview = await getBoardOverview(g.userId, g.serverId);

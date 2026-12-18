@@ -8,11 +8,12 @@ import { db } from '@/lib/db/client';
 import { MILEAGE_PER_MELEE_POINT } from '@/lib/game/balance';
 import { spendPoints } from '@/lib/game/points/spend';
 import type { WalletDb } from '@/lib/game/wallet';
-import { walletAdd } from '@/lib/game/wallet';
+import { walletAdd, walletTrySpend } from '@/lib/game/wallet';
 import { kstDateString, kstStartOfDay } from '@/lib/kst';
 
 import {
   BOARD_BUY_ORN_DAILY,
+  boardGemPrice,
   BOARD_BUY_ORN_PRICE,
   BOARD_DAILY_TASKS,
   BOARD_MULTI,
@@ -33,7 +34,7 @@ type Dbx = Pick<typeof db, 'execute'>;
 type DbLike = WalletDb;
 
 export class BoardError extends Error {
-  constructor(public code: 'CLOSED' | 'NO_DICE' | 'BAD_REQUEST' | 'NOT_DONE' | 'ALREADY' | 'MAX_REACHED' | 'INSUFFICIENT' | 'PRICE_CHANGED' | 'NO_CHARACTER') {
+  constructor(public code: 'CLOSED' | 'NO_DICE' | 'BAD_REQUEST' | 'NOT_DONE' | 'ALREADY' | 'MAX_REACHED' | 'INSUFFICIENT' | 'INSUFFICIENT_DIAMOND' | 'PRICE_CHANGED' | 'NO_CHARACTER') {
     super(code);
   }
 }
@@ -49,7 +50,7 @@ export type BoardOverview = {
   rolls: number;
   totals: { gem: number; box: number; tax: number; taxBox: number };
   tasks: BoardTaskState[];
-  buy: { pointBought: number; nextPointPrice: number | null; ornBought: number; ornPrice: number; ornDaily: number; melee: number; mileage: number; ornAvailable: number };
+  buy: { pointBought: number; nextPointPrice: number | null; gemBought: number; nextGemPrice: number | null; ornBought: number; ornPrice: number; ornDaily: number; melee: number; mileage: number; ornAvailable: number };
   guild: { id: string; name: string; total: number; totalBox: number; members: { nickname: string; tax: number; taxBox: number; me: boolean }[] } | null;
   recent: BoardRollRow[];
 };
@@ -102,9 +103,9 @@ export async function getBoardOverview(userId: string, serverId: number, at = ne
   const [st, daily, done, bal, guild, recent] = await Promise.all([
     loadState(dbx, userId, serverId, false),
     dbx.execute(sql`
-      select tasks, buy_point, buy_orn from christmas_board_daily
+      select tasks, buy_point, buy_orn, buy_gem from christmas_board_daily
        where user_id = ${userId}::uuid and server_id = ${serverId} and kst_day = ${day}::date
-    `) as unknown as Promise<{ tasks: string[]; buy_point: number; buy_orn: number }[]>,
+    `) as unknown as Promise<{ tasks: string[]; buy_point: number; buy_orn: number; buy_gem: number }[]>,
     taskDone(dbx, userId, serverId, at),
     dbx.execute(sql`
       select coalesce((select melee_points from characters where user_id = ${userId}::uuid and server_id = ${serverId}), 0)::int mp,
@@ -133,6 +134,8 @@ export async function getBoardOverview(userId: string, serverId: number, at = ne
     buy: {
       pointBought: d?.buy_point ?? 0,
       nextPointPrice: boardPointPrice(d?.buy_point ?? 0),
+      gemBought: d?.buy_gem ?? 0,
+      nextGemPrice: boardGemPrice(d?.buy_gem ?? 0),
       ornBought: d?.buy_orn ?? 0,
       ornPrice: BOARD_BUY_ORN_PRICE,
       ornDaily: BOARD_BUY_ORN_DAILY,
@@ -242,13 +245,13 @@ export async function claimAllBoardTasks(userId: string, serverId: number, at = 
 }
 
 /**
- * 주사위 사기 — 대난투 포인트·마일리지(그날 산 순서대로 값이 오름) 또는 오너먼트(고정 값). 각 하루 5개.
+ * 주사위 사기 — 대난투 포인트·마일리지·💎(그날 산 순서대로 값이 오름) 또는 오너먼트(고정 값). 각 하루 5개.
  * key = 요청마다 클라가 만든 값(같은 요청 재전송은 한 번만). expectedPrice = 화면이 본 값(다르면 PRICE_CHANGED).
  */
 export async function buyBoardDice(
   userId: string,
   serverId: number,
-  input: { kind: 'melee' | 'mileage' | 'orn'; key: string; expectedPrice?: number },
+  input: { kind: 'melee' | 'mileage' | 'orn' | 'gem'; key: string; expectedPrice?: number },
   at = new Date(),
   dbx: DbLike = db,
 ): Promise<{ dice: number; spent: number }> {
@@ -261,12 +264,24 @@ export async function buyBoardDice(
     await loadState(tx, userId, serverId, true);
     await ensureDaily(tx, userId, serverId, day);
     const [d] = (await tx.execute(sql`
-      select buy_point, buy_orn from christmas_board_daily
+      select buy_point, buy_orn, buy_gem from christmas_board_daily
        where user_id = ${userId}::uuid and server_id = ${serverId} and kst_day = ${day}::date for update
-    `)) as unknown as { buy_point: number; buy_orn: number }[];
+    `)) as unknown as { buy_point: number; buy_orn: number; buy_gem: number }[];
     const ref = `buy:${userId}:${serverId}:${input.key}`;
     let spent = 0;
-    if (input.kind === 'orn') {
+    if (input.kind === 'gem') {
+      const price = boardGemPrice(d!.buy_gem);
+      if (price === null) throw new BoardError('MAX_REACHED');
+      if (input.expectedPrice !== undefined && input.expectedPrice !== price) throw new BoardError('PRICE_CHANGED');
+      const fresh = await addDice(tx, userId, serverId, 1, 'buy_gem', ref);
+      if (!fresh) throw new BoardError('ALREADY');
+      // 💎 차감은 조건부(잔액 부족이면 false) — 같은 tx라 실패 시 주사위 지급도 함께 롤백된다.
+      if (!(await walletTrySpend(tx, userId, serverId, price, 'christmas_board_dice', ref))) throw new BoardError('INSUFFICIENT_DIAMOND');
+      await tx.execute(sql`
+        update christmas_board_daily set buy_gem = buy_gem + 1 where user_id = ${userId}::uuid and server_id = ${serverId} and kst_day = ${day}::date
+      `);
+      spent = price;
+    } else if (input.kind === 'orn') {
       if (d!.buy_orn >= BOARD_BUY_ORN_DAILY) throw new BoardError('MAX_REACHED');
       if (input.expectedPrice !== undefined && input.expectedPrice !== BOARD_BUY_ORN_PRICE) throw new BoardError('PRICE_CHANGED');
       const upd = (await tx.execute(sql`

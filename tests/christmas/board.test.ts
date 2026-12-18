@@ -141,6 +141,27 @@ describe.skipIf(skip)('성탄 보드 통합(롤백 tx)', () => {
     });
   });
 
+  it('💎로 사기: 300→400으로 오르고, 하루 5개 뒤 MAX_REACHED, 잔액 부족은 INSUFFICIENT_DIAMOND(주사위도 안 늘어남)', async () => {
+    await inRollback(async (tx) => {
+      await tx.execute(sql`delete from christmas_board_daily where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}`);
+      await tx.execute(sql`update characters set diamond = 300 where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}`);
+      const a = await buyBoardDice(TEST_USER_ID, SERVER_ID, { kind: 'gem', key: 'k-gem-0001', expectedPrice: 300 }, IN, tx);
+      expect(a.spent).toBe(300);
+      expect(await getWalletDiamond(tx, TEST_USER_ID, SERVER_ID)).toBe(0n);
+      expect(await code(buyBoardDice(TEST_USER_ID, SERVER_ID, { kind: 'gem', key: 'k-gem-0002', expectedPrice: 400 }, IN, tx))).toBe('INSUFFICIENT_DIAMOND');
+      const ov = await getBoardOverview(TEST_USER_ID, SERVER_ID, IN, tx);
+      expect(ov.dice).toBe(a.dice);
+      expect(ov.buy.gemBought).toBe(1);
+      expect(ov.buy.nextGemPrice).toBe(400);
+      await tx.execute(sql`update characters set diamond = 10000 where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}`);
+      for (const [i, pr] of [400, 500, 700, 1000].entries()) {
+        await buyBoardDice(TEST_USER_ID, SERVER_ID, { kind: 'gem', key: `k-gem-01${i}0`, expectedPrice: pr }, IN, tx);
+      }
+      expect(await getWalletDiamond(tx, TEST_USER_ID, SERVER_ID)).toBe(10000n - 2600n);
+      expect(await code(buyBoardDice(TEST_USER_ID, SERVER_ID, { kind: 'gem', key: 'k-gem-0200' }, IN, tx))).toBe('MAX_REACHED');
+    });
+  });
+
   it('적립 마감 뒤에는 굴리기·받기·사기 모두 CLOSED', async () => {
     await inRollback(async (tx) => {
       expect(await code(rollBoard(TEST_USER_ID, SERVER_ID, 1, AFTER, tx))).toBe('CLOSED');

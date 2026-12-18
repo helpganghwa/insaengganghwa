@@ -43,6 +43,8 @@ export type LedgerReason =
   | 'christmas_exchange'
   /** 크리스마스 성탄 보드(2026-12) 칸·이정표 💎 — ref=roll:<id>. */
   | 'christmas_board'
+  /** 성탄 보드 주사위 💎 구매(12-18, 하루 5개) — ref=buy:<user>:<server>:<key>. */
+  | 'christmas_board_dice'
   /** 상점 무료 수령(일일/주간/월간). */
   | 'shop_free'
   /** 결제 상품 지급 — ref=주문 id. */

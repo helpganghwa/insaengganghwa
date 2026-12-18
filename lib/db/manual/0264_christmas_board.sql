@@ -40,6 +40,7 @@ create table if not exists christmas_board_daily (
   tasks text[] not null default '{}',
   buy_point smallint not null default 0,
   buy_orn smallint not null default 0,
+  buy_gem smallint not null default 0,
   primary key (user_id, server_id, kst_day)
 );
 
@@ -59,7 +60,7 @@ create table if not exists christmas_board_dice_ledger (
   user_id uuid not null references profiles(id) on delete cascade,
   server_id smallint not null,
   delta integer not null,
-  reason text not null check (reason in ('task', 'buy_point', 'buy_mileage', 'buy_orn', 'mail', 'tile', 'roll', 'admin')),
+  reason text not null check (reason in ('task', 'buy_point', 'buy_mileage', 'buy_orn', 'buy_gem', 'mail', 'tile', 'roll', 'admin')),
   ref text,
   created_at timestamptz not null default now()
 );
@@ -86,6 +87,12 @@ begin
   end loop;
 end $$;
 alter table christmas_ornament_ledger add constraint christmas_ornament_ledger_kind_ck check (kind in ('earn', 'exchange', 'board'));
+
+-- 12-18 💎 주사위 구매(하루 5개) — 이미 표를 만든 DB(스테이징)에도 열·사유를 더한다. 멱등.
+alter table christmas_board_daily add column if not exists buy_gem smallint not null default 0;
+alter table christmas_board_dice_ledger drop constraint if exists christmas_board_dice_ledger_reason_check;
+alter table christmas_board_dice_ledger add constraint christmas_board_dice_ledger_reason_check
+  check (reason in ('task', 'buy_point', 'buy_mileage', 'buy_orn', 'buy_gem', 'mail', 'tile', 'roll', 'admin'));
 
 -- RLS deny-all 백스톱(0113 규칙). 멱등.
 alter table christmas_board enable row level security;

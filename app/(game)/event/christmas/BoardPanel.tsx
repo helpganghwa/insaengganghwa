@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { useDiamondActions } from '@/components/DiamondContext';
+import { useDiamondGate } from '@/components/DiamondGate';
 import { ModalShell } from '@/components/ModalShell';
 import { ModalButton, ModalLayout } from '@/components/ModalLayout';
 import { XMAS } from './xmas-theme';
@@ -12,6 +13,7 @@ import { assetUrl } from '@/lib/asset-versions';
 import { MILEAGE_PER_MELEE_POINT } from '@/lib/game/balance';
 import type { BoardOverview, BoardRollResult, BoardRollRow } from '@/lib/game/christmas/board';
 import {
+  BOARD_BUY_GEM_PRICES,
   BOARD_BUY_POINT_PRICES,
   BOARD_CARDS,
   BOARD_GIFTS,
@@ -91,6 +93,7 @@ function LogLine({ r, wrap = false }: { r: LogRow; wrap?: boolean }) {
 export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; onDiceChange?: (dice: number, claimable: number) => void }) {
   const { showError, showHeaderToast } = useResourceToast();
   const { optimisticAdjust } = useDiamondActions();
+  const gemGate = useDiamondGate();
 
   const [ov, setOv] = useState(initial);
   const [pos, setPos] = useState(initial.state.pos);
@@ -387,15 +390,21 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
     setDice(r.dice);
     if (r.gained > 0) showHeaderToast({ title: `주사위 ${r.gained}개 받기`, detail: `남은 주사위 ${r.dice}개` });
   };
-  const buy = async (kind: 'melee' | 'mileage' | 'orn') => {
+  const buy = async (kind: 'melee' | 'mileage' | 'orn' | 'gem') => {
     if (getBusy) return;
-    const price = kind === 'orn' ? ov.buy.ornPrice : ov.buy.nextPointPrice;
+    const price = kind === 'orn' ? ov.buy.ornPrice : kind === 'gem' ? ov.buy.nextGemPrice : ov.buy.nextPointPrice;
     if (price === null) return;
+    // 💎 부족은 버튼을 막지 않고 충전 유도 팝업으로(공용 useDiamondGate).
+    if (kind === 'gem' && !gemGate.ensure(price)) return;
     setGetBusy(true);
     const key = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     const r = await buyBoardDiceAction(kind, key, price);
     setGetBusy(false);
-    if (r.status !== 'success') return showError(r.message);
+    if (r.status !== 'success') {
+      if (r.code === 'INSUFFICIENT_DIAMOND') return gemGate.open(price);
+      return showError(r.message);
+    }
+    if (kind === 'gem') optimisticAdjust(-BigInt(r.spent));
     setOv(r.overview);
     setDice(r.dice);
     showHeaderToast({ title: '주사위 1개 구매', detail: `남은 주사위 ${r.dice}개` });
@@ -596,6 +605,7 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
         </div>
       </div>
 
+      {gemGate.modal}
       {noGuild && <NoGuildPopup onClose={noGuild} />}
       {popup === 'tot' && <TotalPopup ov={ov} onClose={() => setPopup(null)} />}
       {popup === 'get' && <GetPopup ov={ov} busy={getBusy} live={live} onClaim={claim} onBuy={buy} onClose={() => setPopup(null)} />}
@@ -753,7 +763,7 @@ function GetPopup({
   busy: boolean;
   live: boolean;
   onClaim: (task?: BoardOverview['tasks'][number]['task']) => void;
-  onBuy: (kind: 'melee' | 'mileage' | 'orn') => void;
+  onBuy: (kind: 'melee' | 'mileage' | 'orn' | 'gem') => void;
   onClose: () => void;
 }) {
   const b = ov.buy;
@@ -815,6 +825,17 @@ function GetPopup({
               className={btn}
             >
               {pt === null ? '내일 다시' : `마일리지 ${n(pt * MILEAGE_PER_MELEE_POINT)}`}
+            </button>
+          </div>
+          <div className="flex items-center gap-2 border-b border-white/[.06] py-2">
+            <div className="min-w-0 flex-1">
+              <p className="text-[12.5px] text-zinc-200">다이아</p>
+              <p className="text-[11px] text-zinc-500">
+                오늘 {b.gemBought}/{BOARD_BUY_GEM_PRICES.length} · 살 때마다 {BOARD_BUY_GEM_PRICES.map((v) => n(v)).join('·')}
+              </p>
+            </div>
+            <button type="button" disabled={!live || busy || b.nextGemPrice === null} onClick={() => onBuy('gem')} className={btn}>
+              {b.nextGemPrice === null ? '내일 다시' : `💎 ${n(b.nextGemPrice)}`}
             </button>
           </div>
           <div className="flex items-center gap-2 py-2">

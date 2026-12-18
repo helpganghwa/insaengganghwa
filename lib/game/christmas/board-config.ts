@@ -8,7 +8,7 @@
  *  - 길드 세금 칸 둘 = 💎 칸(guilds.tax_pool_diamond)·📦 칸(guilds.tax_pool_boxes)에 직접 적립, 굴린 본인은 받지 않는다(12-18).
  *    길드가 없으면 받는 것이 없다. '다음 보상 2배'는 멈춰서 받는 모든 보상(세금 칸·주사위 포함)에 적용(12-18).
  *  - 주사위: 무료 = 접속 1 + 오늘의 할 일 4종(레이드 공격·파견 보내기·대난투 참가·탑 도전) 각 1 + 보급 우편 동봉.
- *    구매 = 대난투 포인트(또는 마일리지 10배)·오너먼트, 각각 하루 5개까지.
+ *    구매 = 대난투 포인트(또는 마일리지 10배)·오너먼트·💎(12-18), 각각 하루 5개까지.
  *  - 보상 규모(12-17): 할로윈 총가치 순위 100~200위(평균 💎9,600 · 14일 중 9.5일 접속)가 보드만으로 비슷한 가치를
  *    받게 맞추고, 많이 도는 사람은 더 받도록 바퀴가 늘수록 완주 보상이 커진다(사용자: "상위권은 더, 하위권은 조금 덜").
  *    상자는 전부 3의 배수(3슬롯 균등).
@@ -115,7 +115,9 @@ export const BOARD_MILESTONES: readonly { lap: number; diamond?: number; boxes?:
   { lap: 10, diamond: 2_000 },
   { lap: 13, boxes: 60 },
   { lap: 16, diamond: 4_000 },
-  { lap: 20, diamond: 6_000, title: 'xmas26_board' },
+  { lap: 20, diamond: 6_000 },
+  // 칭호는 25바퀴(12-18 사용자 확정) — 무료+포인트·오너먼트를 꾸준히 써야 닿고, 놓친 날은 💎 구매로 메운다.
+  { lap: 25, title: 'xmas26_board' },
 ];
 
 /** 오늘의 할 일 — 각 하루 1개. 판정은 오늘(KST) 기록에서 파생한다(board.ts). */
@@ -133,6 +135,13 @@ export const BOARD_BUY_POINT_PRICES: readonly number[] = [3, 4, 5, 7, 10];
 /** 오너먼트로 사는 주사위 — 1개 값·하루 상한. */
 export const BOARD_BUY_ORN_PRICE = 500;
 export const BOARD_BUY_ORN_DAILY = 5;
+/** 💎로 사는 주사위(12-18 사용자 확정) — 그날 산 순서대로 값이 오르고 하루 5개까지. */
+export const BOARD_BUY_GEM_PRICES: readonly number[] = [300, 400, 500, 700, 1_000];
+
+/** 오늘 n번 산 뒤 다음 💎 값(못 사면 null). */
+export function boardGemPrice(boughtToday: number): number | null {
+  return boughtToday >= 0 && boughtToday < BOARD_BUY_GEM_PRICES.length ? BOARD_BUY_GEM_PRICES[boughtToday]! : null;
+}
 
 /** 보급 우편 동봉 주사위(12/24·25·26 저녁 8시 우편마다, payload.xmasDice — 수령은 grantMailDice). */
 export const BOARD_MAIL_DICE = 5;
