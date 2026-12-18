@@ -403,14 +403,15 @@ export function MailList({
         // 옵티미스틱: 클릭 시 displayItems가 즉시 [] → 버튼 자체가 사라짐.
         // sticky — 미수령이 쌓이면 목록이 길어져 스크롤 중 버튼이 화면 밖으로 나간다.
         // 우편함에서 가장 잦은 동작이라 스크롤과 무관하게 손이 닿는 자리에 둔다(2026-08-02).
+        // 합계가 길면 잘라 내지 않고 두 줄로(12-18: 주사위가 붙으며 '주…'로 잘렸다).
         <button
           type="button"
           onClick={claimAll}
           className="sticky top-1 z-10 flex w-full items-center justify-between gap-2 rounded-lg border border-amber-500/50 bg-amber-500/95 px-3 py-2.5 text-amber-950 shadow-md shadow-black/20 backdrop-blur hover:brightness-105 dark:bg-amber-600/95 dark:text-amber-50"
         >
-          <span className="text-xs font-bold">모두 받기 ({totalCount}건)</span>
+          <span className="shrink-0 whitespace-nowrap text-xs font-bold">모두 받기 ({totalCount}건)</span>
           {totalParts.length > 0 ? (
-            <span className="truncate font-mono text-[10px] tabular-nums opacity-85">
+            <span className="min-w-0 text-right font-mono text-[10px] leading-tight tabular-nums opacity-85 break-keep">
               {totalParts.join(' · ')}
             </span>
           ) : null}

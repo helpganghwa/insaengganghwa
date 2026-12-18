@@ -7,6 +7,7 @@ import { ModalShell } from '@/components/ModalShell';
 import { ModalButton, ModalLayout } from '@/components/ModalLayout';
 import { useResourceToast } from '@/components/ResourceToast';
 import { TitleTag } from '@/components/TitleTag';
+import { XMAS } from './xmas-theme';
 import {
   ORNAMENT_EXCHANGE,
   CHRISTMAS_ACCRUE_END_LABEL,
@@ -50,7 +51,11 @@ function ItemImg({ code, size }: { code: string; size: number }) {
 }
 
 /** 초월 상태 한 줄 — 미보유 / T{n} · 진행 p/need. */
-const tLabel = (it: Pick<OrnamentItemState, 'owned' | 'level' | 'progress'>) => (it.owned ? `T${it.level} · 진행 ${it.progress}/${it.level + 1}` : '미보유');
+// 'T0 · 진행 0/1'은 처음 보는 사람에게 암호처럼 읽혀서(12-18 검수) 초월 단계와 다음 초월까지 남은 개수로 풀어 쓴다.
+const tLabel = (it: Pick<OrnamentItemState, 'owned' | 'level' | 'progress'>) =>
+  it.owned ? `초월 ${it.level} · 다음까지 ${it.level + 1 - it.progress}개` : '미보유';
+/** 교환 가능 개수 — 초월 상한까지라 수백 개가 나올 수 있어, 많을 때는 숫자 대신 '여러 개'로. */
+const allowedLabel = (allowed: number) => (allowed >= 100 ? '여러 개 교환 가능' : `교환 가능 ${n(allowed)}개`);
 
 /**
  * 오너먼트 세그먼트 — 누적·사용 가능 한 카드 → 도달 보상(세로 트랙) → 교환(상자·다이아 별도 버튼 + 수량 팝업) → 장비 교환(6종, 2026-10-27).
@@ -178,15 +183,15 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
   return (
     <div className="mt-3">
       {/* 누적 · 사용 가능 — 큰 오너먼트 아이콘 + 글로우 숫자 + 다음 단계 진행 바(2026-10-27 UI 시안 4). */}
-      <div className="relative overflow-hidden rounded-xl border border-amber-500/40 bg-gradient-to-br from-[#2a1b08] via-[#131c2e] to-[#131c2e] px-3 py-3">
-        <div aria-hidden className="absolute -right-6 -top-6 h-28 w-28 rounded-full bg-amber-500/15 blur-2xl" />
+      <div className="relative overflow-hidden rounded-xl border border-[#d9b45a]/40 bg-gradient-to-br from-[#3a1114] via-[#131c2e] to-[#0f2219] px-3 py-3">
+        <div aria-hidden className="absolute -right-6 -top-6 h-28 w-28 rounded-full bg-red-500/15 blur-2xl" />
         <div className="relative flex items-center gap-3">
-          <span className="drop-shadow-[0_0_10px_rgba(251,191,36,0.5)]">
+          <span className="drop-shadow-[0_0_10px_rgba(239,68,68,0.45)]">
             <OrnamentIcon size={48} />
           </span>
           <div className="min-w-0 flex-1">
             <div className="text-[10.5px] text-zinc-400">누적 오너먼트</div>
-            <b className="block font-mono text-[26px] leading-none tabular-nums text-amber-200" style={{ textShadow: '0 0 14px rgba(251,191,36,0.45)' }}>
+            <b className="block font-mono text-[26px] leading-none tabular-nums text-[#f3d98b]" style={{ textShadow: '0 0 14px rgba(233,196,106,0.45)' }}>
               {n(ov.total)}
             </b>
           </div>
@@ -203,10 +208,10 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
             <div className="relative mt-3">
               <div className="flex justify-between text-[10px] text-zinc-400">
                 <span>{nxt ? `다음 단계 ${n(nxt.at)}까지` : '모든 단계 도달'}</span>
-                <span className="font-mono tabular-nums text-amber-200">{nxt ? `${n(nxt.remain)}개 남음` : `${n(prevAt)} 달성`}</span>
+                <span className="font-mono tabular-nums text-[#f3d98b]">{nxt ? `${n(nxt.remain)}개 남음` : `${n(prevAt)} 달성`}</span>
               </div>
               <div className="mt-1 h-2 overflow-hidden rounded-full bg-black/40" role="progressbar" aria-label="다음 단계 진행" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
-                <div className="h-full rounded-full bg-gradient-to-r from-red-500 via-amber-400 to-amber-200 shadow-[0_0_8px_rgba(251,191,36,0.6)] transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${pct}%` }} />
+                <div className="h-full rounded-full bg-gradient-to-r from-[#c0392b] via-[#e2b65a] to-[#f6e3a1] shadow-[0_0_8px_rgba(233,196,106,0.55)] transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${pct}%` }} />
               </div>
             </div>
           );
@@ -218,15 +223,15 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
       <p className="mb-1.5 mt-4 text-[12.5px] font-bold">
         도달 보상
       </p>
-      {/* "오너먼트 길"(2026-10-27 UI 시안 5) — 주황→보라 트랙, 노드는 잭오랜턴 그림(받음=초록 링, 받기=앰버 링·글로우, 미도달=흐림). */}
-      <ol className="relative ml-3 flex flex-col gap-1.5 border-l-[3px] pl-[18px]" style={{ borderImage: 'linear-gradient(to bottom, #ef4444, #f59e0b 50%, #10b981) 1' }}>
+      {/* "오너먼트 길" — 빨강→금→초록 트랙, 노드는 트리 그림(받음=초록 링, 받기=금색 링·글로우, 미도달=흐림). */}
+      <ol className="relative ml-3 flex flex-col gap-1.5 border-l-[3px] pl-[18px]" style={{ borderImage: 'linear-gradient(to bottom, #c0392b, #e2b65a 50%, #1e7a46) 1' }}>
         {ORNAMENT_LADDER.map((l) => {
           const done = claimedSet.has(l.step);
           const ready = !done && ov.total >= l.at && open;
-          // 세 상태를 행 전체로 구분(2026-09-23): 받기=앰버 테두리·배경, 받음=흐리게+체크, 미도달=기본.
+          // 세 상태를 행 전체로 구분(2026-09-23): 받기=금색 테두리·배경, 받음=흐리게+체크, 미도달=기본.
           // 높이 고정(h-10) + 오른쪽 칸 고정 폭 — 받기→받음으로 바뀔 때 레이아웃이 밀리지 않게.
           const rowCls = ready
-            ? 'border-amber-500/60 bg-amber-500/10'
+            ? 'border-[#d9b45a]/60 bg-[#d9b45a]/10'
             : done
               ? 'border-transparent opacity-55'
               : 'border-transparent';
@@ -235,14 +240,14 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
               <span
                 aria-hidden
                 className={`absolute top-1/2 -translate-y-1/2 overflow-hidden rounded-full ${
-                  done ? 'ring-2 ring-emerald-400/70' : ready ? 'ring-2 ring-amber-400 shadow-[0_0_10px_rgba(251,191,36,0.6)]' : 'opacity-35 grayscale'
+                  done ? 'ring-2 ring-emerald-400/70' : ready ? 'ring-2 ring-[#e2b65a] shadow-[0_0_10px_rgba(233,196,106,0.6)]' : 'opacity-35 grayscale'
                 }`}
                 style={{ left: l.title ? -26 : -23, width: l.title ? 26 : 20, height: l.title ? 26 : 20 }}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={assetUrl('/sprites/christmas/tree-node.png')} alt="" draggable={false} className="h-full w-full object-cover" style={{ imageRendering: 'pixelated' }} />
               </span>
-              <span className={`font-mono text-[13px] tabular-nums ${ready ? 'font-bold text-amber-200' : ''}`}>{n(l.at)}</span>
+              <span className={`font-mono text-[13px] tabular-nums ${ready ? 'font-bold text-[#f3d98b]' : ''}`}>{n(l.at)}</span>
               <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-zinc-400">
                 <span className="truncate">
                   💎{n(l.diamond)} · 📦{l.boxes}
@@ -263,7 +268,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
                     disabled={busyStep !== null || pending}
                     onClick={() => claim(l.step)}
                     aria-label={`${n(l.at)} 도달 보상 받기`}
-                    className="rounded-md bg-amber-500 px-3 py-1 text-[11px] font-extrabold text-zinc-950 transition active:scale-[0.97] disabled:opacity-60"
+                    className={`rounded-md ${XMAS.claimBtn} px-3 py-1 text-[11px] font-extrabold transition active:scale-[0.97] disabled:opacity-60`}
                   >
                     받기
                   </button>
@@ -293,7 +298,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
           return (
             <div key={x.kind} className="flex flex-col gap-1.5 rounded-xl border border-sky-200/15 bg-[#131c2e] px-3 py-2.5">
               <b className="text-[13px]">{x.title}</b>
-              <span className={`flex min-h-[30px] items-start gap-1 break-keep text-[10.5px] leading-snug [overflow-wrap:anywhere] ${open && need > 0 ? 'text-amber-300/80' : 'text-zinc-500'}`}>
+              <span className={`flex min-h-[30px] items-start gap-1 break-keep text-[10.5px] leading-snug [overflow-wrap:anywhere] ${open && need > 0 ? XMAS.goldSoft : 'text-zinc-500'}`}>
                 {need > 0 || !open ? null : <OrnamentIcon size={12} />}
                 <span>{sub}</span>
               </span>
@@ -302,7 +307,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
                 disabled={!open || ov.available < ORNAMENT_EXCHANGE[x.kind].ornament}
                 onClick={() => setModal(x.kind)}
                 aria-label={x.label}
-                className="mt-auto rounded-md bg-amber-500 py-1.5 text-[11px] font-extrabold text-zinc-950 transition active:scale-[0.97] disabled:bg-zinc-700 disabled:text-zinc-400"
+                className={`mt-auto rounded-md ${XMAS.actBtn} py-1.5 text-[11px] font-extrabold transition active:scale-[0.97] disabled:bg-zinc-700 disabled:text-zinc-400`}
               >
                 교환
               </button>
@@ -324,8 +329,8 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
       </p>
       {(
         [
-          { key: 's1', label: '(임시) 세트 1', dot: 'bg-orange-400', text: 'text-orange-300', ring: 'border-orange-500/25' },
-          { key: 's2', label: '(임시) 세트 2', dot: 'bg-fuchsia-400', text: 'text-fuchsia-300', ring: 'border-fuchsia-500/25' },
+          { key: 's1', label: '(임시) 세트 1', dot: 'bg-red-400', text: 'text-red-300', ring: 'border-red-500/25' },
+          { key: 's2', label: '(임시) 세트 2', dot: 'bg-emerald-400', text: 'text-emerald-300', ring: 'border-emerald-500/25' },
         ] as const
       ).map((g) => (
         <div key={g.key}>
@@ -347,10 +352,10 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
                   <span className="shrink-0 text-[10.5px] tabular-nums text-zinc-400">{tLabel(it)}</span>
                 </div>
                 {why ? (
-                  <span className={`block break-keep text-[10.5px] leading-snug [overflow-wrap:anywhere] ${open && it.allowed > 0 ? 'text-amber-300/80' : 'text-zinc-500'}`}>{why}</span>
+                  <span className={`block break-keep text-[10.5px] leading-snug [overflow-wrap:anywhere] ${open && it.allowed > 0 ? XMAS.goldSoft : 'text-zinc-500'}`}>{why}</span>
                 ) : (
                   <span className="flex items-center gap-1 whitespace-nowrap text-[10.5px] text-zinc-500">
-                    <OrnamentIcon size={12} /> {n(ORNAMENT_ITEM_EXCHANGE.ornament)} · 교환 가능 {n(it.allowed)}개
+                    <OrnamentIcon size={12} /> {n(ORNAMENT_ITEM_EXCHANGE.ornament)} · {allowedLabel(it.allowed)}
                   </span>
                 )}
               </div>
@@ -359,7 +364,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
                 disabled={!open || it.allowed === 0 || !canPay}
                 onClick={() => setItemModal(it.code)}
                 aria-label={`${it.name} 교환`}
-                className="rounded-md bg-amber-500 px-3 py-1.5 text-[11px] font-extrabold text-zinc-950 transition active:scale-[0.97] disabled:bg-zinc-700 disabled:text-zinc-400"
+                className={`rounded-md ${XMAS.actBtn} px-3 py-1.5 text-[11px] font-extrabold transition active:scale-[0.97] disabled:bg-zinc-700 disabled:text-zinc-400`}
               >
                 교환
               </button>
@@ -417,13 +422,14 @@ function ExchangeModal({
   return (
     <ModalShell onClose={onClose} onSubmit={submit} label="오너먼트 교환">
       <ModalLayout
+        bodyClass={XMAS.modalBody}
         title={kind === 'diamond' ? `💎 ${n(ORNAMENT_EXCHANGE.diamond.diamond)} 교환` : `📦 상자 ${ORNAMENT_EXCHANGE.box.boxes}개 교환`}
         footer={
           <>
             <ModalButton tone="neutral" onClick={onClose}>
               취소
             </ModalButton>
-            <ModalButton tone="primary" onClick={submit} disabled={cost > available}>
+            <ModalButton tone="xmas" onClick={submit} disabled={cost > available}>
               {`${n(cost)} 오너먼트로 교환`}
             </ModalButton>
           </>
@@ -437,7 +443,7 @@ function ExchangeModal({
           <button type="button" aria-label="하나 줄이기" onClick={() => step(-1)} disabled={count <= 1} className={stepBtn}>
             −
           </button>
-          <b className="min-w-[28px] text-center font-mono text-[22px] tabular-nums text-amber-200">{count}</b>
+          <b className="min-w-[28px] text-center font-mono text-[22px] tabular-nums text-[#f3d98b]">{count}</b>
           <button type="button" aria-label="하나 늘리기" onClick={() => step(1)} disabled={count >= max} className={stepBtn}>
             +
           </button>
@@ -493,6 +499,7 @@ function ItemExchangeModal({
   return (
     <ModalShell onClose={onClose} onSubmit={submit} label="장비 교환">
       <ModalLayout
+        bodyClass={XMAS.modalBody}
         title={`${item.name} 교환`}
         subtitle={maxTranscend > 0 ? `1개에 오너먼트 ${n(price)} · 내 최고 초월 T${maxTranscend}까지 교환할 수 있어요` : `1개에 오너먼트 ${n(price)} · 없는 장비를 1개 받을 수 있어요`}
         footer={
@@ -500,7 +507,7 @@ function ItemExchangeModal({
             <ModalButton tone="neutral" onClick={onClose}>
               취소
             </ModalButton>
-            <ModalButton tone="primary" onClick={submit} disabled={!valid || cost > available || count > item.allowed}>
+            <ModalButton tone="xmas" onClick={submit} disabled={!valid || cost > available || count > item.allowed}>
               {valid ? `${n(cost)} 오너먼트로 교환` : '개수를 입력해 주세요'}
             </ModalButton>
           </>
@@ -510,7 +517,7 @@ function ItemExchangeModal({
           <ItemImg code={item.code} size={44} />
           <div className="min-w-0 text-[11.5px] text-zinc-400">
             <div>지금 {tLabel(item)}</div>
-            <div>교환 뒤 <b className="text-amber-200">T{after.level} · 진행 {after.progress}/{after.level + 1}</b>{after.transcended > 0 ? ` (초월 +${after.transcended})` : after.acquired ? ' (획득)' : ''}</div>
+            <div>교환 뒤 <b className="text-[#f3d98b]">{tLabel({ owned: true, level: after.level, progress: after.progress })}</b>{after.transcended > 0 ? ` (초월 +${after.transcended})` : after.acquired ? ' (획득)' : ''}</div>
           </div>
         </div>
         <div className="flex items-center justify-center gap-3 pb-0.5 pt-2.5">
@@ -532,7 +539,7 @@ function ItemExchangeModal({
               setTyped(raw === '' ? '' : String(Math.min(max, Number(raw))));
             }}
             onBlur={() => { if (!valid) setTyped('1'); }}
-            className="h-9 w-[72px] rounded-lg border border-zinc-700 bg-zinc-950 text-center font-mono text-[20px] font-extrabold tabular-nums text-amber-200 outline-none focus:border-amber-500"
+            className="h-9 w-[72px] rounded-lg border border-zinc-700 bg-zinc-950 text-center font-mono text-[20px] font-extrabold tabular-nums text-[#f3d98b] outline-none focus:border-[#d9b45a]"
           />
           <button type="button" aria-label="하나 늘리기" onClick={() => step(1)} disabled={count >= max} className={stepBtn}>
             +

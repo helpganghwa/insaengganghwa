@@ -40,11 +40,18 @@ export function ChristmasBanner({ claimable, phase }: { claimable: number; phase
           <div className="truncate text-[13.5px] font-extrabold text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
             {hot ? '오너먼트 보상을 받을 수 있어요' : '크리스마스 강화 이벤트'}
           </div>
-          <div className="truncate text-[10.5px] text-amber-100/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+          <div className="truncate text-[10.5px] text-[#f6e9c8]/90 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
             {hot ? `크리스마스 강화 이벤트 · 받을 보상 ${claimable}개` : phase === 'claim' ? `남은 오너먼트는 ${CHRISTMAS_CLAIM_END_LABEL}까지 바꿀 수 있어요` : '크리스마스 장비 6종, 장비마다 10등까지 보상'}
           </div>
         </div>
-        <span className="shrink-0 rounded-lg bg-black/40 px-2 py-1 font-mono text-[10.5px] font-extrabold tabular-nums text-amber-200">{right}</span>
+        {/* 받기는 오너먼트 그림 위에 얹혀 묻혀 보여서(12-18 검수) 성탄 빨강 단색 칩으로, 남은 시간은 진한 바탕 칩으로. */}
+        <span
+          className={`shrink-0 rounded-full font-extrabold shadow-[0_1px_4px_rgba(0,0,0,0.6)] ${
+            hot ? 'bg-[#b8322a] px-3 py-1.5 text-[11.5px] text-white ring-1 ring-[#f3d98b]/60' : 'bg-black/70 px-2 py-1 font-mono text-[10.5px] tabular-nums text-[#f3d98b]'
+          }`}
+        >
+          {right}
+        </span>
       </div>
     </Link>
   );

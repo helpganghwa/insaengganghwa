@@ -26,6 +26,8 @@ export function ModalLayout({
   bodyPad = 'md',
   /** 카드 배경 없이 컨텐츠를 그대로 두고 싶을 때(이미지 헤더 등 자체 배경을 가진 경우). */
   bare = false,
+  /** 카드 바탕 교체(이벤트 테마 등) — 주면 기본 흰/회색 바탕 대신 이 클래스를 쓴다. */
+  bodyClass,
 }: {
   /** 생략 가능 — 이미지 헤더가 제목 역할을 하는 팝업(구역 정보)에서는 넣지 않는다. */
   title?: React.ReactNode;
@@ -38,6 +40,7 @@ export function ModalLayout({
   maxBodyClass?: string;
   bodyPad?: 'sm' | 'md';
   bare?: boolean;
+  bodyClass?: string;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const headRef = useRef<HTMLDivElement>(null);
@@ -103,7 +106,7 @@ export function ModalLayout({
         className={
           bare
             ? `overflow-hidden rounded-2xl ${maxBodyClass ?? ''}`
-            : `rounded-2xl bg-white ${bodyPad === 'sm' ? 'p-2' : 'p-5'} dark:bg-zinc-900 ${
+            : `rounded-2xl ${bodyClass ?? 'bg-white dark:bg-zinc-900'} ${bodyPad === 'sm' ? 'p-2' : 'p-5'} ${
                 maxBodyClass ? `${maxBodyClass} overflow-y-auto` : ''
               }`
         }
@@ -128,7 +131,7 @@ export function ModalButton({
   disabled,
   children,
 }: {
-  tone?: 'primary' | 'danger' | 'info' | 'success' | 'neutral' | 'ghost' | 'contrast';
+  tone?: 'primary' | 'danger' | 'info' | 'success' | 'neutral' | 'ghost' | 'contrast' | 'xmas';
   /** flex 비율 — 주 동작을 넓히고 싶을 때 2. */
   grow?: number;
   onClick?: () => void;
@@ -142,6 +145,8 @@ export function ModalButton({
     success: 'bg-emerald-600 text-white',
     neutral: 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200',
     contrast: 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900',
+    // 크리스마스 이벤트 팝업의 주 동작(성탄 빨강).
+    xmas: 'bg-[#b8322a] text-white',
     // 불투명 바탕(10-10 사용자: 투명하면 뒤 화면이 비쳐 가독성이 떨어졌다) — 모든 팝업의 취소 버튼이 이 톤.
     ghost:
       'border border-zinc-300 bg-white text-zinc-600 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-200',

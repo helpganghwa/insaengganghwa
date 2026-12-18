@@ -9,6 +9,7 @@ import { hasRarityBorder, rarityBorderStyle } from '@/components/RarityFrame';
 import { TranscendSprite } from '@/components/TranscendSprite';
 import { ModalShell } from '@/components/ModalShell';
 import { ModalButton, ModalLayout } from '@/components/ModalLayout';
+import { XMAS } from './xmas-theme';
 import { TitleTag } from '@/components/TitleTag';
 import { assetUrl } from '@/lib/asset-versions';
 import { CHRISTMAS_RANK_LIMIT, CHRISTMAS_RANK_REWARDS, contestTitlesFor } from '@/lib/game/christmas/config';
@@ -29,24 +30,24 @@ function ItemImg({ code, size }: { code: string; size: number }) {
   return <img src={assetUrl(src)} alt="" aria-hidden width={size} height={size} draggable={false} className="flex-none" style={{ imageRendering: 'pixelated' }} />;
 }
 
-/** 등수별 배경 틴트·숫자색 — 대난투 순위 행과 같은 규칙(금·은·동, 내 행은 앰버). */
+/** 등수별 배경 틴트·숫자색 — 대난투 순위 행과 같은 규칙(금·은·동, 내 행은 성탄 빨강). */
 function rankTint(rank: number, me: boolean): string {
   if (rank === 1) return 'from-amber-400/35 via-amber-500/10';
   if (rank === 2) return 'from-slate-300/30 via-slate-300/8';
   if (rank === 3) return 'from-orange-600/30 via-orange-700/8';
-  return me ? 'from-amber-500/25 via-amber-500/5' : 'from-zinc-400/10 via-transparent';
+  return me ? 'from-red-500/25 via-red-500/5' : 'from-zinc-400/10 via-transparent';
 }
 function rankAccent(rank: number, me: boolean): { text: string } {
   if (rank === 1) return { text: 'text-amber-200' };
   if (rank === 2) return { text: 'text-slate-100' };
   if (rank === 3) return { text: 'text-orange-200' };
-  return me ? { text: 'text-amber-300' } : { text: 'text-zinc-300' };
+  return me ? { text: 'text-red-200' } : { text: 'text-zinc-300' };
 }
 
 /**
  * 순위 한 줄 — 대난투 순위 행과 같은 구성(우측 얼굴 배경 + 좌→우 그라데이션, 1~3등 메달). 순위 오른쪽에 장비 타일
- * (초월 테두리 + 단계, 1~3등은 해방 애니), 닉네임 옆엔 길드 문양만, 그 오른쪽에 대표 칭호(채팅 행과 같은 배치). 구분선 없음. 내 행은 '나' 배지 대신 단색 앰버 테두리(2026-09-23) —
- * 목록 테두리를 행이 나눠 갖고(첫 행 상단·끝 행 하단·양옆), 내 행은 네 변 모두 앰버, 바로 위 행은 하단선을 비워 이중선을 막는다.
+ * (초월 테두리 + 단계, 1~3등은 해방 애니), 닉네임 옆엔 길드 문양만, 그 오른쪽에 대표 칭호(채팅 행과 같은 배치). 구분선 없음. 내 행은 '나' 배지 대신 단색 빨강 테두리(2026-09-23) —
+ * 목록 테두리를 행이 나눠 갖고(첫 행 상단·끝 행 하단·양옆), 내 행은 네 변 모두 빨강, 바로 위 행은 하단선을 비워 이중선을 막는다.
  * 링크 없음(2026-09-23).
  */
 function Row({ r, item }: { r: BoardRow; item: BoardItem }) {
@@ -56,7 +57,7 @@ function Row({ r, item }: { r: BoardRow; item: BoardItem }) {
   return (
     <li
       data-me={r.me ? '' : undefined}
-      className={`relative flex h-[56px] items-center overflow-hidden border-x border-b px-3 first:rounded-t-xl first:border-t last:rounded-b-xl [&:has(+[data-me])]:border-b-0 ${r.me ? 'border-t border-amber-400' : 'border-sky-200/15'}`}
+      className={`relative flex h-[56px] items-center overflow-hidden border-x border-b px-3 first:rounded-t-xl first:border-t last:rounded-b-xl [&:has(+[data-me])]:border-b-0 ${r.me ? 'border-t border-[#e0574d]' : 'border-sky-200/15'}`}
     >
       {r.avatar ? (
         <div className="pointer-events-none absolute inset-y-0 right-0 w-36">
@@ -76,7 +77,7 @@ function Row({ r, item }: { r: BoardRow; item: BoardItem }) {
           style={rarityBorderStyle(r.transcend)}
         >
           <TranscendSprite code={item.code} slot={item.slot} level={r.transcend} championRank={r.rank <= 3 ? r.rank : null} size={38} frameless />
-          <span className="absolute bottom-0 right-0 z-10 rounded-tl bg-black/70 px-1 text-[10px] font-extrabold leading-tight text-amber-300">+{n(r.level)}</span>
+          <span className="absolute bottom-0 right-0 z-10 rounded-tl bg-black/70 px-1 text-[10px] font-extrabold leading-tight text-[#f3d98b]">+{n(r.level)}</span>
         </span>
         {/* 칭호는 채팅 행처럼 이펙트를 살리고(정적 모드·말줄임 칸 제거 — 칸이 줄 높이를 키워 칭호가 아래로 처지고
             발광·파티클이 잘렸다, 2026-09-24) 폭이 모자라면 닉네임이 먼저 말줄임된다(칭호는 8자 이내). */}
@@ -95,13 +96,14 @@ function Row({ r, item }: { r: BoardRow; item: BoardItem }) {
 
 /**
  * 다음 보상 구간까지 남은 단계 — 그 구간 마지막 등수의 단계 + 1(같은 단계면 먼저 도달한 쪽이 앞서므로
- * 넘어야 한다). 10등 밖이면 "10등까지", 안이면 다음 구간(5등·3등·…)까지. 1등은 '지금 1등'.
+ * 넘어야 한다). 10등 밖이면 "10등까지", 안이면 다음 구간(5등·3등·…)까지. 1등은 줄을 비운다.
  */
 function nextLineFor(item: BoardItem, live: boolean): string | null {
   const mine = item.mine;
   if (!mine) return null;
   if (!live) return `최종 ${mine.rank}등`;
-  if (mine.rank === 1) return '지금 1등';
+  // 1등이면 왼쪽 등수 숫자로 충분하다 — '지금 1등'을 또 적으면 같은 말을 반복한다(12-18 검수).
+  if (mine.rank === 1) return null;
   const target = mine.nextTierEnd ?? CHRISTMAS_RANK_LIMIT;
   const targetRow = item.rows.find((r) => r.rank === target);
   const need = targetRow ? Math.max(1, targetRow.level - mine.level + 1) : null;
@@ -137,10 +139,10 @@ export function RankPanel({ board }: { board: ContestBoard }) {
               onClick={() => setSel(it.code)}
               aria-pressed={on}
               aria-label={it.name}
-              className={`flex flex-col items-center gap-px rounded-[10px] border pb-1 pt-[5px] ${on ? 'border-amber-500 bg-[#241c0c]' : 'border-sky-200/15 bg-[#131c2e]'}`}
+              className={`flex flex-col items-center gap-px rounded-[10px] border pb-1 pt-[5px] ${on ? 'border-[#e0574d] bg-[#2a1214]' : 'border-sky-200/15 bg-[#131c2e]'}`}
             >
               <ItemImg code={it.code} size={40} />
-              <em className={`text-[10.5px] not-italic tabular-nums ${on ? 'font-bold text-amber-300' : 'text-zinc-400'}`}>
+              <em className={`text-[10.5px] not-italic tabular-nums ${on ? 'font-bold text-red-200' : 'text-zinc-400'}`}>
                 {board.phase === 'before' ? ' ' : it.mine ? `${it.mine.rank}등` : '없음'}
               </em>
             </button>
@@ -154,7 +156,7 @@ export function RankPanel({ board }: { board: ContestBoard }) {
         <div className="min-w-0 flex-1">
           <b className="block text-[14.5px]">{item.name}</b>
         </div>
-        <button type="button" onClick={() => setSheet(true)} className="flex-none rounded-full border border-amber-900 px-2.5 py-1 text-[11px] font-bold text-amber-300 active:opacity-80">
+        <button type="button" onClick={() => setSheet(true)} className="flex-none rounded-full border border-[#d9b45a]/50 px-2.5 py-1 text-[11px] font-bold text-[#f3d98b] active:opacity-80">
           보상 보기
         </button>
       </div>
@@ -175,24 +177,24 @@ export function RankPanel({ board }: { board: ContestBoard }) {
       {board.phase !== 'before' ? (
         <div className="sticky z-20 mt-2.5" style={{ bottom: 'calc(var(--chat-dock-h, 0px) + 8px)' }}>
           {mine ? (
-            <div className="flex items-center gap-2.5 rounded-xl border border-amber-500/60 bg-[#0c0c0e] px-3 py-2.5 shadow-[0_6px_20px_rgba(0,0,0,0.55)]">
-              <span className="w-6 flex-none text-center font-mono text-[13px] font-bold tabular-nums text-amber-300">{mine.rank}</span>
+            <div className="flex items-center gap-2.5 rounded-xl border border-[#e0574d]/70 bg-[#131c2e] px-3 py-2.5 shadow-[0_6px_20px_rgba(0,0,0,0.55)]">
+              <span className="w-6 flex-none text-center font-mono text-[13px] font-bold tabular-nums text-[#f3d98b]">{mine.rank}</span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <b className="text-[13.5px] font-semibold">나</b>
-                {nextLine ? <span className="text-[10.5px] tabular-nums text-amber-300">{nextLine}</span> : null}
+                {nextLine ? <span className="text-[10.5px] tabular-nums text-[#f3d98b]">{nextLine}</span> : null}
               </span>
               <span className="flex flex-none flex-col text-right">
-                <b className="font-mono text-[14px] tabular-nums text-amber-200">+{n(mine.level)}</b>
+                <b className="font-mono text-[14px] tabular-nums text-[#f3d98b]">+{n(mine.level)}</b>
                 {!live && mine.reward ? <span className="text-[10px] tabular-nums text-zinc-400">💎{n(mine.reward.diamond)} · 📦{n(mine.reward.boxes)}</span> : null}
               </span>
               {live ? (
-                <Link prefetch={false} href="/enhance" className="flex-none rounded-[9px] bg-amber-600 px-2.5 py-[7px] text-[11.5px] font-extrabold text-white active:opacity-90">
+                <Link prefetch={false} href="/enhance" className="flex-none rounded-[9px] bg-[#b8322a] px-2.5 py-[7px] text-[11.5px] font-extrabold text-white active:opacity-90">
                   강화하러 가기
                 </Link>
               ) : null}
             </div>
           ) : (
-            <div className="flex items-center rounded-xl border border-zinc-700 bg-[#0c0c0e] px-3 py-2.5 shadow-[0_6px_20px_rgba(0,0,0,0.55)]">
+            <div className="flex items-center rounded-xl border border-sky-200/15 bg-[#131c2e] px-3 py-2.5 shadow-[0_6px_20px_rgba(0,0,0,0.55)]">
               <b className="text-[13px] font-medium text-zinc-400">아직 이 장비가 없어요 · 보급이나 오너먼트 교환으로 받을 수 있어요</b>
             </div>
           )}
@@ -210,6 +212,7 @@ function RewardSheet({ item, onClose }: { item: BoardItem; onClose: () => void }
   return (
     <ModalShell onClose={onClose} label="순위별 보상">
       <ModalLayout
+        bodyClass={XMAS.modalBody}
         title="순위별 보상"
         subtitle={`${item.name} 순위 보상이에요. 장비마다 칭호 순서가 달라요. 1등을 하면 2, 3등 칭호까지, 2등을 하면 3등 칭호까지 함께 드려요. 같은 칭호는 한 번만 받아요.`}
         bodyPad="sm"

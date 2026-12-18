@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useDiamondActions } from '@/components/DiamondContext';
 import { ModalShell } from '@/components/ModalShell';
 import { ModalButton, ModalLayout } from '@/components/ModalLayout';
+import { XMAS } from './xmas-theme';
 import { useResourceToast } from '@/components/ResourceToast';
 import { assetUrl } from '@/lib/asset-versions';
 import { MILEAGE_PER_MELEE_POINT } from '@/lib/game/balance';
@@ -69,10 +70,12 @@ function Img({ k, className = '' }: { k: string; className?: string }) {
 
 function LogLine({ r, wrap = false }: { r: LogRow; wrap?: boolean }) {
   return (
-    <div className={`flex ${wrap ? 'items-start leading-5' : 'items-center'} gap-2 border-b border-[#3b2412]/10 py-1 text-[12px] last:border-0`}>
+    <div className={`flex ${wrap ? 'items-start py-1 leading-5' : 'h-7 items-center'} gap-2 border-b border-[#3b2412]/10 text-[12px] last:border-0`}>
       <span className="w-8 flex-none text-[10.5px] tabular-nums text-[#8a6a45]">{r.no}회</span>
       <span className="inline-flex h-5 w-5 flex-none items-center justify-center rounded bg-[#b3261e] text-[11px] font-black text-white">{r.die}</span>
       <span className={`min-w-0 flex-1 ${wrap ? 'break-keep [overflow-wrap:anywhere]' : 'truncate'}`}>
+        {/* 굴린 직후 결과가 도착하기 전 — 빈 줄 대신 이동 중으로 보여 준다(12-18 검수). */}
+        {r.parts.length === 0 && <span className="text-[#8a6a45]">이동 중…</span>}
         {r.parts.map((p, i) => (
           <span key={i}>
             {i > 0 && <span className="text-[#8a6a45]"> · </span>}
@@ -392,7 +395,7 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
 
   // ─── 화면 ───────────────────────────────────────────
   const next = nextBoardMilestone(lap);
-  const nextText = next ? `다음 ${next.title ? '칭호' : next.diamond ? `💎 ${n(next.diamond)}` : `📦 ${n(next.boxes!)}`}까지 ${next.lap - lap}바퀴` : '모두 받음';
+  const nextText = next ? `${next.lap - lap}바퀴 더 돌면 ${next.title ? '칭호' : next.diamond ? `💎 ${n(next.diamond)}` : `📦 ${n(next.boxes!)}`}` : '모두 받음';
   // 이정표는 같은 간격 — 채움은 마지막으로 지난 이정표와 다음 이정표 사이를 비율로.
   const M = BOARD_MILESTONES.length;
   const passed = BOARD_MILESTONES.filter((m) => lap >= m.lap).length;
@@ -538,7 +541,7 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
             </span>
           </div>
           <div className={`${s.parch} px-2.5 py-0.5`}>
-            <div ref={logRef} className="h-[78px] overflow-y-auto overscroll-contain">
+            <div ref={logRef} className="h-[84px] overflow-y-auto overscroll-contain">
               {rows.length === 0 ? (
                 <p className="py-6 text-center text-[11.5px] text-[#8a6a45]">아직 굴린 기록이 없어요</p>
               ) : (
@@ -615,7 +618,7 @@ function TotalPopup({ ov, onClose }: { ov: BoardOverview; onClose: () => void })
   const g = ov.guild;
   return (
     <ModalShell onClose={onClose} label="받은 보상">
-      <ModalLayout title="받은 보상" subtitle="성탄 보드에서 지금까지" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[460px]">
+      <ModalLayout bodyClass={XMAS.modalBody} title="받은 보상" subtitle="성탄 보드에서 지금까지" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[460px]">
         <h3 className="text-[12px] font-extrabold text-zinc-400">나</h3>
         <div className="mt-1">
           <Row icon="💎" label="다이아" value={n(ov.totals.gem)} cls="text-sky-200" />
@@ -633,7 +636,7 @@ function TotalPopup({ ov, onClose }: { ov: BoardOverview; onClose: () => void })
                 <p className="mt-3 text-[11px] font-bold text-zinc-500">길드원 기여</p>
                 <ol className="mt-1 text-[12px]">
                   {g.members.map((m, i) => (
-                    <li key={`${m.nickname}-${i}`} className={`flex items-center gap-2 py-1 ${m.me ? 'text-amber-200' : 'text-zinc-300'}`}>
+                    <li key={`${m.nickname}-${i}`} className={`flex items-center gap-2 py-1 ${m.me ? 'text-[#f3d98b]' : 'text-zinc-300'}`}>
                       <span className="w-5 text-[11px] tabular-nums text-zinc-500">{i + 1}</span>
                       <span className="min-w-0 flex-1 truncate">
                         {m.nickname}
@@ -672,10 +675,11 @@ function GetPopup({
   const b = ov.buy;
   const claimable = ov.tasks.filter((t) => t.done && !t.claimed).length;
   const pt = b.nextPointPrice;
-  const btn = 'rounded-lg bg-amber-500 px-2.5 py-1.5 text-[11.5px] font-extrabold text-[#2a1a05] disabled:bg-zinc-700 disabled:text-zinc-400';
+  const btn = `rounded-lg ${XMAS.claimBtn} px-2.5 py-1.5 text-[11.5px] font-extrabold disabled:bg-zinc-700 disabled:text-zinc-400`;
   return (
     <ModalShell onClose={onClose} label="주사위 얻기">
       <ModalLayout
+        bodyClass={XMAS.modalBody}
         title="주사위 얻기"
         subtitle={`남은 주사위 ${ov.dice}개 · ${CHRISTMAS_ACCRUE_END_LABEL}에 사라져요`}
         maxBodyClass="max-h-[480px]"
@@ -684,7 +688,7 @@ function GetPopup({
             <ModalButton tone="neutral" onClick={onClose}>
               닫기
             </ModalButton>
-            <ModalButton tone="primary" onClick={() => onClaim()} disabled={!live || busy || claimable === 0}>
+            <ModalButton tone="xmas" onClick={() => onClaim()} disabled={!live || busy || claimable === 0}>
               {claimable > 0 ? `모두 받기 (${claimable})` : '모두 받음'}
             </ModalButton>
           </>
@@ -750,7 +754,7 @@ function GetPopup({
 function LogPopup({ rows, onClose }: { rows: LogRow[]; onClose: () => void }) {
   return (
     <ModalShell onClose={onClose} label="전체 기록">
-      <ModalLayout title="전체 기록" subtitle="최근 굴림부터" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[460px]" bodyPad="sm">
+      <ModalLayout bodyClass={XMAS.modalBody} title="전체 기록" subtitle="최근 굴림부터" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[460px]" bodyPad="sm">
         <div className={`${s.parch} px-2.5 py-1`}>
           {rows.length === 0 ? (
             <p className="py-6 text-center text-[12px] text-[#8a6a45]">아직 굴린 기록이 없어요</p>
@@ -766,7 +770,7 @@ function LogPopup({ rows, onClose }: { rows: LogRow[]; onClose: () => void }) {
 function InfoPopup({ onClose }: { onClose: () => void }) {
   return (
     <ModalShell onClose={onClose} label="성탄 보드 안내">
-      <ModalLayout title="성탄 보드 안내" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[480px]">
+      <ModalLayout bodyClass={XMAS.modalBody} title="성탄 보드 안내" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[480px]">
         <div className="space-y-4 text-[12px] leading-relaxed text-zinc-300">
           <section>
             <h3 className="mb-1 text-[12px] font-extrabold text-zinc-100">주사위</h3>
@@ -822,13 +826,13 @@ function SummaryPopup({ times, r, onClose }: { times: number; r: BoardRollResult
   const none = g.gem + g.box + g.dice + g.tax === 0 && g.titles.length === 0;
   return (
     <ModalShell onClose={onClose} onSubmit={onClose} label={`${times}회 굴리기 결과`}>
-      <ModalLayout title={`${times}회 굴리기 결과`} subtitle={subtitle} footer={<CloseFooter onClose={onClose} />}>
+      <ModalLayout bodyClass={XMAS.modalBody} title={`${times}회 굴리기 결과`} subtitle={subtitle} footer={<CloseFooter onClose={onClose} />}>
         {none && <p className="py-3 text-center text-[12px] text-zinc-400">이번에는 받은 보상이 없어요</p>}
         {g.gem > 0 && <Row icon="💎" label="다이아" value={`+${n(g.gem)}`} cls="text-sky-200" />}
         {g.box > 0 && <Row icon="📦" label="보급 상자" value={`+${n(g.box)}`} />}
         {g.dice > 0 && <Row icon={<Img k="dice" className="h-7 w-7" />} label="주사위" value={`+${n(g.dice)}`} />}
         {g.tax > 0 && <Row icon={<Img k="tax" className="h-7 w-7" />} label="길드 세금" value={`💎 +${n(g.tax)}`} cls="text-emerald-300" />}
-        {g.titles.length > 0 && <p className="mt-2 text-[12px] font-bold text-amber-200">한정 칭호를 받았어요</p>}
+        {g.titles.length > 0 && <p className="mt-2 text-[12px] font-bold text-[#f3d98b]">한정 칭호를 받았어요</p>}
       </ModalLayout>
     </ModalShell>
   );
