@@ -51,7 +51,7 @@ const FACE: Record<number, [number, number]> = { 1: [0, 0], 6: [0, 180], 3: [0, 
 
 type LogRow = { no: number; die: number; parts: LogPart[] };
 type Reward = { kind: '' | 'tax' | 'card'; img?: string; emoji?: string; big: string; label: string };
-type Popup = 'tot' | 'get' | 'log' | 'info' | null;
+type Popup = 'tot' | 'get' | 'log' | 'info' | 'mile' | null;
 
 const toRow = (r: BoardRollRow): LogRow => ({ no: r.no, die: r.die, parts: describeRoll(r.events) });
 
@@ -406,14 +406,14 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
 
   // ─── 화면 ───────────────────────────────────────────
   const next = nextBoardMilestone(lap);
-  const nextText = next ? `${next.lap - lap}바퀴 더 돌면 ${next.title ? '칭호' : next.diamond ? `💎 ${n(next.diamond)}` : `📦 ${n(next.boxes!)}`}` : '모두 받음';
+  const nextText = next ? `${next.lap - lap}바퀴 더 → ${next.title ? '칭호' : next.diamond ? `💎 ${n(next.diamond)}` : `📦 ${n(next.boxes!)}`}` : '모두 받음';
   // 이정표는 같은 간격 — 채움은 마지막으로 지난 이정표와 다음 이정표 사이를 비율로.
   const M = BOARD_MILESTONES.length;
   const passed = BOARD_MILESTONES.filter((m) => lap >= m.lap).length;
   const prevLap = passed > 0 ? BOARD_MILESTONES[passed - 1]!.lap : 0;
   const seg = passed >= M ? 1 : (passed - 1 + (lap - prevLap) / (BOARD_MILESTONES[passed]!.lap - prevLap)) / (M - 1);
   const fillRatio = Math.max(0, Math.min(1, passed === 0 ? 0 : seg));
-  const nodeLeft = (i: number) => `calc(15px + (100% - 30px) * ${i / (M - 1)})`;
+  const nodeLeft = (i: number) => `${(i / (M - 1)) * 100}%`;
 
   return (
     <div ref={rootRef} className="relative mt-3">
@@ -421,9 +421,11 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
         {/* 지붕: 완주 바퀴 · 다음 이정표 · 받은 보상 */}
         <div>
           <div className={s.head}>
-            <span className="min-w-0 truncate text-[12.5px] font-extrabold text-[#f3e8cf]">
-              완주 <b className="text-[15px] text-white">{lap}</b>바퀴
-              <span className="ml-1.5 text-[11px] font-bold text-[#e9d6ae]/70">{nextText}</span>
+            <span className="flex min-w-0 items-center text-[12.5px] font-extrabold text-[#f3e8cf]">
+              <span className="whitespace-nowrap">
+                완주 <b className="text-[15px] text-white">{lap}</b>바퀴
+              </span>
+              <span className={`${s.chip} truncate`}>{nextText}</span>
             </span>
             <button
               key={bumpKey}
@@ -435,32 +437,33 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
               받은 보상
             </button>
           </div>
+          {/* 노드·라벨을 누르면 전체 보상 단계 팝업(12-18: 토스트 대신). */}
           <div className={s.track}>
             <div className={s.bar} />
-            <div className={s.fill} style={{ width: `calc((100% - 30px) * ${fillRatio})` }} />
-            {BOARD_MILESTONES.map((m, i) => (
-              <button
-                key={m.lap}
-                type="button"
-                aria-label={`${m.lap}바퀴 보상`}
-                onClick={() =>
-                  showHeaderToast({
-                    title: `${m.lap}바퀴 완주 보상`,
-                    detail: [m.diamond ? `💎 ${n(m.diamond)}` : '', m.boxes ? `📦 ${n(m.boxes)}` : '', m.title ? '한정 칭호' : ''].filter(Boolean).join(' · '),
-                  })
-                }
-                className={`${s.nd} ${lap >= m.lap ? s.ndOk : ''}`}
-                style={{ left: nodeLeft(i) }}
-              >
-                {m.title ? <small>칭호</small> : m.diamond ? '💎' : '📦'}
-              </button>
-            ))}
+            <div className={s.fill} style={{ width: `${fillRatio * 100}%` }} />
+            {BOARD_MILESTONES.map((m, i) => {
+              const ok = lap >= m.lap;
+              const isNext = next?.lap === m.lap;
+              return (
+                <button
+                  key={m.lap}
+                  type="button"
+                  aria-label={`${m.lap}바퀴 보상 단계 보기`}
+                  onClick={() => setPopup('mile')}
+                  className={`${s.nd} ${ok ? s.ndOk : isNext ? s.ndNext : ''}`}
+                  style={{ left: nodeLeft(i) }}
+                >
+                  {ok ? '✓' : m.title ? <small>칭호</small> : m.diamond ? '💎' : '📦'}
+                </button>
+              );
+            })}
           </div>
-          <div className={s.ndLabels}>
-            {BOARD_MILESTONES.map((m, i) => (
-              <span key={m.lap} style={{ left: nodeLeft(i) }}>
+          <div className={s.ndLabels} style={{ gridTemplateColumns: `repeat(${M}, 1fr)` }}>
+            {BOARD_MILESTONES.map((m) => (
+              <button key={m.lap} type="button" tabIndex={-1} onClick={() => setPopup('mile')} className={lap >= m.lap ? s.ok : next?.lap === m.lap ? s.nx : ''}>
                 {m.lap}바퀴
-              </span>
+                <b>{mileShort(m)}</b>
+              </button>
             ))}
           </div>
         </div>
@@ -595,6 +598,7 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
       {popup === 'get' && <GetPopup ov={ov} busy={getBusy} live={live} onClaim={claim} onBuy={buy} onClose={() => setPopup(null)} />}
       {popup === 'log' && <LogPopup rows={rows} onClose={() => setPopup(null)} />}
       {popup === 'info' && <InfoPopup onClose={() => setPopup(null)} />}
+      {popup === 'mile' && <MilePopup lap={lap} onClose={() => setPopup(null)} />}
       {summary && <SummaryPopup times={summary.times} r={summary.r} onClose={() => setSummary(null)} />}
     </div>
   );
@@ -623,6 +627,40 @@ function CloseFooter({ onClose }: { onClose: () => void }) {
     <ModalButton tone="neutral" onClick={onClose}>
       닫기
     </ModalButton>
+  );
+}
+
+/** 노드 아래 짧은 보상 표기 — 칸이 좁아 1,000 단위는 '1천'으로, 칭호 단계는 '칭호'. */
+function mileShort(m: (typeof BOARD_MILESTONES)[number]): string {
+  if (m.title) return '칭호';
+  if (m.diamond) return `💎${m.diamond % 1000 === 0 ? `${m.diamond / 1000}천` : n(m.diamond)}`;
+  return `📦${n(m.boxes ?? 0)}`;
+}
+
+/** 완주 보상 단계 전체(12-18: 노드 토스트 대신) — 받음 / 다음(남은 바퀴) / 남음. */
+function MilePopup({ lap, onClose }: { lap: number; onClose: () => void }) {
+  const next = nextBoardMilestone(lap);
+  return (
+    <ModalShell onClose={onClose} onSubmit={onClose} label="완주 보상">
+      <ModalLayout bodyClass={XMAS.modalBody} title="완주 보상" subtitle={`지금 ${lap}바퀴 완주`} footer={<CloseFooter onClose={onClose} />} bodyPad="sm">
+        <ol className="px-2 py-1">
+          {BOARD_MILESTONES.map((m) => {
+            const ok = lap >= m.lap;
+            const isNext = next?.lap === m.lap;
+            const reward = [m.diamond ? `💎 ${n(m.diamond)}` : '', m.boxes ? `📦 ${n(m.boxes)}` : '', m.title ? '한정 칭호' : ''].filter(Boolean).join(' · ');
+            return (
+              <li key={m.lap} className={`flex items-center gap-2.5 border-b border-white/5 py-2 text-[12.5px] last:border-0 ${ok ? 'opacity-60' : ''}`}>
+                <span className={`w-12 flex-none font-bold tabular-nums ${isNext ? XMAS.gold : 'text-zinc-300'}`}>{m.lap}바퀴</span>
+                <span className="min-w-0 flex-1 tabular-nums text-zinc-100">{reward}</span>
+                <span className={`flex-none text-[11px] font-bold ${ok ? 'text-emerald-300' : isNext ? XMAS.gold : 'text-zinc-500'}`}>
+                  {ok ? '✓ 받음' : `${m.lap - lap}바퀴 남음`}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </ModalLayout>
+    </ModalShell>
   );
 }
 

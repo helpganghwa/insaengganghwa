@@ -15,7 +15,7 @@
   image-rendering: pixelated;
 }
 
-/* 지붕 트랙 */
+/* 지붕 트랙 — 작은 노드·얇은 막대 + 노드 아래 바퀴·보상 두 줄(12-18 시안 D 채택) */
 .head {
   display: flex;
   align-items: center;
@@ -24,65 +24,91 @@
   padding: 2px 2px 0;
   min-height: 30px;
 }
+.chip {
+  margin-left: 6px;
+  border-radius: 99px;
+  background: #ffcf4a;
+  padding: 2px 9px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #2a1508;
+  white-space: nowrap;
+}
 .track {
   position: relative;
-  height: 30px;
-  margin: 2px 0 0;
+  height: 26px;
+  margin: 6px 16px 0;
 }
 .bar,
 .fill {
   position: absolute;
   top: 11px;
-  height: 8px;
+  left: 0;
+  height: 4px;
   border-radius: 99px;
 }
 .bar {
-  left: 15px;
-  right: 15px;
+  right: 0;
   background: #22160b;
-  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.5);
 }
 .fill {
-  left: 15px;
-  background: repeating-linear-gradient(135deg, #c0261c 0 6px, var(--cream) 6px 12px);
+  background: #ffcf4a;
   transition: width 0.5s;
 }
 .nd {
   position: absolute;
   top: 0;
-  width: 30px;
-  height: 30px;
-  margin-left: -15px;
+  width: 26px;
+  height: 26px;
+  margin-left: -13px;
+  border: 0;
+  padding: 0;
   border-radius: 50%;
-  background: var(--cream);
-  box-shadow: 0 3px 0 #a8916b;
+  background: #5a3d20;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 900;
-  color: var(--ink);
+  color: var(--cream);
 }
 .nd small {
-  font-size: 9px;
+  font-size: 8.5px;
 }
 .ndOk {
   background: #ffcf4a;
-  box-shadow: 0 3px 0 #9a6a10, 0 0 0 2px #fff2d6;
+  color: var(--ink);
+}
+.ndNext {
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: 0 0 0 2px #e0574d;
 }
 .ndLabels {
-  position: relative;
-  height: 14px;
-  margin-top: 4px;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 14px;
-  color: rgba(233, 214, 174, 0.8);
+  display: grid;
+  margin: 3px -8px 2px;
+  text-align: center;
+  line-height: 1.2;
 }
-.ndLabels span {
-  position: absolute;
-  transform: translateX(-50%);
-  white-space: nowrap;
+.ndLabels button {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: 9.5px;
+  font-weight: 800;
+  color: rgba(233, 214, 174, 0.7);
+  font-variant-numeric: tabular-nums;
+}
+.ndLabels b {
+  display: block;
+  font-size: 10px;
+  color: var(--cream);
+}
+.ndLabels .ok b {
+  color: #ffcf4a;
+}
+.ndLabels .nx b {
+  color: #fff;
 }
 
 /* 보드 */
