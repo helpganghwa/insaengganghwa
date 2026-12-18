@@ -35,7 +35,7 @@ import type { SendChatResult } from '@/lib/game/chat/send';
 
 import { deleteChat, reportChat, setChatBlockAction } from './actions';
 import { ChatDateDivider, ChatRow, chatDateLabel, RESTORE_KEY } from './ChatRow';
-import { useScrollFxPause } from './useScrollFxPause';
+import { useChatFxScope } from './useChatFxScope';
 import {
   WhisperPane,
   type WhisperMessageDto,
@@ -132,6 +132,25 @@ function applyPanelBox(el: HTMLDivElement | null, box: KbBox | null) {
  * 실사용 체감상 '대화가 끊기지 않는' 구간을 덮는다.
  */
 const PAGE = 200;
+/**
+ * 나눠 그리기(2026-12-18) — 200건을 받아 두되 처음엔 최근 이만큼만 그리고, 위로 올리면 LOAD_OLDER_CHUNK씩 더 붙인다.
+ * 200행을 한 번에 그리면 열 때와 스크롤할 때 모두 무거웠다(칭호 효과·아바타가 행마다 있음).
+ * 받는 양(PAGE)은 그대로라 서버 요청·폴링은 바뀌지 않는다.
+ */
+const CHAT_WINDOW = 60;
+/** 위로 올릴 때 한 번에 붙이는 행 수 — 60행을 한 프레임에 붙이면 스크롤 중 한 프레임이 길게 끊겼다(측정). */
+const LOAD_OLDER_CHUNK = 30;
+/** 맨 위에서 이만큼(px) 안으로 들어오면 미리 더 붙인다 — 끝에 닿아 멈추기 전에. */
+const LOAD_OLDER_PX = 400;
+
+/** 답장 인용 줄 탭 → 원래 메시지로 스크롤 + 잠깐 깜빡임. */
+function jumpFlash(el: HTMLElement) {
+  el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  el.classList.remove('chat-reply-flash');
+  void el.offsetWidth; // 연속 탭에도 애니메이션을 처음부터 다시
+  el.classList.add('chat-reply-flash');
+  window.setTimeout(() => el.classList.remove('chat-reply-flash'), 1700);
+}
 /** 친구 목록 → 귓속말 진입 이벤트명. detail = { peerUserId }. */
 export const WHISPER_OPEN_EVENT = 'ig:whisper-open';
 
@@ -218,6 +237,17 @@ export function ChatDock() {
   const [latest, setLatest] = useState<ChatMessageDto | null>(null);
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessageDto[]>([]);
+  // 나눠 그리기(CHAT_WINDOW) — 목록을 통째로 새로 받을 때마다 winGen을 올려 '최근 60행'으로 되돌린다.
+  // 시작 행은 id로 고정한다: 새 메시지가 아래에 붙어도 위쪽 행이 빠지지 않아 읽던 자리가 밀리지 않는다.
+  const [winGen, setWinGen] = useState(0);
+  const [win, setWin] = useState<{ gen: number; startId: string | null }>({ gen: -1, startId: null });
+  const resetWindow = useCallback(() => setWinGen((g) => g + 1), []);
+  /** 위에 행을 붙이기 직전의 스크롤 상태 — 붙인 뒤 같은 내용이 같은 자리에 보이게 되돌린다. */
+  const olderAnchorRef = useRef<{ h: number; top: number } | null>(null);
+  /** 그려지지 않은 위쪽 메시지로 답장 이동할 때 — 행을 붙인 다음 렌더에서 이동한다. */
+  const pendingJumpRef = useRef<string | null>(null);
+  /** 렌더 밖(답장 이동 콜백)에서 읽는 미러 — onJump를 안정 참조로 두어 ChatRow memo를 지킨다. */
+  const winMirrorRef = useRef<{ gen: number; ids: string[] }>({ gen: 0, ids: [] });
   const [input, setInput] = useState('');
   const [cooldown, setCooldown] = useState(0);
   const [sending, setSending] = useState(false);
@@ -318,8 +348,8 @@ export function ChatDock() {
   const needInitialScrollRef = useRef(false);
   // onScroll rAF 스로틀 — scrollHeight 읽기는 강제 리플로우라 프레임당 1회로 제한.
   const scrollRafRef = useRef(0);
-  // 스크롤 중 칭호 fx 일시정지(.chat-scrolling 토글) — 리렌더 없는 직접 DOM.
-  const fxPause = useScrollFxPause();
+  // 칭호 효과는 보이는 행만·스크롤 중 정지(.chat-fxscope·data-fxrun) — 리렌더 없는 직접 DOM.
+  const { attach: fxAttach, onScrollFx } = useChatFxScope(listRef);
   useLayoutEffect(() => {
     openRef.current = open;
   }, [open]);
@@ -931,12 +961,13 @@ export function ChatDock() {
     if (gidCacheRef.current && gidCacheRef.current.sid !== sid) rememberGid(null);
     if (prevSidRef.current !== null && prevSidRef.current !== sid) {
       setMessages([]);
+      resetWindow();
       setLatest(null);
       myFieldsRef.current = null;
       bufRef.current = { all: { messages: [] }, guild: { messages: [] } };
     }
     prevSidRef.current = sid;
-  }, [sid, rememberGid]);
+  }, [sid, rememberGid, resetWindow]);
 
   // 전체(월드) 채널 Realtime 구독 — **패널이 열린 동안만**(2026-08-06, 동접 1천 대비).
   // 이 채널만 열림 전용인 이유는 fan-out 폭이다: broadcast 1건이 그 서버 접속자 **전원**에게
@@ -1148,6 +1179,7 @@ export function ChatDock() {
               else setUnseenBelow(true);
             }
           } else {
+            // 통째 교체지만 나눠 그리기는 되돌리지 않는다 — 시작 행 id가 남아 있으면 읽던 자리 유지.
             setMessages((prev) => [...ms, ...prev.filter((m) => m.id.startsWith('tmp-'))]);
           }
           // 열림 폴링은 활성 채널 탭 기준 — 미니바(전체 최신)는 전체 탭일 때만 갱신.
@@ -1229,6 +1261,7 @@ export function ChatDock() {
         if (!el || el.scrollHeight - el.scrollTop - el.clientHeight < 120)
           needInitialScrollRef.current = true;
         setMessages((prev) => [...r.messages, ...prev.filter((m) => m.id.startsWith('tmp-'))]);
+        resetWindow();
       }
     });
   };
@@ -1250,6 +1283,7 @@ export function ChatDock() {
       bufRef.current[cur] = { messages };
       tabRef.current = next;
       setMessages(bufRef.current[next].messages);
+      resetWindow();
     }
     setTab(next);
     setUnseenBelow(false);
@@ -1262,6 +1296,7 @@ export function ChatDock() {
       if (!el || el.scrollHeight - el.scrollTop - el.clientHeight < 120)
         needInitialScrollRef.current = true;
       setMessages((prev) => [...r.messages, ...prev.filter((m) => m.id.startsWith('tmp-'))]);
+      resetWindow();
       if (next === 'all') {
         const lastUser = [...r.messages].reverse().find((m) => !m.sys && !m.sysGuild);
         if (lastUser) setLatest(lastUser);
@@ -1544,14 +1579,21 @@ export function ChatDock() {
     if (el.scrollHeight - el.scrollTop - el.clientHeight < 120) el.scrollTop = el.scrollHeight;
   }, [replyTarget]);
   // 인용 줄 탭 → 원래 메시지로 스크롤 + 잠깐 깜빡임. 목록에 없으면(오래돼 안 불러온 메시지) 무동작.
+  // 나눠 그리기로 아직 안 그린 위쪽 메시지면 그 행까지 붙인 다음 렌더에서 이동한다(pendingJumpRef).
   const onJump = useCallback((id: string) => {
-    const el = listRef.current?.querySelector<HTMLElement>(`[data-mid="${CSS.escape(id)}"]`);
-    if (!el) return;
-    el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    el.classList.remove('chat-reply-flash');
-    void el.offsetWidth; // 연속 탭에도 애니메이션을 처음부터 다시
-    el.classList.add('chat-reply-flash');
-    window.setTimeout(() => el.classList.remove('chat-reply-flash'), 1700);
+    const list = listRef.current;
+    if (!list) return;
+    const el = list.querySelector<HTMLElement>(`[data-mid="${CSS.escape(id)}"]`);
+    if (el) {
+      jumpFlash(el);
+      return;
+    }
+    const { gen, ids } = winMirrorRef.current;
+    const i = ids.indexOf(id);
+    if (i < 0) return;
+    pendingJumpRef.current = id;
+    olderAnchorRef.current = { h: list.scrollHeight, top: list.scrollTop };
+    setWin({ gen, startId: ids[Math.max(0, i - 3)] ?? null });
   }, []);
 
   // ── WhisperPane 연결 콜백 —— 전부 안정 참조(패널 내부 effect 재실행 방지).
@@ -1667,7 +1709,52 @@ export function ChatDock() {
     [visibleMessages],
   );
 
+  // 나눠 그리기 — 그릴 시작 행. 통째로 새로 받은 직후(gen 불일치)는 최근 CHAT_WINDOW행, 고정된 시작 행이
+  // 목록에서 빠졌으면(200건 상한으로 위가 잘림) 처음부터 — 이미 그리던 행이 사라져 읽던 자리가 밀리지 않게.
+  const winStart = useMemo(() => {
+    const def = Math.max(0, listRows.length - CHAT_WINDOW);
+    if (win.gen !== winGen || !win.startId) return def;
+    const i = listRows.findIndex((r) => r.m.id === win.startId);
+    return i < 0 ? 0 : i;
+  }, [listRows, win, winGen]);
+  const shownRows = useMemo(() => {
+    if (winStart === 0) return listRows;
+    const rows = listRows.slice(winStart);
+    // 맨 위 행엔 항상 날짜 구분선(전체를 그릴 때 첫 항목과 같은 규칙), 위 행과의 묶음도 끊는다.
+    const first = rows[0];
+    if (first && !first.date) rows[0] = { m: first.m, prev: undefined, date: chatDateLabel(first.m.createdAt) };
+    return rows;
+  }, [listRows, winStart]);
+  // 시작 행을 id로 고정 — 이후 새 메시지가 붙어도 시작이 밀리지 않는다. 렌더 중 상태 맞추기(React 권장
+  // '이전 렌더 정보 저장' 패턴)라 커밋 전에 한 번 더 그릴 뿐 화면엔 한 번만 나간다. 값이 같으면 건드리지 않는다.
+  const pinId = listRows[winStart]?.m.id ?? null;
+  if (win.gen !== winGen || win.startId !== pinId) setWin({ gen: winGen, startId: pinId });
+  useLayoutEffect(() => {
+    winMirrorRef.current = { gen: winGen, ids: listRows.map((r) => r.m.id) };
+  }, [listRows, winGen]);
+  // 위에 행을 붙인 뒤 — 같은 내용이 같은 자리에 보이도록 늘어난 높이만큼 내려 준다. 답장 이동 대기분도 여기서.
+  useLayoutEffect(() => {
+    const anchor = olderAnchorRef.current;
+    const el = listRef.current;
+    if (!anchor || !el) return;
+    olderAnchorRef.current = null;
+    el.scrollTop = anchor.top + (el.scrollHeight - anchor.h);
+    const jumpId = pendingJumpRef.current;
+    if (jumpId) {
+      pendingJumpRef.current = null;
+      const target = el.querySelector<HTMLElement>(`[data-mid="${CSS.escape(jumpId)}"]`);
+      if (target) jumpFlash(target);
+    }
+  }, [shownRows]);
+
   if (!visible) return null;
+
+  /** 맨 위 근처까지 올라오면 LOAD_OLDER_CHUNK행을 더 붙인다(스크롤 rAF 안에서 호출). */
+  const loadOlderIfNear = (el: HTMLDivElement) => {
+    if (winStart === 0 || olderAnchorRef.current || el.scrollTop > LOAD_OLDER_PX) return;
+    olderAnchorRef.current = { h: el.scrollHeight, top: el.scrollTop };
+    setWin({ gen: winGen, startId: listRows[Math.max(0, winStart - LOAD_OLDER_CHUNK)]?.m.id ?? null });
+  };
 
   const visibleLatest = latest && !blocked.has(latest.userId) ? latest : null;
 
@@ -1806,18 +1893,19 @@ export function ChatDock() {
             ) : (
               <>
             <div
-              ref={listRef}
+              ref={fxAttach}
               onScroll={() => {
-                fxPause(listRef.current);
+                onScrollFx();
                 if (scrollRafRef.current) return;
                 scrollRafRef.current = requestAnimationFrame(() => {
                   scrollRafRef.current = 0;
                   const el = listRef.current;
-                  if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 120)
-                    setUnseenBelow(false);
+                  if (!el) return;
+                  if (el.scrollHeight - el.scrollTop - el.clientHeight < 120) setUnseenBelow(false);
+                  loadOlderIfNear(el);
                 });
               }}
-              className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 py-2"
+              className="chat-fxscope min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 py-2"
             >
               {tab === 'guild' && !myGuild ? (
                 <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">
@@ -1843,7 +1931,7 @@ export function ChatDock() {
               {/* 날짜 구분선 — 귓속말 스레드와 같은 컴포넌트·같은 규칙(시스템 라인도 날짜 계산에
                   포함). 구분선을 사이에 두면 연속 발언 묶음도 끊는다(prevMsg 생략). */}
               {(tab !== 'guild' || myGuild) &&
-                listRows.map(({ m, prev, date }) => (
+                shownRows.map(({ m, prev, date }) => (
                   <Fragment key={m.id}>
                     {date ? <ChatDateDivider label={date} /> : null}
                     <ChatRow
