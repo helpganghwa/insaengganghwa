@@ -67,12 +67,12 @@ function Img({ k, className = '' }: { k: string; className?: string }) {
   return <img src={assetUrl(BOARD_IMG(k))} alt="" aria-hidden draggable={false} className={`${s.px} ${className}`} />;
 }
 
-function LogLine({ r }: { r: LogRow }) {
+function LogLine({ r, wrap = false }: { r: LogRow; wrap?: boolean }) {
   return (
-    <div className="flex items-center gap-2 border-b border-[#3b2412]/10 py-1 text-[12px] last:border-0">
+    <div className={`flex ${wrap ? 'items-start leading-5' : 'items-center'} gap-2 border-b border-[#3b2412]/10 py-1 text-[12px] last:border-0`}>
       <span className="w-8 flex-none text-[10.5px] tabular-nums text-[#8a6a45]">{r.no}회</span>
       <span className="inline-flex h-5 w-5 flex-none items-center justify-center rounded bg-[#b3261e] text-[11px] font-black text-white">{r.die}</span>
-      <span className="min-w-0 flex-1 truncate">
+      <span className={`min-w-0 flex-1 ${wrap ? 'break-keep [overflow-wrap:anywhere]' : 'truncate'}`}>
         {r.parts.map((p, i) => (
           <span key={i}>
             {i > 0 && <span className="text-[#8a6a45]"> · </span>}
@@ -757,7 +757,7 @@ function LogPopup({ rows, onClose }: { rows: LogRow[]; onClose: () => void }) {
           {rows.length === 0 ? (
             <p className="py-6 text-center text-[12px] text-[#8a6a45]">아직 굴린 기록이 없어요</p>
           ) : (
-            [...rows].reverse().map((r) => <LogLine key={r.no} r={r} />)
+            [...rows].reverse().map((r) => <LogLine key={r.no} r={r} wrap />)
           )}
         </div>
       </ModalLayout>
@@ -772,7 +772,7 @@ function InfoPopup({ onClose }: { onClose: () => void }) {
         <div className="space-y-4 text-[12px] leading-relaxed text-zinc-300">
           <section>
             <h3 className="mb-1 text-[12px] font-extrabold text-zinc-100">주사위</h3>
-            <p>1~6이 각각 1/6로 나와요. 접속, 레이드 공격, 파견, 대난투 참가, 무한의 탑 도전을 하면 하루에 하나씩 1개를 받아요. 12/24~26에는 저녁 8시부터 그날 자정까지 주사위 5개를 더 받을 수 있어요.</p>
+            <p>1~6이 각각 1/6로 나와요. 접속, 레이드 공격, 파견, 대난투 참가, 무한의 탑 도전을 하면 하루에 하나씩 1개를 받아요. 12/24~26 저녁 8시 보급 우편에 주사위 5개가 함께 와요.</p>
             <p className="mt-1">남은 주사위는 {CHRISTMAS_ACCRUE_END_LABEL}에 사라져요.</p>
           </section>
           <section>
