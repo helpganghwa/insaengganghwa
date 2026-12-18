@@ -318,7 +318,7 @@ export function ChatDock() {
   const needInitialScrollRef = useRef(false);
   // onScroll rAF 스로틀 — scrollHeight 읽기는 강제 리플로우라 프레임당 1회로 제한.
   const scrollRafRef = useRef(0);
-  // 칭호 효과는 보이는 행만·스크롤 중 정지(.chat-fxscope·data-fxrun) — 리렌더 없는 직접 DOM.
+  // 칭호 효과는 보이는 행만, 화면 밖·스크롤 중엔 정적 모드(.ttag-still) — 리렌더 없는 직접 DOM.
   const { attach: fxAttach, onScrollFx } = useChatFxScope(listRef);
   useLayoutEffect(() => {
     openRef.current = open;
@@ -1817,7 +1817,7 @@ export function ChatDock() {
                     setUnseenBelow(false);
                 });
               }}
-              className="chat-fxscope min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 py-2"
+              className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 py-2"
             >
               {tab === 'guild' && !myGuild ? (
                 <div className="flex h-full flex-col items-center justify-center gap-4 px-6 text-center">

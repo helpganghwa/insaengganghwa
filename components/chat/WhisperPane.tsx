@@ -191,7 +191,7 @@ export function WhisperPane({
 
   const listRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  // 칭호 효과는 보이는 행만·스크롤 중 정지(useChatFxScope) — ChatDock 목록과 동일 처리.
+  // 칭호 효과는 보이는 행만, 화면 밖·스크롤 중엔 정적 모드(useChatFxScope) — ChatDock 목록과 동일 처리.
   const { attach: fxAttach, onScrollFx } = useChatFxScope(listRef, true);
   // 장수명 콜백(실시간 싱크·fetch 응답)이 읽는 미러 — 렌더 중 대입 대신 effect로 동기화.
   const meRef = useRef<string | null>(me);
@@ -850,7 +850,7 @@ export function WhisperPane({
         <div
           ref={fxAttach}
           onScroll={onScrollFx}
-          className="chat-fxscope min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 py-2"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 py-2"
         >
           {/* 아래 정렬(2026-08-28) — 메시지가 적을 때 위에서부터 쌓여 "최신이 최상단"으로 보이던 문제. 전체 채팅처럼
               항상 바닥에 붙인다(컨테이너보다 길면 일반 스크롤). */}
