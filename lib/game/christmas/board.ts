@@ -47,21 +47,21 @@ export type BoardOverview = {
   state: BoardState;
   dice: number;
   rolls: number;
-  totals: { gem: number; box: number; tax: number };
+  totals: { gem: number; box: number; tax: number; taxBox: number };
   tasks: BoardTaskState[];
   buy: { pointBought: number; nextPointPrice: number | null; ornBought: number; ornPrice: number; ornDaily: number; melee: number; mileage: number; ornAvailable: number };
-  guild: { id: string; name: string; total: number; members: { nickname: string; tax: number; me: boolean }[] } | null;
+  guild: { id: string; name: string; total: number; totalBox: number; members: { nickname: string; tax: number; taxBox: number; me: boolean }[] } | null;
   recent: BoardRollRow[];
 };
 
 async function loadState(dbx: Dbx, userId: string, serverId: number, lock: boolean) {
   const [r] = (await dbx.execute(sql`
-    select pos, lap, sock, next_double, next_move2, dice, rolls, gem::text gem, box, tax::text tax
+    select pos, lap, sock, next_double, next_move2, dice, rolls, gem::text gem, box, tax::text tax, tax_box
       from christmas_board where user_id = ${userId}::uuid and server_id = ${serverId}
       ${lock ? sql`for update` : sql``}
   `)) as unknown as {
     pos: number; lap: number; sock: number; next_double: boolean; next_move2: boolean; dice: number; rolls: number;
-    gem: string; box: number; tax: string;
+    gem: string; box: number; tax: string; tax_box: number;
   }[];
   return r ?? null;
 }
@@ -128,7 +128,7 @@ export async function getBoardOverview(userId: string, serverId: number, at = ne
       : { pos: 0, lap: 0, sock: 0, nextDouble: false, nextMove2: false },
     dice: st?.dice ?? 0,
     rolls: st?.rolls ?? 0,
-    totals: { gem: Number(st?.gem ?? 0), box: st?.box ?? 0, tax: Number(st?.tax ?? 0) },
+    totals: { gem: Number(st?.gem ?? 0), box: st?.box ?? 0, tax: Number(st?.tax ?? 0), taxBox: st?.tax_box ?? 0 },
     tasks,
     buy: {
       pointBought: d?.buy_point ?? 0,
@@ -152,18 +152,21 @@ async function loadGuild(dbx: Dbx, userId: string, serverId: number): Promise<Bo
   `)) as unknown as { id: string; name: string }[];
   if (!g) return null;
   const rows = (await dbx.execute(sql`
-    select c.nickname, gm.user_id::text uid, coalesce(b.tax, 0)::int tax
+    select c.nickname, gm.user_id::text uid, coalesce(b.tax, 0)::int tax, coalesce(b.tax_box, 0)::int tax_box
       from guild_members gm
       join characters c on c.user_id = gm.user_id and c.server_id = gm.server_id
       left join christmas_board b on b.user_id = gm.user_id and b.server_id = gm.server_id
      where gm.guild_id = ${g.id}::bigint
-     order by coalesce(b.tax, 0) desc, c.nickname
-  `)) as unknown as { nickname: string; uid: string; tax: number }[];
+     order by coalesce(b.tax, 0) desc, coalesce(b.tax_box, 0) desc, c.nickname
+  `)) as unknown as { nickname: string; uid: string; tax: number; tax_box: number }[];
   return {
     id: g.id,
     name: g.name,
     total: rows.reduce((a, r) => a + Number(r.tax), 0),
-    members: rows.filter((r) => r.tax > 0 || r.uid === userId).map((r) => ({ nickname: r.nickname, tax: Number(r.tax), me: r.uid === userId })),
+    totalBox: rows.reduce((a, r) => a + Number(r.tax_box), 0),
+    members: rows
+      .filter((r) => r.tax > 0 || r.tax_box > 0 || r.uid === userId)
+      .map((r) => ({ nickname: r.nickname, tax: Number(r.tax), taxBox: Number(r.tax_box), me: r.uid === userId })),
   };
 }
 
@@ -319,9 +322,9 @@ export type BoardRollResult = {
   rolls: BoardRollRow[];
   state: BoardState;
   dice: number;
-  gained: { gem: number; box: number; dice: number; tax: number; titles: string[] };
+  gained: { gem: number; box: number; dice: number; tax: number; taxBox: number; titles: string[] };
   totals: BoardOverview['totals'];
-  guildTotal: number | null;
+  guildTotal: { gem: number; box: number } | null;
 };
 
 /**
@@ -356,6 +359,7 @@ export async function rollBoard(userId: string, serverId: number, times: number,
       sum.box += r.totals.box;
       sum.dice += r.totals.dice;
       sum.tax += r.totals.tax;
+      sum.taxBox += r.totals.taxBox;
       sum.titles.push(...r.totals.titles);
       rolls.push({ no: row.rolls + i + 1, die, events: r.events });
     }
@@ -381,22 +385,26 @@ export async function rollBoard(userId: string, serverId: number, times: number,
       update christmas_board set pos = ${state.pos}, lap = ${state.lap}, sock = ${state.sock},
              next_double = ${state.nextDouble}, next_move2 = ${state.nextMove2},
              dice = dice - ${n} + ${sum.dice}, rolls = rolls + ${n},
-             gem = gem + ${sum.gem}, box = box + ${sum.box}, tax = tax + ${sum.tax}, updated_at = now()
+             gem = gem + ${sum.gem}, box = box + ${sum.box}, tax = tax + ${sum.tax}, tax_box = tax_box + ${sum.taxBox}, updated_at = now()
        where user_id = ${userId}::uuid and server_id = ${serverId}
     `);
 
     if (sum.box > 0) await grantBoxes(tx, userId, serverId, sum.box);
-    let guildTotal: number | null = null;
-    if (sum.tax > 0 && gm) {
+    let guildTotal: BoardRollResult['guildTotal'] = null;
+    if ((sum.tax > 0 || sum.taxBox > 0) && gm) {
       // for no key update — 월드보스 정산과 같은 잠금(길드 해산과 교착 방지, world-boss/spawn.ts).
       const [g] = (await tx.execute(sql`select id from guilds where id = ${gm.gid}::bigint for no key update`)) as unknown as { id: string }[];
       if (g) {
-        await tx.execute(sql`update guilds set tax_pool_diamond = tax_pool_diamond + ${sum.tax}::bigint where id = ${gm.gid}::bigint`);
+        await tx.execute(sql`
+          update guilds set tax_pool_diamond = tax_pool_diamond + ${sum.tax}::bigint, tax_pool_boxes = tax_pool_boxes + ${sum.taxBox}
+           where id = ${gm.gid}::bigint
+        `);
         // 길드 기록 — 길드원 1명·하루 1줄로 합산(굴릴 때마다 줄이 쌓이지 않게).
         const from = kstStartOfDay(at).toISOString();
         const upd = (await tx.execute(sql`
           update guild_audit_log
-             set detail = jsonb_build_object('diamond', coalesce((detail->>'diamond')::int, 0) + ${sum.tax}), created_at = now()
+             set detail = jsonb_build_object('diamond', coalesce((detail->>'diamond')::int, 0) + ${sum.tax},
+                                             'boxes', coalesce((detail->>'boxes')::int, 0) + ${sum.taxBox}), created_at = now()
            where id = (select id from guild_audit_log
                         where guild_id = ${gm.gid}::bigint and action = 'xmas_board_tax' and actor_user_id = ${userId}::uuid and created_at >= ${from}
                         order by id desc limit 1)
@@ -405,14 +413,15 @@ export async function rollBoard(userId: string, serverId: number, times: number,
         if (upd.length === 0) {
           await tx.execute(sql`
             insert into guild_audit_log (server_id, guild_id, actor_user_id, action, detail)
-            values (${serverId}, ${gm.gid}::bigint, ${userId}::uuid, 'xmas_board_tax', ${JSON.stringify({ diamond: sum.tax })}::jsonb)
+            values (${serverId}, ${gm.gid}::bigint, ${userId}::uuid, 'xmas_board_tax', ${JSON.stringify({ diamond: sum.tax, boxes: sum.taxBox })}::jsonb)
           `);
         }
         const [t] = (await tx.execute(sql`
-          select coalesce(sum(b.tax), 0)::int t from guild_members m join christmas_board b on b.user_id = m.user_id and b.server_id = m.server_id
+          select coalesce(sum(b.tax), 0)::int t, coalesce(sum(b.tax_box), 0)::int tb
+            from guild_members m join christmas_board b on b.user_id = m.user_id and b.server_id = m.server_id
            where m.guild_id = ${gm.gid}::bigint
-        `)) as unknown as { t: number }[];
-        guildTotal = Number(t?.t ?? 0);
+        `)) as unknown as { t: number; tb: number }[];
+        guildTotal = { gem: Number(t?.t ?? 0), box: Number(t?.tb ?? 0) };
       }
     }
     for (const code of sum.titles) {
@@ -429,7 +438,7 @@ export async function rollBoard(userId: string, serverId: number, times: number,
       state,
       dice: after.dice,
       gained: sum,
-      totals: { gem: Number(after.gem), box: after.box, tax: Number(after.tax) },
+      totals: { gem: Number(after.gem), box: after.box, tax: Number(after.tax), taxBox: after.tax_box },
       guildTotal,
     };
   });

@@ -5,7 +5,8 @@
  *  - 개인 보드 24칸·주사위 1개. 기간은 오너먼트 이벤트와 같다(적립 마감까지 굴리기, 남은 주사위는 마감에 사라진다).
  *  - 보드에서는 오너먼트가 나오지 않는다(12-18 사용자 확정) — 칸·양말·완주 보상은 💎, 상자 칸은 📦, 선물 고르기는 💎·📦·주사위.
  *    오너먼트는 강화 성공으로만 모인다(사다리 누적과 사용 가능이 늘 같은 출처).
- *  - 길드 세금 칸 = 내 길드 곳간(guilds.tax_pool_diamond)에 직접 적립, 굴린 본인은 받지 않는다. 길드가 없으면 받는 것이 없다(12-18).
+ *  - 길드 세금 칸 둘 = 💎 칸(guilds.tax_pool_diamond)·📦 칸(guilds.tax_pool_boxes)에 직접 적립, 굴린 본인은 받지 않는다(12-18).
+ *    길드가 없으면 받는 것이 없다. '다음 보상 2배'는 멈춰서 받는 모든 보상(세금 칸·주사위 포함)에 적용(12-18).
  *  - 주사위: 무료 = 접속 1 + 오늘의 할 일 4종(레이드 공격·파견 보내기·대난투 참가·탑 도전) 각 1 + 보급 우편 동봉.
  *    구매 = 대난투 포인트(또는 마일리지 10배)·오너먼트, 각각 하루 5개까지.
  *  - 보상 규모(12-17): 할로윈 총가치 순위 100~200위(평균 💎9,600 · 14일 중 9.5일 접속)가 보드만으로 비슷한 가치를
@@ -20,7 +21,8 @@ export type BoardTileKind =
   | 'gem' // 💎(값으로 크기 구분)
   | 'box' // 📦(3슬롯 균등, 값으로 크기 구분)
   | 'dice' // 주사위 +1
-  | 'tax' // 길드 세금 — 내 길드 곳간으로(무길드면 💎 중간 칸)
+  | 'tax' // 길드 세금 💎 — 내 길드 곳간으로(무길드면 없음)
+  | 'taxBox' // 길드 세금 📦 — 내 길드 곳간 상자로(무길드면 없음)
   | 'letter' // 산타의 편지 — 카드 한 장
   | 'chim' // 굴뚝(모서리) — 맞은편 굴뚝으로
   | 'hill' // 눈썰매 — 앞으로 3칸
@@ -42,8 +44,8 @@ export const BOARD_GEM = { s: 60, m: 150, l: 400 } as const;
 export const BOARD_GEM_EXTRA = 90;
 /** 📦 칸 값(작음·중간) — 3의 배수. */
 export const BOARD_BOX = { s: 6, m: 9 } as const;
-/** 길드 세금 칸 — 내 길드 곳간 💎. 무길드면 받는 것이 없다(12-18). */
-export const BOARD_TAX = 100;
+/** 길드 세금 칸 — 💎 칸·📦 칸이 하나씩, 내 길드 곳간으로(12-18 확정 500/30). 무길드면 받는 것이 없다. 📦는 3의 배수. */
+export const BOARD_TAX = { gem: 500, box: 30 } as const;
 /** 양말 — 지나칠 때마다 쌓이는 💎(정확히 멈추면 쌓인 만큼 받고 비운다). 시작값 0. */
 export const BOARD_SOCK_STEP = 20;
 
@@ -53,7 +55,7 @@ export const BOARD_TILES: readonly BoardTile[] = [
   { kind: 'gem', value: BOARD_GEM.s },
   { kind: 'letter' },
   { kind: 'box', value: BOARD_BOX.m },
-  { kind: 'tax', value: BOARD_TAX },
+  { kind: 'tax', value: BOARD_TAX.gem },
   { kind: 'box', value: BOARD_BOX.s },
   { kind: 'chim' },
   { kind: 'gem', value: BOARD_GEM.s },
@@ -65,7 +67,7 @@ export const BOARD_TILES: readonly BoardTile[] = [
   { kind: 'box', value: BOARD_BOX.s },
   { kind: 'dice' },
   { kind: 'gem', value: BOARD_GEM.l },
-  { kind: 'tax', value: BOARD_TAX },
+  { kind: 'taxBox', value: BOARD_TAX.box },
   { kind: 'nose' },
   { kind: 'chim' },
   { kind: 'gem', value: BOARD_GEM.s },

@@ -314,8 +314,8 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
             await new Promise<void>((res) => setGift(() => res));
             setGift(null);
           }
-          if (e.kind === 'tax') {
-            await showReward({ kind: 'tax', img: 'tax', big: `💎 +${n(e.amount)}`, label: '길드 세금으로' });
+          if (e.kind === 'tax' || e.kind === 'taxBox') {
+            await showReward({ kind: 'tax', img: 'tax', big: `${e.kind === 'tax' ? '💎' : '📦'} +${n(e.amount)}${e.x2 ? ' (2배)' : ''}`, label: '길드 세금으로' });
             await fly({ img: 'tax' });
           } else if (e.kind === 'dice') {
             await showReward({ kind: '', img: 'dice', big: `+${n(e.amount)}${e.x2 ? ' (2배)' : ''}`, label: e.src === 'gift' ? '선물 상자' : '주사위' });
@@ -362,7 +362,10 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
       state: res.state,
       dice: res.dice,
       totals: res.totals,
-      guild: o.guild && res.guildTotal !== null ? { ...o.guild, total: res.guildTotal, members: bumpMe(o.guild.members, res.totals.tax) } : o.guild,
+      guild:
+        o.guild && res.guildTotal !== null
+          ? { ...o.guild, total: res.guildTotal.gem, totalBox: res.guildTotal.box, members: bumpMe(o.guild.members, res.totals.tax, res.totals.taxBox) }
+          : o.guild,
     }));
     setRows((rs) => {
       const keep = rs.slice(0, Math.max(0, rs.length - res.rolls.length));
@@ -605,9 +608,9 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
 }
 
 /** 내 세금이 바뀌었을 때 길드원 목록의 내 줄만 새 값으로(순위는 다시 정렬). */
-function bumpMe(members: NonNullable<BoardOverview['guild']>['members'], myTax: number) {
-  const list = members.map((m) => (m.me ? { ...m, tax: myTax } : m));
-  return list.sort((a, b) => b.tax - a.tax);
+function bumpMe(members: NonNullable<BoardOverview['guild']>['members'], myTax: number, myBox: number) {
+  const list = members.map((m) => (m.me ? { ...m, tax: myTax, taxBox: myBox } : m));
+  return list.sort((a, b) => b.tax - a.tax || b.taxBox - a.taxBox);
 }
 
 // ─── 팝업들(공용 ModalShell + ModalLayout) ───────────────
@@ -708,6 +711,7 @@ function TotalPopup({ ov, onClose }: { ov: BoardOverview; onClose: () => void })
           <>
             <div className="mt-1">
               <Row icon={<Img k="tax" className="h-7 w-7" />} label="길드 세금으로 모인 💎" value={n(g.total)} cls="text-emerald-300" />
+              <Row icon={<Img k="tax" className="h-7 w-7" />} label="길드 세금으로 모인 📦" value={n(g.totalBox)} cls="text-emerald-300" />
             </div>
             {g.members.length > 0 && (
               <>
@@ -720,7 +724,9 @@ function TotalPopup({ ov, onClose }: { ov: BoardOverview; onClose: () => void })
                         {m.nickname}
                         {m.me && <span className="ml-1 text-[10.5px] text-zinc-500">나</span>}
                       </span>
-                      <span className="tabular-nums">💎 {n(m.tax)}</span>
+                      <span className="flex-none tabular-nums">
+                        💎 {n(m.tax)} · 📦 {n(m.taxBox)}
+                      </span>
                     </li>
                   ))}
                 </ol>
@@ -728,7 +734,7 @@ function TotalPopup({ ov, onClose }: { ov: BoardOverview; onClose: () => void })
             )}
           </>
         ) : (
-          <p className="mt-2 text-[12px] text-zinc-400">길드에 들어가면 세금 칸의 💎이 길드 세금으로 모여요. 길드가 없으면 세금 칸에서는 받는 것이 없어요.</p>
+          <p className="mt-2 text-[12px] text-zinc-400">길드에 들어가면 세금 칸의 💎·📦가 길드 세금으로 모여요. 길드가 없으면 세금 칸에서는 받는 것이 없어요.</p>
         )}
       </ModalLayout>
     </ModalShell>
@@ -901,7 +907,7 @@ function SummaryPopup({ times, r, onClose }: { times: number; r: BoardRollResult
   // 이정표 보상(상자·다이아가 갑자기 커지는 이유)을 부제에 짚어 준다(12-18 화면 검수).
   const miles = evs.flatMap((e) => (e.e === 'mile' ? [`${e.lap}바퀴 보상`] : []));
   const subtitle = [laps > 0 ? `${laps}바퀴 완주` : '', ...miles].filter(Boolean).join(' · ') || undefined;
-  const none = g.gem + g.box + g.dice + g.tax === 0 && g.titles.length === 0;
+  const none = g.gem + g.box + g.dice + g.tax + g.taxBox === 0 && g.titles.length === 0;
   const missed = evs.filter((e) => e.e === 'noGuild').length;
   return (
     <ModalShell onClose={onClose} onSubmit={onClose} label={`${times}회 굴리기 결과`}>
@@ -910,7 +916,14 @@ function SummaryPopup({ times, r, onClose }: { times: number; r: BoardRollResult
         {g.gem > 0 && <Row icon="💎" label="다이아" value={`+${n(g.gem)}`} cls="text-sky-200" />}
         {g.box > 0 && <Row icon="📦" label="보급 상자" value={`+${n(g.box)}`} />}
         {g.dice > 0 && <Row icon={<Img k="dice" className="h-7 w-7" />} label="주사위" value={`+${n(g.dice)}`} />}
-        {g.tax > 0 && <Row icon={<Img k="tax" className="h-7 w-7" />} label="길드 세금" value={`💎 +${n(g.tax)}`} cls="text-emerald-300" />}
+        {g.tax + g.taxBox > 0 && (
+          <Row
+            icon={<Img k="tax" className="h-7 w-7" />}
+            label="길드 세금"
+            value={[g.tax > 0 ? `💎 +${n(g.tax)}` : '', g.taxBox > 0 ? `📦 +${n(g.taxBox)}` : ''].filter(Boolean).join(' · ')}
+            cls="text-emerald-300"
+          />
+        )}
         {g.titles.length > 0 && <p className="mt-2 text-[12px] font-bold text-[#f3d98b]">한정 칭호를 받았어요</p>}
         {missed > 0 && (
           <div className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-black/25 px-3 py-2 text-[11.5px] text-zinc-300">

@@ -2,7 +2,7 @@
 --
 -- 규칙: 개인 보드 24칸. 주사위는 무료(접속·오늘의 할 일 4종·보급 우편)와 구매(대난투 포인트·마일리지·오너먼트, 각 하루 5개).
 -- 칸 보상의 오너먼트는 오너먼트 지갑의 bonus(교환 전용, 도달 보상 누적 total에는 넣지 않는다 — 12-17 사용자 확정)로 들어간다.
--- 길드 세금 칸은 길드 곳간(guilds.tax_pool_diamond)에 직접 적립.
+-- 길드 세금 칸 둘은 길드 곳간(💎 guilds.tax_pool_diamond · 📦 guilds.tax_pool_boxes)에 직접 적립(12-18 📦 칸 추가 → tax_box 열).
 --  - 굴림 기록 christmas_board_rolls 한 행 = 한 번 굴리기(서버가 정한 눈·이벤트). 확률 검증·내 기록 화면의 정본.
 --  - 주사위 원장 christmas_board_dice_ledger: 받기·사기·우편·굴리기(−)를 ref로 멱등 기록, 지갑(christmas_board.dice)은 캐시.
 -- 새 표 + 0263 표에 열 하나 추가(기본값 0) — 코드보다 먼저 적용해도 무해. 멱등.
@@ -28,6 +28,8 @@ create table if not exists christmas_board (
   check (dice >= 0 and pos between 0 and 23)
 );
 -- 길드원 기여 순위(세금 합) — 길드원 목록과 조인.
+-- 12-18 길드 세금 📦 칸 — 이미 표를 만든 DB(스테이징)에도 열만 더한다.
+alter table christmas_board add column if not exists tax_box integer not null default 0;
 create index if not exists christmas_board_tax_idx on christmas_board (server_id, tax desc) where tax > 0;
 
 create table if not exists christmas_board_daily (

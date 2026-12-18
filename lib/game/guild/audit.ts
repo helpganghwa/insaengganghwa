@@ -11,7 +11,7 @@ type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
  */
 export type GuildAuditAction =
   | 'world_boss_loot' // 월드보스 전리품이 길드 세금에 들어감(10-11)
-  | 'xmas_board_tax' // 성탄 보드 세금 칸 — 길드원 1명·하루 1줄로 합산(12-17), detail { diamond }
+  | 'xmas_board_tax' // 성탄 보드 세금 칸 — 길드원 1명·하루 1줄로 합산(12-17), detail { diamond, boxes }(📦 칸 12-18)
   | 'kick'
   | 'transfer_leadership'
   | 'set_vice'

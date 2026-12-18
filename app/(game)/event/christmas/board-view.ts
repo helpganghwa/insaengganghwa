@@ -24,6 +24,8 @@ export function tileIcon(t: BoardTile): { img?: string; emoji?: string } {
       return { emoji: '📦' };
     case 'chim':
       return { img: 'chimney' };
+    case 'taxBox':
+      return { img: 'tax' };
     default:
       return { img: t.kind };
   }
@@ -35,8 +37,11 @@ export function tileTag(t: BoardTile, i: number, sock: number): string {
       return '출발';
     case 'gem':
     case 'box':
-    case 'tax':
       return n(t.value!);
+    case 'tax':
+      return `💎${n(t.value!)}`;
+    case 'taxBox':
+      return `📦${n(t.value!)}`;
     case 'dice':
       return '+1';
     case 'letter':
@@ -65,7 +70,9 @@ export function tileInfo(t: BoardTile): { title: string; detail: string } {
     case 'dice':
       return { title: '주사위 +1', detail: '주사위를 하나 더 받아요' };
     case 'tax':
-      return { title: `길드 세금 💎 ${n(BOARD_TAX)}`, detail: '길드 세금으로 모여요. 길드가 없으면 받을 수 없어요' };
+      return { title: `길드 세금 💎 ${n(BOARD_TAX.gem)}`, detail: '길드 세금으로 모여요. 길드가 없으면 받을 수 없어요' };
+    case 'taxBox':
+      return { title: `길드 세금 📦 ${n(BOARD_TAX.box)}`, detail: '보급 상자가 길드 세금으로 모여요. 길드가 없으면 받을 수 없어요' };
     case 'letter':
       return { title: '산타의 편지', detail: '카드를 한 장 뽑아요' };
     case 'chim':
@@ -104,7 +111,8 @@ export function describeRoll(events: BoardEvent[]): LogPart[] {
       }
       case 'gain': {
         const x2 = e.x2 ? ' (2배)' : '';
-        if (e.kind === 'tax') parts.push({ t: `길드 세금 💎 +${n(e.amount)}`, k: 'tax' });
+        if (e.kind === 'tax') parts.push({ t: `길드 세금 💎 +${n(e.amount)}${x2}`, k: 'tax' });
+        else if (e.kind === 'taxBox') parts.push({ t: `길드 세금 📦 +${n(e.amount)}${x2}`, k: 'tax' });
         else if (e.kind === 'dice') parts.push({ t: `${e.src === 'gift' ? '선물 ' : ''}주사위 +${n(e.amount)}${x2}`, k: 'reward' });
         else {
           const what = e.kind === 'gem' ? '💎' : e.kind === 'box' ? '📦' : '오너먼트';

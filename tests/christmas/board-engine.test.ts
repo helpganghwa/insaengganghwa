@@ -5,6 +5,7 @@ import {
   BOARD_GIFTS,
   BOARD_MILESTONES,
   BOARD_GEM,
+  BOARD_TAX,
   BOARD_SIZE,
   BOARD_SOCK_STEP,
   BOARD_TILES,
@@ -38,7 +39,7 @@ describe('성탄 보드 규칙 상수', () => {
     expect(boardLapGem(10)).toBe(600);
   });
   it('보드에서는 오너먼트가 나오지 않는다(12-18)', () => {
-    for (const t of BOARD_TILES) expect(['gem', 'box', 'dice', 'tax', 'letter', 'chim', 'hill', 'nose', 'gift', 'sock', 'start']).toContain(t.kind);
+    for (const t of BOARD_TILES) expect(['gem', 'box', 'dice', 'tax', 'taxBox', 'letter', 'chim', 'hill', 'nose', 'gift', 'sock', 'start']).toContain(t.kind);
     for (const g of BOARD_GIFTS) expect(['gem', 'box', 'dice']).toContain(g.kind);
   });
   it('포인트 구매 값은 하루 5번까지 오른다', () => {
@@ -71,12 +72,27 @@ describe('rollOnce', () => {
   });
   it('세금 칸 — 길드 있으면 곳간, 없으면 받는 것 없음(2배도 남겨 둠)', () => {
     const g = rollOnce(S0, 4, fixed(0), true);
-    expect(g.totals.tax).toBe(100);
+    expect(g.totals.tax).toBe(BOARD_TAX.gem);
     expect(g.totals.gem).toBe(0);
     const n = rollOnce({ ...S0, nextDouble: true }, 4, fixed(0), false);
     expect(n.totals).toMatchObject({ tax: 0, gem: 0, box: 0, dice: 0 });
     expect(n.events.some((e) => e.e === 'noGuild')).toBe(true);
     expect(n.state.nextDouble).toBe(true);
+  });
+  it('세금 📦 칸 — 길드 곳간 상자, 다음 보상 2배 적용', () => {
+    const b = rollOnce({ ...S0, pos: 12 }, 4, fixed(0.99), true);
+    expect(b.state.pos).toBe(16);
+    expect(b.totals.taxBox).toBe(BOARD_TAX.box);
+    const d = rollOnce({ ...S0, pos: 12, nextDouble: true }, 4, fixed(0.99), true);
+    expect(d.totals.taxBox).toBe(BOARD_TAX.box * 2);
+    expect(d.state.nextDouble).toBe(false);
+    const g2 = rollOnce({ ...S0, nextDouble: true }, 4, fixed(0), true);
+    expect(g2.totals.tax).toBe(BOARD_TAX.gem * 2);
+  });
+  it('주사위 칸도 다음 보상 2배', () => {
+    const r = rollOnce({ ...S0, pos: 12, nextDouble: true }, 2, fixed(0.99), true);
+    expect(r.state.pos).toBe(14);
+    expect(r.totals.dice).toBe(2);
   });
   it('양말은 지나칠 때 쌓이고 정확히 멈추면 받는다', () => {
     const pass = rollOnce({ ...S0, pos: 10 }, 3, fixed(0), true);

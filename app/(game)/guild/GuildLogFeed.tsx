@@ -95,8 +95,13 @@ export function guildLogMessage(e: GuildLogEntry): ReactNode {
       // 월드보스 전리품이 길드 세금에 들어옴(10-11) — 수금·분배와 같은 줄 모양.
       return <>월드보스 전리품이 길드 세금에 들어왔습니다 · {hl(`${Number(e.detail?.diamond ?? 0).toLocaleString('ko-KR')}💎 📦${Number(e.detail?.boxes ?? 0).toLocaleString('ko-KR')}`, C.sky)}</>;
     case 'xmas_board_tax':
-      // 성탄 보드 세금 칸(12-17) — 길드원 1명·하루 1줄로 합산된다.
-      return <>{actor}님이 성탄 보드에서 길드 세금 {hl(`${Number(e.detail?.diamond ?? 0).toLocaleString('ko-KR')}💎`, C.sky)}를 보냈습니다</>;
+    {
+      // 성탄 보드 세금 칸(12-17, 📦 칸 12-18) — 길드원 1명·하루 1줄로 합산된다.
+      const d = Number(e.detail?.diamond ?? 0);
+      const b = Number(e.detail?.boxes ?? 0);
+      const amt = [d > 0 ? `${d.toLocaleString('ko-KR')}💎` : '', b > 0 ? `📦${b.toLocaleString('ko-KR')}` : ''].filter(Boolean).join(' · ') || '0💎';
+      return <>{actor}님이 성탄 보드에서 길드 세금 {hl(amt, C.sky)}를 보냈습니다</>;
+    }
     case 'loot_distribute':
       return <>{target}님에게 전리품 {hl(`📦${Number(e.detail?.boxes ?? 0).toLocaleString('ko-KR')}`, C.sky)}를 지급했습니다</>;
     case 'zone_capture':

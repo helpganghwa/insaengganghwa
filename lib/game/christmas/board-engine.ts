@@ -28,7 +28,7 @@ export type BoardState = {
   nextMove2: boolean;
 };
 
-export type GainKind = 'gem' | 'box' | 'dice' | 'tax';
+export type GainKind = 'gem' | 'box' | 'dice' | 'tax' | 'taxBox';
 
 export type BoardEvent =
   | { e: 'die'; n: number; x2: boolean }
@@ -36,15 +36,15 @@ export type BoardEvent =
   | { e: 'warp'; to: number }
   | { e: 'lap'; lap: number; gem: number }
   | { e: 'mile'; lap: number; diamond: number; boxes: number; title: string | null }
-  | { e: 'gain'; kind: GainKind; amount: number; src: 'gem' | 'box' | 'dice' | 'tax' | 'sock' | 'gift' | 'card'; x2: boolean }
+  | { e: 'gain'; kind: GainKind; amount: number; src: 'gem' | 'box' | 'dice' | 'tax' | 'taxBox' | 'sock' | 'gift' | 'card'; x2: boolean }
   | { e: 'card'; card: BoardCard }
   | { e: 'tile'; kind: 'chim' | 'hill' | 'nose' | 'start' }
   /** 길드 없이 세금 칸에 멈춤 — 받는 것 없음, 화면은 길드 가입 안내를 띄운다(12-18). */
   | { e: 'noGuild' };
 
-export type BoardTotals = { gem: number; box: number; dice: number; tax: number; titles: string[] };
+export type BoardTotals = { gem: number; box: number; dice: number; tax: number; taxBox: number; titles: string[] };
 
-export const emptyTotals = (): BoardTotals => ({ gem: 0, box: 0, dice: 0, tax: 0, titles: [] });
+export const emptyTotals = (): BoardTotals => ({ gem: 0, box: 0, dice: 0, tax: 0, taxBox: 0, titles: [] });
 
 /** [0,1) 난수. 서버는 crypto 기반을 넘긴다. */
 export type Rng = () => number;
@@ -128,14 +128,22 @@ export function rollOnce(input: BoardState, die: number, rng: Rng, hasGuild: boo
         gain('box', t.value! * m, 'box', m > 1);
         break;
       }
-      case 'dice':
-        gain('dice', 1, 'dice');
+      case 'dice': {
+        const m = mul();
+        gain('dice', m, 'dice', m > 1);
         break;
+      }
       case 'tax':
+      case 'taxBox': {
         // 길드가 없으면 받는 것이 없다(12-18 사용자 확정) — '다음 보상 2배'도 쓰지 않고 남겨 둔다.
-        if (hasGuild) gain('tax', t.value!, 'tax');
-        else ev.push({ e: 'noGuild' });
+        if (!hasGuild) {
+          ev.push({ e: 'noGuild' });
+          break;
+        }
+        const m = mul();
+        gain(t.kind, t.value! * m, t.kind, m > 1);
         break;
+      }
       case 'sock': {
         const m = mul();
         const v = s.sock * m;
@@ -175,7 +183,10 @@ export function rollOnce(input: BoardState, die: number, rng: Rng, hasGuild: boo
         } else if (c === 'start') {
           warp(0);
           completeLap();
-        } else if (c === 'dice') gain('dice', 1, 'card');
+        } else if (c === 'dice') {
+          const m = mul();
+          gain('dice', m, 'card', m > 1);
+        }
         else if (c === 'sock') {
           warp(BOARD_SOCK);
           if (depth < 2) land(depth + 1);
