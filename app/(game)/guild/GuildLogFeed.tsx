@@ -100,7 +100,8 @@ export function guildLogMessage(e: GuildLogEntry): ReactNode {
       const d = Number(e.detail?.diamond ?? 0);
       const b = Number(e.detail?.boxes ?? 0);
       const amt = [d > 0 ? `${d.toLocaleString('ko-KR')}💎` : '', b > 0 ? `📦${b.toLocaleString('ko-KR')}` : ''].filter(Boolean).join(' · ') || '0💎';
-      return <>{actor}님이 성탄 보드에서 길드 세금 {hl(amt, C.sky)}를 보냈습니다</>;
+      // 금액 뒤 조사는 💎/📦 조합마다 달라져 줄 끝 '· 금액' 꼴로 둔다(월드보스 전리품 줄과 같은 모양).
+      return <>{actor}님이 성탄 보드에서 길드 세금을 보냈습니다 · {hl(amt, C.sky)}</>;
     }
     case 'loot_distribute':
       return <>{target}님에게 전리품 {hl(`📦${Number(e.detail?.boxes ?? 0).toLocaleString('ko-KR')}`, C.sky)}를 지급했습니다</>;
