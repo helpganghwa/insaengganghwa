@@ -453,12 +453,12 @@ export default async function ProbabilityPage() {
           <Table head={['보상', '확률']}>
             {BOARD_GIFTS.map((g) => (
               <tr key={g.kind} className="border-t border-zinc-100 dark:border-zinc-900">
-                <Td>{g.kind === 'orn' ? `오너먼트 ${g.amount.toLocaleString('ko-KR')}개` : g.kind === 'gem' ? `다이아 ${g.amount}` : `보급 상자 ${g.amount}개`}</Td>
+                <Td>{g.kind === 'gem' ? `다이아 ${g.amount}` : g.kind === 'box' ? `보급 상자 ${g.amount}개` : `주사위 ${g.amount}개`}</Td>
                 <Td>약 33.33%</Td>
               </tr>
             ))}
           </Table>
-          <P>&apos;다음 보상 2배&apos; 카드를 뽑으면 다음에 받는 칸 보상(오너먼트·다이아·보급 상자·양말·선물)이 2배가 됩니다.</P>
+          <P>&apos;다음 보상 2배&apos; 카드를 뽑으면 다음에 받는 칸 보상(다이아·보급 상자·양말·선물)이 2배가 됩니다.</P>
         </Sec>
       )}
 

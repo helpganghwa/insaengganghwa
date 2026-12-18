@@ -24,7 +24,7 @@ import { christmasPhase } from './config';
 
 /**
  * 성탄 보드 — 조회·굴리기·주사위 받기/사기. 규칙은 board-config.ts, 엔진은 board-engine.ts(순수).
- * 모든 변경은 단일 트랜잭션: 보드 행(for update) → 지급(오너먼트 bonus·💎·📦·길드 곳간·칭호) → 원장·기록(CLAUDE.md §3.3).
+ * 모든 변경은 단일 트랜잭션: 보드 행(for update) → 지급(💎·📦·주사위·길드 곳간·칭호 — 보드에서 오너먼트는 나오지 않는다, 12-18) → 원장·기록(CLAUDE.md §3.3).
  * 잠금 순서: christmas_board → christmas_ornament → user_supply_boxes → guilds → characters(지갑) — 다른 오너먼트 경로(교환)도
  * christmas_ornament를 먼저 잡으므로 보드는 그보다 앞의 자기 행만 더 잡는다.
  */
@@ -47,7 +47,7 @@ export type BoardOverview = {
   state: BoardState;
   dice: number;
   rolls: number;
-  totals: { orn: number; gem: number; box: number; tax: number };
+  totals: { gem: number; box: number; tax: number };
   tasks: BoardTaskState[];
   buy: { pointBought: number; nextPointPrice: number | null; ornBought: number; ornPrice: number; ornDaily: number; melee: number; mileage: number; ornAvailable: number };
   guild: { id: string; name: string; total: number; members: { nickname: string; tax: number; me: boolean }[] } | null;
@@ -56,12 +56,12 @@ export type BoardOverview = {
 
 async function loadState(dbx: Dbx, userId: string, serverId: number, lock: boolean) {
   const [r] = (await dbx.execute(sql`
-    select pos, lap, sock, next_double, next_move2, dice, rolls, orn::text orn, gem::text gem, box, tax::text tax
+    select pos, lap, sock, next_double, next_move2, dice, rolls, gem::text gem, box, tax::text tax
       from christmas_board where user_id = ${userId}::uuid and server_id = ${serverId}
       ${lock ? sql`for update` : sql``}
   `)) as unknown as {
     pos: number; lap: number; sock: number; next_double: boolean; next_move2: boolean; dice: number; rolls: number;
-    orn: string; gem: string; box: number; tax: string;
+    gem: string; box: number; tax: string;
   }[];
   return r ?? null;
 }
@@ -128,7 +128,7 @@ export async function getBoardOverview(userId: string, serverId: number, at = ne
       : { pos: 0, lap: 0, sock: 0, nextDouble: false, nextMove2: false },
     dice: st?.dice ?? 0,
     rolls: st?.rolls ?? 0,
-    totals: { orn: Number(st?.orn ?? 0), gem: Number(st?.gem ?? 0), box: st?.box ?? 0, tax: Number(st?.tax ?? 0) },
+    totals: { gem: Number(st?.gem ?? 0), box: st?.box ?? 0, tax: Number(st?.tax ?? 0) },
     tasks,
     buy: {
       pointBought: d?.buy_point ?? 0,
@@ -319,7 +319,7 @@ export type BoardRollResult = {
   rolls: BoardRollRow[];
   state: BoardState;
   dice: number;
-  gained: { orn: number; gem: number; box: number; dice: number; tax: number; titles: string[] };
+  gained: { gem: number; box: number; dice: number; tax: number; titles: string[] };
   totals: BoardOverview['totals'];
   guildTotal: number | null;
 };
@@ -352,7 +352,6 @@ export async function rollBoard(userId: string, serverId: number, times: number,
       const die = randomInt(1, 7);
       const r = rollOnce(state, die, rng, hasGuild);
       state = r.state;
-      sum.orn += r.totals.orn;
       sum.gem += r.totals.gem;
       sum.box += r.totals.box;
       sum.dice += r.totals.dice;
@@ -382,22 +381,10 @@ export async function rollBoard(userId: string, serverId: number, times: number,
       update christmas_board set pos = ${state.pos}, lap = ${state.lap}, sock = ${state.sock},
              next_double = ${state.nextDouble}, next_move2 = ${state.nextMove2},
              dice = dice - ${n} + ${sum.dice}, rolls = rolls + ${n},
-             orn = orn + ${sum.orn}, gem = gem + ${sum.gem}, box = box + ${sum.box}, tax = tax + ${sum.tax}, updated_at = now()
+             gem = gem + ${sum.gem}, box = box + ${sum.box}, tax = tax + ${sum.tax}, updated_at = now()
        where user_id = ${userId}::uuid and server_id = ${serverId}
     `);
 
-    if (sum.orn > 0) {
-      // 보드 오너먼트는 bonus(교환 전용) — 도달 보상 누적(total)에는 넣지 않는다(12-17 확정).
-      await tx.execute(sql`
-        insert into christmas_ornament (user_id, server_id, total, spent, bonus, updated_at)
-        values (${userId}::uuid, ${serverId}, 0, 0, ${sum.orn}, now())
-        on conflict (user_id, server_id) do update set bonus = christmas_ornament.bonus + ${sum.orn}, updated_at = now()
-      `);
-      await tx.execute(sql`
-        insert into christmas_ornament_ledger (user_id, server_id, kind, delta, note, ref)
-        values (${userId}::uuid, ${serverId}, 'board', ${sum.orn}, ${`성탄 보드 ${n}회`}, ${`board:${ref}`})
-      `);
-    }
     if (sum.box > 0) await grantBoxes(tx, userId, serverId, sum.box);
     let guildTotal: number | null = null;
     if (sum.tax > 0 && gm) {
@@ -442,7 +429,7 @@ export async function rollBoard(userId: string, serverId: number, times: number,
       state,
       dice: after.dice,
       gained: sum,
-      totals: { orn: Number(after.orn), gem: Number(after.gem), box: after.box, tax: Number(after.tax) },
+      totals: { gem: Number(after.gem), box: after.box, tax: Number(after.tax) },
       guildTotal,
     };
   });

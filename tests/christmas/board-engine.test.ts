@@ -4,11 +4,11 @@ import {
   BOARD_CARDS,
   BOARD_GIFTS,
   BOARD_MILESTONES,
-  BOARD_ORN,
+  BOARD_GEM,
   BOARD_SIZE,
   BOARD_SOCK_STEP,
   BOARD_TILES,
-  boardLapOrnament,
+  boardLapGem,
   boardPointPrice,
 } from '@/lib/game/christmas/board-config';
 import { rollOnce, type BoardState } from '@/lib/game/christmas/board-engine';
@@ -33,9 +33,13 @@ describe('성탄 보드 규칙 상수', () => {
     for (const g of BOARD_GIFTS) if (g.kind === 'box') expect(g.amount % 3).toBe(0);
     for (const m of BOARD_MILESTONES) expect((m.boxes ?? 0) % 3).toBe(0);
   });
-  it('완주 보상은 바퀴마다 커진다', () => {
-    expect(boardLapOrnament(1)).toBe(1_000);
-    expect(boardLapOrnament(10)).toBe(2_800);
+  it('완주 보상은 💎, 바퀴마다 50씩 커진다', () => {
+    expect(boardLapGem(1)).toBe(150);
+    expect(boardLapGem(10)).toBe(600);
+  });
+  it('보드에서는 오너먼트가 나오지 않는다(12-18)', () => {
+    for (const t of BOARD_TILES) expect(['gem', 'box', 'dice', 'tax', 'letter', 'chim', 'hill', 'nose', 'gift', 'sock', 'start']).toContain(t.kind);
+    for (const g of BOARD_GIFTS) expect(['gem', 'box', 'dice']).toContain(g.kind);
   });
   it('포인트 구매 값은 하루 5번까지 오른다', () => {
     expect([0, 1, 2, 3, 4].map(boardPointPrice)).toEqual([3, 4, 5, 7, 10]);
@@ -49,35 +53,35 @@ describe('성탄 보드 규칙 상수', () => {
 });
 
 describe('rollOnce', () => {
-  it('오너먼트 칸에 멈추면 그 값', () => {
+  it('💎 칸에 멈추면 그 값', () => {
     const r = rollOnce(S0, 1, fixed(0), true);
     expect(r.state.pos).toBe(1);
-    expect(r.totals.orn).toBe(BOARD_ORN.s);
+    expect(r.totals.gem).toBe(BOARD_GEM.s);
   });
   it('출발을 지나면 완주 보상, 3바퀴 이정표 지급', () => {
     const r = rollOnce({ ...S0, pos: 22, lap: 2 }, 3, fixed(0), true);
     expect(r.state.lap).toBe(3);
     expect(r.state.pos).toBe(1);
-    expect(r.totals.orn).toBe(boardLapOrnament(3) + BOARD_ORN.s);
+    expect(r.totals.gem).toBe(boardLapGem(3) + BOARD_GEM.s);
     expect(r.totals.box).toBe(15);
   });
   it('굴뚝은 맞은편 굴뚝으로', () => {
     const r = rollOnce(S0, 6, fixed(0), true);
     expect(r.state.pos).toBe(18);
   });
-  it('세금 칸 — 길드 있으면 곳간, 없으면 오너먼트(중간)', () => {
+  it('세금 칸 — 길드 있으면 곳간, 없으면 💎 중간 칸', () => {
     const g = rollOnce(S0, 4, fixed(0), true);
     expect(g.totals.tax).toBe(100);
-    expect(g.totals.orn).toBe(0);
+    expect(g.totals.gem).toBe(0);
     const n = rollOnce(S0, 4, fixed(0), false);
     expect(n.totals.tax).toBe(0);
-    expect(n.totals.orn).toBe(BOARD_ORN.m);
+    expect(n.totals.gem).toBe(BOARD_GEM.m);
   });
   it('양말은 지나칠 때 쌓이고 정확히 멈추면 받는다', () => {
     const pass = rollOnce({ ...S0, pos: 10 }, 3, fixed(0), true);
     expect(pass.state.sock).toBe(BOARD_SOCK_STEP);
-    const hit = rollOnce({ ...S0, pos: 10, sock: 240 }, 2, fixed(0), true);
-    expect(hit.totals.orn).toBe(240);
+    const hit = rollOnce({ ...S0, pos: 10, sock: 80 }, 2, fixed(0), true);
+    expect(hit.totals.gem).toBe(80);
     expect(hit.state.sock).toBe(0);
   });
   it('순록 질주 뒤 다음 이동은 2배', () => {
@@ -92,33 +96,37 @@ describe('rollOnce', () => {
     const a = rollOnce(S0, 2, fixed(0), true);
     expect(a.state.nextDouble).toBe(true);
     const b = rollOnce(a.state, 1, fixed(0), true);
-    expect(b.totals.orn).toBe(BOARD_ORN.m * 2);
+    // 3번 칸 = 📦 중간
+    expect(b.totals.box).toBe(9 * 2);
     expect(b.state.nextDouble).toBe(false);
+  });
+  it('선물 고르기의 주사위는 주사위로 들어온다', () => {
+    const r = rollOnce({ ...S0, pos: 19 }, 1, fixed(0.9), true);
+    expect(r.state.pos).toBe(20);
+    expect(r.totals.dice).toBe(2);
   });
   it('입력 상태를 바꾸지 않는다', () => {
     const s = { ...S0 };
     rollOnce(s, 5, fixed(0.5), true);
     expect(s).toEqual(S0);
   });
-  it('몬테카를로 — 주사위 1개 기대 가치가 설계 범위(오너먼트 400=💎100, 📦=💎25)', () => {
+  it('몬테카를로 — 주사위 60개 가치가 설계 범위(📦=💎25)', () => {
     let st = { ...S0 };
     let seed = 7;
     const rng = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
-    let orn = 0,
-      gem = 0,
+    let gem = 0,
       box = 0;
     const N = 60;
     for (let i = 0; i < N; i++) {
       const r = rollOnce(st, 1 + Math.floor(rng() * 6), rng, true);
       st = r.state;
-      orn += r.totals.orn;
       gem += r.totals.gem;
       box += r.totals.box;
     }
-    const value = orn * 0.25 + gem + box * 25;
+    const value = gem + box * 25;
     // 60개 ≈ 9바퀴 → 할로윈 100~200위 평균(💎9,600) 근처를 겨냥.
     expect(st.lap).toBeGreaterThanOrEqual(7);
     expect(value).toBeGreaterThan(5_000);
-    expect(value).toBeLessThan(14_000);
+    expect(value).toBeLessThan(20_000);
   });
 });

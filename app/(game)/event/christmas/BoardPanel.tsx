@@ -19,7 +19,7 @@ import {
   BOARD_SOCK,
   BOARD_SOCK_STEP,
   BOARD_TILES,
-  boardLapOrnament,
+  boardLapGem,
   nextBoardMilestone,
 } from '@/lib/game/christmas/board-config';
 import type { BoardEvent } from '@/lib/game/christmas/board-engine';
@@ -267,8 +267,8 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
           setLap(e.lap);
           addPart(describeRoll([e]));
           if (!fast) {
-            await showReward({ kind: '', img: 'ornament', big: `+${n(e.orn)}`, label: `${e.lap}바퀴 완주` });
-            await fly({ img: 'ornament' });
+            await showReward({ kind: '', emoji: '💎', big: `+${n(e.gem)}`, label: `${e.lap}바퀴 완주` });
+            await fly({ emoji: '💎' });
           }
           break;
         case 'mile':
@@ -293,7 +293,7 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
         case 'gain': {
           addPart(describeRoll([e]));
           if (e.src === 'sock') setSock(0);
-          if (e.kind === 'dice') setDice((d) => d + 1);
+          if (e.kind === 'dice') setDice((d) => d + e.amount);
           if (fast) break;
           if (e.src === 'gift') {
             setDim(true);
@@ -304,10 +304,10 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
             await showReward({ kind: 'tax', img: 'tax', big: `💎 +${n(e.amount)}`, label: '길드 세금으로' });
             await fly({ img: 'tax' });
           } else if (e.kind === 'dice') {
-            await showReward({ kind: '', img: 'dice', big: '+1', label: '주사위' });
+            await showReward({ kind: '', img: 'dice', big: `+${n(e.amount)}${e.x2 ? ' (2배)' : ''}`, label: e.src === 'gift' ? '선물 상자' : '주사위' });
           } else {
-            const icon = e.kind === 'orn' ? { img: 'ornament' } : { emoji: e.kind === 'gem' ? '💎' : '📦' };
-            const label = e.src === 'sock' ? '양말에 쌓인 오너먼트' : e.src === 'gift' ? '선물 상자' : e.kind === 'orn' ? '오너먼트' : e.kind === 'gem' ? '다이아' : '보급 상자';
+            const icon = { emoji: e.kind === 'gem' ? '💎' : '📦' };
+            const label = e.src === 'sock' ? '양말에 쌓인 다이아' : e.src === 'gift' ? '선물 상자' : e.kind === 'gem' ? '다이아' : '보급 상자';
             await showReward({ kind: '', ...icon, big: `+${n(e.amount)}${e.x2 ? ' (2배)' : ''}`, label });
             await fly(icon);
           }
@@ -618,11 +618,9 @@ function TotalPopup({ ov, onClose }: { ov: BoardOverview; onClose: () => void })
       <ModalLayout title="받은 보상" subtitle="성탄 보드에서 지금까지" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[460px]">
         <h3 className="text-[12px] font-extrabold text-zinc-400">나</h3>
         <div className="mt-1">
-          <Row icon={<Img k="ornament" className="h-7 w-7" />} label="오너먼트" value={n(ov.totals.orn)} cls="text-amber-200" />
           <Row icon="💎" label="다이아" value={n(ov.totals.gem)} cls="text-sky-200" />
           <Row icon="📦" label="보급 상자" value={n(ov.totals.box)} cls="text-zinc-100" />
         </div>
-        <p className="mt-1 text-[11px] text-zinc-500">보드에서 받은 오너먼트는 교환에만 쓸 수 있고, 도달 보상 단계에는 들어가지 않아요.</p>
         <h3 className="mt-5 text-[12px] font-extrabold text-zinc-400">길드</h3>
         {g ? (
           <>
@@ -778,8 +776,7 @@ function InfoPopup({ onClose }: { onClose: () => void }) {
           <section>
             <h3 className="mb-1 text-[12px] font-extrabold text-zinc-100">완주 보상</h3>
             <p>
-              출발 칸을 지날 때마다 오너먼트 {n(boardLapOrnament(1))}개, 한 바퀴 더 돌 때마다 {n(boardLapOrnament(2) - boardLapOrnament(1))}개씩 늘어요. 보드에서 받은 오너먼트는 교환에만 쓸 수 있고 도달 보상 단계에는
-              들어가지 않아요.
+              출발 칸을 지날 때마다 💎 {n(boardLapGem(1))}, 한 바퀴 더 돌 때마다 {n(boardLapGem(2) - boardLapGem(1))}씩 늘어요. 아래 바퀴에 닿으면 보상을 더 받아요.
             </p>
             <ul className="mt-1 grid grid-cols-2 gap-x-3 text-zinc-400">
               {BOARD_MILESTONES.map((m) => (
@@ -805,7 +802,7 @@ function InfoPopup({ onClose }: { onClose: () => void }) {
           <section>
             <h3 className="mb-1 text-[12px] font-extrabold text-zinc-100">선물 고르기</h3>
             <p>
-              {BOARD_GIFTS.map((g) => (g.kind === 'orn' ? `오너먼트 ${n(g.amount)}` : g.kind === 'gem' ? `💎 ${n(g.amount)}` : `📦 ${n(g.amount)}`)).join(' · ')} 중 하나가 각각 1/3 확률로
+              {BOARD_GIFTS.map((g) => (g.kind === 'gem' ? `💎 ${n(g.amount)}` : g.kind === 'box' ? `📦 ${n(g.amount)}` : `주사위 ${n(g.amount)}개`)).join(' · ')} 중 하나가 각각 1/3 확률로
               나와요. 어느 상자를 골라도 확률은 같아요.
             </p>
           </section>
@@ -817,11 +814,16 @@ function InfoPopup({ onClose }: { onClose: () => void }) {
 
 function SummaryPopup({ times, r, onClose }: { times: number; r: BoardRollResult; onClose: () => void }) {
   const g = r.gained;
-  const laps = r.rolls.flatMap((x) => x.events).filter((e) => e.e === 'lap').length;
+  const evs = r.rolls.flatMap((x) => x.events);
+  const laps = evs.filter((e) => e.e === 'lap').length;
+  // 이정표 보상(상자·다이아가 갑자기 커지는 이유)을 부제에 짚어 준다(12-18 화면 검수).
+  const miles = evs.flatMap((e) => (e.e === 'mile' ? [`${e.lap}바퀴 보상`] : []));
+  const subtitle = [laps > 0 ? `${laps}바퀴 완주` : '', ...miles].filter(Boolean).join(' · ') || undefined;
+  const none = g.gem + g.box + g.dice + g.tax === 0 && g.titles.length === 0;
   return (
     <ModalShell onClose={onClose} onSubmit={onClose} label={`${times}회 굴리기 결과`}>
-      <ModalLayout title={`${times}회 굴리기 결과`} subtitle={laps > 0 ? `${laps}바퀴 완주` : undefined} footer={<CloseFooter onClose={onClose} />}>
-        <Row icon={<Img k="ornament" className="h-7 w-7" />} label="오너먼트" value={`+${n(g.orn)}`} cls="text-amber-200" />
+      <ModalLayout title={`${times}회 굴리기 결과`} subtitle={subtitle} footer={<CloseFooter onClose={onClose} />}>
+        {none && <p className="py-3 text-center text-[12px] text-zinc-400">이번에는 받은 보상이 없어요</p>}
         {g.gem > 0 && <Row icon="💎" label="다이아" value={`+${n(g.gem)}`} cls="text-sky-200" />}
         {g.box > 0 && <Row icon="📦" label="보급 상자" value={`+${n(g.box)}`} />}
         {g.dice > 0 && <Row icon={<Img k="dice" className="h-7 w-7" />} label="주사위" value={`+${n(g.dice)}`} />}

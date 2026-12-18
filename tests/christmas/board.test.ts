@@ -83,15 +83,15 @@ describe.skipIf(skip)('성탄 보드 통합(롤백 tx)', () => {
       const r = await rollBoard(TEST_USER_ID, SERVER_ID, 10, IN, tx);
       expect(r.rolls).toHaveLength(10);
       expect(r.dice).toBe(21 - 10 + r.gained.dice);
-      expect(r.totals.orn).toBe(r.gained.orn);
       expect(r.totals.gem).toBe(r.gained.gem);
 
       const [o1] = (await tx.execute(sql`
-        select total::int total, bonus::int bonus from christmas_ornament where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}
+        select coalesce((select total from christmas_ornament where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}), 0)::int total,
+               coalesce((select bonus from christmas_ornament where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}), 0)::int bonus
       `)) as unknown as { total: number; bonus: number }[];
-      // 보드 오너먼트는 bonus로만 — 도달 보상 누적(total)은 그대로.
+      // 보드에서는 오너먼트가 나오지 않는다(12-18) — 누적·보너스 모두 그대로.
       expect(o1!.total).toBe(o0!.total);
-      expect(o1!.bonus - o0!.bonus).toBe(r.gained.orn);
+      expect(o1!.bonus).toBe(o0!.bonus);
       expect((await getWalletDiamond(tx, TEST_USER_ID, SERVER_ID)) - gem0).toBe(BigInt(r.gained.gem));
 
       const [led] = (await tx.execute(sql`

@@ -3,8 +3,9 @@
  *
  * 2026-12-17 사용자 확정 규칙
  *  - 개인 보드 24칸·주사위 1개. 기간은 오너먼트 이벤트와 같다(적립 마감까지 굴리기, 남은 주사위는 마감에 사라진다).
- *  - 칸 보상은 오너먼트 위주 + 💎📦 소량. 보드에서 받은 오너먼트는 **교환에만** 쓰이고 도달 보상(사다리) 누적에는 넣지 않는다.
- *  - 길드 세금 칸 = 내 길드 곳간(guilds.tax_pool_diamond)에 직접 적립, 굴린 본인은 받지 않는다. 길드가 없으면 일반 오너먼트 칸.
+ *  - 보드에서는 오너먼트가 나오지 않는다(12-18 사용자 확정) — 칸·양말·완주 보상은 💎, 상자 칸은 📦, 선물 고르기는 💎·📦·주사위.
+ *    오너먼트는 강화 성공으로만 모인다(사다리 누적과 사용 가능이 늘 같은 출처).
+ *  - 길드 세금 칸 = 내 길드 곳간(guilds.tax_pool_diamond)에 직접 적립, 굴린 본인은 받지 않는다. 길드가 없으면 💎 중간 칸.
  *  - 주사위: 무료 = 접속 1 + 오늘의 할 일 4종(레이드 공격·파견 보내기·대난투 참가·탑 도전) 각 1 + 보급 우편 동봉.
  *    구매 = 대난투 포인트(또는 마일리지 10배)·오너먼트, 각각 하루 5개까지.
  *  - 보상 규모(12-17): 할로윈 총가치 순위 100~200위(평균 💎9,600 · 14일 중 9.5일 접속)가 보드만으로 비슷한 가치를
@@ -16,11 +17,10 @@
 
 export type BoardTileKind =
   | 'start' // 출발(모서리) — 지날 때마다 완주 보상
-  | 'orn' // 오너먼트(작음·중간·큼은 값으로 구분)
-  | 'gem' // 💎
-  | 'box' // 📦(3슬롯 균등)
+  | 'gem' // 💎(값으로 크기 구분)
+  | 'box' // 📦(3슬롯 균등, 값으로 크기 구분)
   | 'dice' // 주사위 +1
-  | 'tax' // 길드 세금 — 내 길드 곳간으로(무길드면 orn 대체)
+  | 'tax' // 길드 세금 — 내 길드 곳간으로(무길드면 💎 중간 칸)
   | 'letter' // 산타의 편지 — 카드 한 장
   | 'chim' // 굴뚝(모서리) — 맞은편 굴뚝으로
   | 'hill' // 눈썰매 — 앞으로 3칸
@@ -37,40 +37,41 @@ export const BOARD_SOCK = 12;
 export const BOARD_GIFT = 20;
 export const BOARD_HILL_STEPS = 3;
 
-/** 오너먼트 칸 값(작음·중간·큼). */
-export const BOARD_ORN = { s: 180, m: 480, l: 1_200 } as const;
-export const BOARD_GEM = 90;
-export const BOARD_BOX = 3;
-/** 길드 세금 칸 — 내 길드 곳간 💎. 무길드면 같은 칸이 오너먼트(중간)이 된다. */
+/** 💎 칸 값(작음·중간·큼) + 처음부터 있던 💎90 칸 — 12-18 확정. */
+export const BOARD_GEM = { s: 60, m: 150, l: 400 } as const;
+export const BOARD_GEM_EXTRA = 90;
+/** 📦 칸 값(작음·중간) — 3의 배수. */
+export const BOARD_BOX = { s: 6, m: 9 } as const;
+/** 길드 세금 칸 — 내 길드 곳간 💎. 무길드면 같은 칸이 💎 중간 칸이 된다. */
 export const BOARD_TAX = 100;
-/** 양말 — 지나칠 때마다 쌓이는 오너먼트(정확히 멈추면 쌓인 만큼 받고 비운다). 시작값 0. */
-export const BOARD_SOCK_STEP = 60;
+/** 양말 — 지나칠 때마다 쌓이는 💎(정확히 멈추면 쌓인 만큼 받고 비운다). 시작값 0. */
+export const BOARD_SOCK_STEP = 20;
 
 /** 24칸 배치 — 시안(12-17 확정) 순서 그대로. */
 export const BOARD_TILES: readonly BoardTile[] = [
   { kind: 'start' },
-  { kind: 'orn', value: BOARD_ORN.s },
+  { kind: 'gem', value: BOARD_GEM.s },
   { kind: 'letter' },
-  { kind: 'orn', value: BOARD_ORN.m },
+  { kind: 'box', value: BOARD_BOX.m },
   { kind: 'tax', value: BOARD_TAX },
-  { kind: 'orn', value: BOARD_ORN.s },
+  { kind: 'box', value: BOARD_BOX.s },
   { kind: 'chim' },
-  { kind: 'orn', value: BOARD_ORN.s },
-  { kind: 'gem', value: BOARD_GEM },
+  { kind: 'gem', value: BOARD_GEM.s },
+  { kind: 'gem', value: BOARD_GEM_EXTRA },
   { kind: 'hill' },
-  { kind: 'orn', value: BOARD_ORN.m },
+  { kind: 'gem', value: BOARD_GEM.m },
   { kind: 'letter' },
   { kind: 'sock' },
-  { kind: 'orn', value: BOARD_ORN.s },
+  { kind: 'box', value: BOARD_BOX.s },
   { kind: 'dice' },
-  { kind: 'orn', value: BOARD_ORN.l },
+  { kind: 'gem', value: BOARD_GEM.l },
   { kind: 'tax', value: BOARD_TAX },
   { kind: 'nose' },
   { kind: 'chim' },
-  { kind: 'orn', value: BOARD_ORN.s },
+  { kind: 'gem', value: BOARD_GEM.s },
   { kind: 'gift' },
-  { kind: 'orn', value: BOARD_ORN.m },
-  { kind: 'box', value: BOARD_BOX },
+  { kind: 'box', value: BOARD_BOX.m },
+  { kind: 'box', value: BOARD_BOX.s },
   { kind: 'letter' },
 ];
 
@@ -88,18 +89,20 @@ export const BOARD_CARDS: readonly { card: BoardCard; label: string; weight: num
 ];
 
 /** 선물 상자 — 셋 중 하나(균등 1/3). 고르는 상자와 무관하게 서버가 정한 결과가 나온다(세 결과 모두 같은 확률). */
-export type BoardGift = { kind: 'orn' | 'gem' | 'box'; amount: number };
+export type BoardGift = { kind: 'gem' | 'box' | 'dice'; amount: number };
 export const BOARD_GIFTS: readonly BoardGift[] = [
-  { kind: 'orn', amount: 900 },
   { kind: 'gem', amount: 180 },
   { kind: 'box', amount: 9 },
+  { kind: 'dice', amount: 2 },
 ];
 
 /**
- * 완주 보상 — n바퀴째 완주마다 오너먼트 1,000 + 200×(n−1). 많이 도는 사람일수록 한 바퀴의 값이 커진다.
+ * 완주 보상 — n바퀴째 완주마다 💎 150 + 50×(n−1)(12-18 확정). 많이 도는 사람일수록 한 바퀴의 값이 커진다.
  */
-export function boardLapOrnament(lap: number): number {
-  return lap <= 0 ? 0 : 1_000 + 200 * (lap - 1);
+export const BOARD_LAP_GEM_BASE = 150;
+export const BOARD_LAP_GEM_STEP = 50;
+export function boardLapGem(lap: number): number {
+  return lap <= 0 ? 0 : BOARD_LAP_GEM_BASE + BOARD_LAP_GEM_STEP * (lap - 1);
 }
 
 /** 바퀴 이정표 — 도달 즉시 자동 지급. 칭호는 마지막 이정표(12-17 확정). */

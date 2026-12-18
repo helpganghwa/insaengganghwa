@@ -66,7 +66,7 @@ export type OrnamentOverview = {
   total: number;
   spent: number;
   available: number;
-  /** 성탄 보드에서 받은 오너먼트(교환 전용, 도달 보상 누적에는 빠진다). */
+  /** 예전 성탄 보드 오너먼트 칸(교환 전용). 12-18부터 보드에서 오너먼트가 나오지 않아 늘 0 — 열만 남겨 둔다. */
   bonus: number;
   /** 받은 단계 번호. */
   claimed: number[];

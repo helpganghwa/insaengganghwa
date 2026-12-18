@@ -10,13 +10,13 @@ import {
   BOARD_GIFTS,
   BOARD_HILL_STEPS,
   BOARD_MILESTONES,
-  BOARD_ORN,
+  BOARD_GEM,
   BOARD_SIZE,
   BOARD_SOCK,
   BOARD_SOCK_STEP,
   BOARD_TILES,
   type BoardCard,
-  boardLapOrnament,
+  boardLapGem,
 } from './board-config';
 
 export type BoardState = {
@@ -29,21 +29,21 @@ export type BoardState = {
   nextMove2: boolean;
 };
 
-export type GainKind = 'orn' | 'gem' | 'box' | 'dice' | 'tax';
+export type GainKind = 'gem' | 'box' | 'dice' | 'tax';
 
 export type BoardEvent =
   | { e: 'die'; n: number; x2: boolean }
   | { e: 'step'; to: number }
   | { e: 'warp'; to: number }
-  | { e: 'lap'; lap: number; orn: number }
+  | { e: 'lap'; lap: number; gem: number }
   | { e: 'mile'; lap: number; diamond: number; boxes: number; title: string | null }
-  | { e: 'gain'; kind: GainKind; amount: number; src: 'orn' | 'gem' | 'box' | 'dice' | 'tax' | 'sock' | 'gift' | 'card'; x2: boolean }
+  | { e: 'gain'; kind: GainKind; amount: number; src: 'gem' | 'box' | 'dice' | 'tax' | 'sock' | 'gift' | 'card'; x2: boolean }
   | { e: 'card'; card: BoardCard }
   | { e: 'tile'; kind: 'chim' | 'hill' | 'nose' | 'start' };
 
-export type BoardTotals = { orn: number; gem: number; box: number; dice: number; tax: number; titles: string[] };
+export type BoardTotals = { gem: number; box: number; dice: number; tax: number; titles: string[] };
 
-export const emptyTotals = (): BoardTotals => ({ orn: 0, gem: 0, box: 0, dice: 0, tax: 0, titles: [] });
+export const emptyTotals = (): BoardTotals => ({ gem: 0, box: 0, dice: 0, tax: 0, titles: [] });
 
 /** [0,1) 난수. 서버는 crypto 기반을 넘긴다. */
 export type Rng = () => number;
@@ -59,7 +59,7 @@ function pickCard(rng: Rng): BoardCard {
 }
 
 /**
- * 한 번 굴리기. die = 1~6(서버가 정한 눈). hasGuild = 세금 칸이 길드 곳간으로 가는지(없으면 오너먼트 중간).
+ * 한 번 굴리기. die = 1~6(서버가 정한 눈). hasGuild = 세금 칸이 길드 곳간으로 가는지(없으면 💎 중간 칸).
  * 반환 state는 새 객체(입력 불변).
  */
 export function rollOnce(input: BoardState, die: number, rng: Rng, hasGuild: boolean): { state: BoardState; events: BoardEvent[]; totals: BoardTotals } {
@@ -74,9 +74,9 @@ export function rollOnce(input: BoardState, die: number, rng: Rng, hasGuild: boo
 
   const completeLap = () => {
     s.lap += 1;
-    const orn = boardLapOrnament(s.lap);
-    tot.orn += orn;
-    ev.push({ e: 'lap', lap: s.lap, orn });
+    const gem = boardLapGem(s.lap);
+    tot.gem += gem;
+    ev.push({ e: 'lap', lap: s.lap, gem });
     const m = BOARD_MILESTONES.find((x) => x.lap === s.lap);
     if (m) {
       tot.gem += m.diamond ?? 0;
@@ -117,11 +117,6 @@ export function rollOnce(input: BoardState, die: number, rng: Rng, hasGuild: boo
   const land = (depth: number) => {
     const t = BOARD_TILES[s.pos]!;
     switch (t.kind) {
-      case 'orn': {
-        const m = mul();
-        gain('orn', t.value! * m, 'orn', m > 1);
-        break;
-      }
       case 'gem': {
         const m = mul();
         gain('gem', t.value! * m, 'gem', m > 1);
@@ -139,14 +134,14 @@ export function rollOnce(input: BoardState, die: number, rng: Rng, hasGuild: boo
         if (hasGuild) gain('tax', t.value!, 'tax');
         else {
           const m = mul();
-          gain('orn', BOARD_ORN.m * m, 'orn', m > 1);
+          gain('gem', BOARD_GEM.m * m, 'gem', m > 1);
         }
         break;
       case 'sock': {
         const m = mul();
         const v = s.sock * m;
         s.sock = 0;
-        gain('orn', v, 'sock', m > 1);
+        gain('gem', v, 'sock', m > 1);
         break;
       }
       case 'chim':
