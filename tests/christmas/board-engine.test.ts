@@ -69,13 +69,14 @@ describe('rollOnce', () => {
     const r = rollOnce(S0, 6, fixed(0), true);
     expect(r.state.pos).toBe(18);
   });
-  it('세금 칸 — 길드 있으면 곳간, 없으면 💎 중간 칸', () => {
+  it('세금 칸 — 길드 있으면 곳간, 없으면 받는 것 없음(2배도 남겨 둠)', () => {
     const g = rollOnce(S0, 4, fixed(0), true);
     expect(g.totals.tax).toBe(100);
     expect(g.totals.gem).toBe(0);
-    const n = rollOnce(S0, 4, fixed(0), false);
-    expect(n.totals.tax).toBe(0);
-    expect(n.totals.gem).toBe(BOARD_GEM.m);
+    const n = rollOnce({ ...S0, nextDouble: true }, 4, fixed(0), false);
+    expect(n.totals).toMatchObject({ tax: 0, gem: 0, box: 0, dice: 0 });
+    expect(n.events.some((e) => e.e === 'noGuild')).toBe(true);
+    expect(n.state.nextDouble).toBe(true);
   });
   it('양말은 지나칠 때 쌓이고 정확히 멈추면 받는다', () => {
     const pass = rollOnce({ ...S0, pos: 10 }, 3, fixed(0), true);

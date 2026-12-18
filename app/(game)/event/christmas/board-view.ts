@@ -4,7 +4,6 @@
 import {
   BOARD_CARDS,
   BOARD_CHIMNEYS,
-  BOARD_GEM,
   BOARD_SOCK_STEP,
   BOARD_TAX,
   type BoardCard,
@@ -66,7 +65,7 @@ export function tileInfo(t: BoardTile): { title: string; detail: string } {
     case 'dice':
       return { title: '주사위 +1', detail: '주사위를 하나 더 받아요' };
     case 'tax':
-      return { title: `길드 세금 💎 ${n(BOARD_TAX)}`, detail: `길드 세금으로 모여요. 길드가 없으면 💎 ${n(BOARD_GEM.m)}` };
+      return { title: `길드 세금 💎 ${n(BOARD_TAX)}`, detail: '길드 세금으로 모여요. 길드가 없으면 받을 수 없어요' };
     case 'letter':
       return { title: '산타의 편지', detail: '카드를 한 장 뽑아요' };
     case 'chim':
@@ -121,6 +120,9 @@ export function describeRoll(events: BoardEvent[]): LogPart[] {
         if (e.kind === 'chim') parts.push({ t: '굴뚝', k: 'move' });
         else if (e.kind === 'hill') parts.push({ t: '눈썰매 앞으로 3칸', k: 'move' });
         else if (e.kind === 'nose') parts.push({ t: '다음 이동 2배', k: 'move' });
+        break;
+      case 'noGuild':
+        parts.push({ t: '길드 세금: 길드가 없어 받지 못함', k: 'none' });
         break;
       default:
         break;

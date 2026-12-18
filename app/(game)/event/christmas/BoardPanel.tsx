@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { useDiamondActions } from '@/components/DiamondContext';
@@ -108,6 +109,8 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
   const [big, setBig] = useState<{ v: number; k: number } | null>(null);
   const [reward, setReward] = useState<Reward | null>(null);
   const [gift, setGift] = useState<(() => void) | null>(null);
+  // 길드 없이 세금 칸 도착 — 안내 팝업을 닫을 때까지 재생을 멈춘다(12-18).
+  const [noGuild, setNoGuild] = useState<(() => void) | null>(null);
   const [hidePawn, setHidePawn] = useState(false);
   const [bumpKey, setBumpKey] = useState(0);
   const [pawnBox, setPawnBox] = useState<{ left: number; top: number; size: number; flip: boolean } | null>(null);
@@ -292,6 +295,14 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
             addPart(describeRoll([e]));
             if (!fast) await showReward({ kind: 'card', img: 'nose', big: '다음 이동 2배', label: '순록 질주' });
           } else if (e.kind !== 'start') addPart(describeRoll([e]));
+          break;
+        case 'noGuild':
+          addPart(describeRoll([e]));
+          if (fast) break; // 연속 굴리기는 결과 팝업에 같은 안내를 붙인다
+          setDim(true);
+          await new Promise<void>((res) => setNoGuild(() => res));
+          setNoGuild(null);
+          setDim(false);
           break;
         case 'gain': {
           addPart(describeRoll([e]));
@@ -579,6 +590,7 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
         </div>
       </div>
 
+      {noGuild && <NoGuildPopup onClose={noGuild} />}
       {popup === 'tot' && <TotalPopup ov={ov} onClose={() => setPopup(null)} />}
       {popup === 'get' && <GetPopup ov={ov} busy={getBusy} live={live} onClaim={claim} onBuy={buy} onClose={() => setPopup(null)} />}
       {popup === 'log' && <LogPopup rows={rows} onClose={() => setPopup(null)} />}
@@ -614,6 +626,35 @@ function CloseFooter({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** 길드 없이 세금 칸에 멈췄을 때 — 받는 것이 없다는 안내 + 길드 가입 화면으로(12-18 사용자 요청). */
+function NoGuildPopup({ onClose }: { onClose: () => void }) {
+  return (
+    <ModalShell onClose={onClose} onSubmit={onClose} label="길드 세금">
+      <ModalLayout
+        bodyClass={XMAS.modalBody}
+        title="길드 세금"
+        footer={
+          <>
+            <ModalButton tone="neutral" onClick={onClose}>
+              닫기
+            </ModalButton>
+            <Link prefetch={false} href="/guild" style={{ flex: 1 }} className={`rounded-xl py-2.5 text-center text-[13px] font-bold transition active:opacity-90 ${XMAS.actBtn}`}>
+              길드 가입하러 가기
+            </Link>
+          </>
+        }
+      >
+        <div className="flex items-center gap-3">
+          <Img k="tax" className="h-12 w-12 flex-none opacity-60 grayscale" />
+          <p className="text-[13px] leading-relaxed text-zinc-200">
+            길드가 없어서 이 칸의 보상을 받을 수 없어요. 길드에 들어가면 세금 칸에 멈출 때마다 길드 세금이 모여요.
+          </p>
+        </div>
+      </ModalLayout>
+    </ModalShell>
+  );
+}
+
 function TotalPopup({ ov, onClose }: { ov: BoardOverview; onClose: () => void }) {
   const g = ov.guild;
   return (
@@ -629,7 +670,6 @@ function TotalPopup({ ov, onClose }: { ov: BoardOverview; onClose: () => void })
           <>
             <div className="mt-1">
               <Row icon={<Img k="tax" className="h-7 w-7" />} label="길드 세금으로 모인 💎" value={n(g.total)} cls="text-emerald-300" />
-              <Row icon="💎" label="그중 내 몫" value={n(ov.totals.tax)} cls="text-emerald-200" />
             </div>
             {g.members.length > 0 && (
               <>
@@ -650,7 +690,7 @@ function TotalPopup({ ov, onClose }: { ov: BoardOverview; onClose: () => void })
             )}
           </>
         ) : (
-          <p className="mt-2 text-[12px] text-zinc-400">길드에 들어가면 세금 칸의 💎이 길드 세금으로 모여요. 지금은 세금 칸에서 오너먼트를 받아요.</p>
+          <p className="mt-2 text-[12px] text-zinc-400">길드에 들어가면 세금 칸의 💎이 길드 세금으로 모여요. 길드가 없으면 세금 칸에서는 받는 것이 없어요.</p>
         )}
       </ModalLayout>
     </ModalShell>
@@ -824,6 +864,7 @@ function SummaryPopup({ times, r, onClose }: { times: number; r: BoardRollResult
   const miles = evs.flatMap((e) => (e.e === 'mile' ? [`${e.lap}바퀴 보상`] : []));
   const subtitle = [laps > 0 ? `${laps}바퀴 완주` : '', ...miles].filter(Boolean).join(' · ') || undefined;
   const none = g.gem + g.box + g.dice + g.tax === 0 && g.titles.length === 0;
+  const missed = evs.filter((e) => e.e === 'noGuild').length;
   return (
     <ModalShell onClose={onClose} onSubmit={onClose} label={`${times}회 굴리기 결과`}>
       <ModalLayout bodyClass={XMAS.modalBody} title={`${times}회 굴리기 결과`} subtitle={subtitle} footer={<CloseFooter onClose={onClose} />}>
@@ -833,6 +874,14 @@ function SummaryPopup({ times, r, onClose }: { times: number; r: BoardRollResult
         {g.dice > 0 && <Row icon={<Img k="dice" className="h-7 w-7" />} label="주사위" value={`+${n(g.dice)}`} />}
         {g.tax > 0 && <Row icon={<Img k="tax" className="h-7 w-7" />} label="길드 세금" value={`💎 +${n(g.tax)}`} cls="text-emerald-300" />}
         {g.titles.length > 0 && <p className="mt-2 text-[12px] font-bold text-[#f3d98b]">한정 칭호를 받았어요</p>}
+        {missed > 0 && (
+          <div className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-black/25 px-3 py-2 text-[11.5px] text-zinc-300">
+            <span className="min-w-0 break-keep">길드가 없어 길드 보상을 받지 못했어요</span>
+            <Link prefetch={false} href="/guild" className={`flex-none rounded-md px-2.5 py-1 text-[11px] font-extrabold ${XMAS.actBtn}`}>
+              길드 가입
+            </Link>
+          </div>
+        )}
       </ModalLayout>
     </ModalShell>
   );

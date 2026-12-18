@@ -10,7 +10,6 @@ import {
   BOARD_GIFTS,
   BOARD_HILL_STEPS,
   BOARD_MILESTONES,
-  BOARD_GEM,
   BOARD_SIZE,
   BOARD_SOCK,
   BOARD_SOCK_STEP,
@@ -39,7 +38,9 @@ export type BoardEvent =
   | { e: 'mile'; lap: number; diamond: number; boxes: number; title: string | null }
   | { e: 'gain'; kind: GainKind; amount: number; src: 'gem' | 'box' | 'dice' | 'tax' | 'sock' | 'gift' | 'card'; x2: boolean }
   | { e: 'card'; card: BoardCard }
-  | { e: 'tile'; kind: 'chim' | 'hill' | 'nose' | 'start' };
+  | { e: 'tile'; kind: 'chim' | 'hill' | 'nose' | 'start' }
+  /** 길드 없이 세금 칸에 멈춤 — 받는 것 없음, 화면은 길드 가입 안내를 띄운다(12-18). */
+  | { e: 'noGuild' };
 
 export type BoardTotals = { gem: number; box: number; dice: number; tax: number; titles: string[] };
 
@@ -59,7 +60,7 @@ function pickCard(rng: Rng): BoardCard {
 }
 
 /**
- * 한 번 굴리기. die = 1~6(서버가 정한 눈). hasGuild = 세금 칸이 길드 곳간으로 가는지(없으면 💎 중간 칸).
+ * 한 번 굴리기. die = 1~6(서버가 정한 눈). hasGuild = 세금 칸이 길드 곳간으로 가는지(없으면 보상 없음, 12-18).
  * 반환 state는 새 객체(입력 불변).
  */
 export function rollOnce(input: BoardState, die: number, rng: Rng, hasGuild: boolean): { state: BoardState; events: BoardEvent[]; totals: BoardTotals } {
@@ -131,11 +132,9 @@ export function rollOnce(input: BoardState, die: number, rng: Rng, hasGuild: boo
         gain('dice', 1, 'dice');
         break;
       case 'tax':
+        // 길드가 없으면 받는 것이 없다(12-18 사용자 확정) — '다음 보상 2배'도 쓰지 않고 남겨 둔다.
         if (hasGuild) gain('tax', t.value!, 'tax');
-        else {
-          const m = mul();
-          gain('gem', BOARD_GEM.m * m, 'gem', m > 1);
-        }
+        else ev.push({ e: 'noGuild' });
         break;
       case 'sock': {
         const m = mul();
