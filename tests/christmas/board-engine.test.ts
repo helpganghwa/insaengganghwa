@@ -5,6 +5,7 @@ import {
   BOARD_GIFTS,
   BOARD_MILESTONES,
   BOARD_GEM,
+  BOARD_BOX,
   BOARD_TAX,
   BOARD_SIZE,
   BOARD_SOCK_STEP,
@@ -35,8 +36,8 @@ describe('성탄 보드 규칙 상수', () => {
     for (const m of BOARD_MILESTONES) expect((m.boxes ?? 0) % 3).toBe(0);
   });
   it('완주 보상은 💎, 바퀴마다 50씩 커진다', () => {
-    expect(boardLapGem(1)).toBe(150);
-    expect(boardLapGem(10)).toBe(600);
+    expect(boardLapGem(1)).toBe(250);
+    expect(boardLapGem(10)).toBe(700);
   });
   it('보드에서는 오너먼트가 나오지 않는다(12-18)', () => {
     for (const t of BOARD_TILES) expect(['gem', 'box', 'dice', 'tax', 'taxBox', 'letter', 'chim', 'hill', 'nose', 'gift', 'sock', 'start']).toContain(t.kind);
@@ -114,7 +115,7 @@ describe('rollOnce', () => {
     expect(a.state.nextDouble).toBe(true);
     const b = rollOnce(a.state, 1, fixed(0), true);
     // 3번 칸 = 📦 중간
-    expect(b.totals.box).toBe(9 * 2);
+    expect(b.totals.box).toBe(BOARD_BOX.m * 2);
     expect(b.state.nextDouble).toBe(false);
   });
   it('선물 고르기의 주사위는 주사위로 들어온다', () => {

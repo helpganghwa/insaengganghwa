@@ -39,13 +39,13 @@ export const BOARD_SOCK = 12;
 export const BOARD_GIFT = 20;
 export const BOARD_HILL_STEPS = 3;
 
-/** 💎 칸 값(작음·중간·큼) + 처음부터 있던 💎90 칸 — 12-18 확정. */
-export const BOARD_GEM = { s: 60, m: 150, l: 400 } as const;
-export const BOARD_GEM_EXTRA = 90;
+/** 💎 칸 값(작음·중간·큼) + 처음부터 있던 💎150 칸 — 12-18 상향 확정(60/90/150/400 → 100/150/250/600). */
+export const BOARD_GEM = { s: 100, m: 250, l: 600 } as const;
+export const BOARD_GEM_EXTRA = 150;
 /** 📦 칸 값(작음·중간) — 3의 배수. */
-export const BOARD_BOX = { s: 6, m: 9 } as const;
-/** 길드 세금 칸 — 💎 칸·📦 칸이 하나씩, 내 길드 곳간으로(12-18 확정 500/30). 무길드면 받는 것이 없다. 📦는 3의 배수. */
-export const BOARD_TAX = { gem: 500, box: 30 } as const;
+export const BOARD_BOX = { s: 9, m: 12 } as const;
+/** 길드 세금 칸 — 💎 칸·📦 칸이 하나씩, 내 길드 곳간으로(12-18 확정 2,000/60). 무길드면 받는 것이 없다. 📦는 3의 배수. */
+export const BOARD_TAX = { gem: 2_000, box: 60 } as const;
 /** 양말 — 지나칠 때마다 쌓이는 💎(정확히 멈추면 쌓인 만큼 받고 비운다). 시작값 0. */
 export const BOARD_SOCK_STEP = 20;
 
@@ -99,9 +99,9 @@ export const BOARD_GIFTS: readonly BoardGift[] = [
 ];
 
 /**
- * 완주 보상 — n바퀴째 완주마다 💎 150 + 50×(n−1)(12-18 확정). 많이 도는 사람일수록 한 바퀴의 값이 커진다.
+ * 완주 보상 — n바퀴째 완주마다 💎 250 + 50×(n−1)(12-18 상향 확정). 많이 도는 사람일수록 한 바퀴의 값이 커진다.
  */
-export const BOARD_LAP_GEM_BASE = 150;
+export const BOARD_LAP_GEM_BASE = 250;
 export const BOARD_LAP_GEM_STEP = 50;
 export function boardLapGem(lap: number): number {
   return lap <= 0 ? 0 : BOARD_LAP_GEM_BASE + BOARD_LAP_GEM_STEP * (lap - 1);
