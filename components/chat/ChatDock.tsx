@@ -133,11 +133,13 @@ function applyPanelBox(el: HTMLDivElement | null, box: KbBox | null) {
  */
 const PAGE = 200;
 /**
- * 나눠 그리기(2026-12-18) — 200건을 받아 두되 처음엔 최근 이만큼만 그리고, 위로 올리면 이만큼씩 더 붙인다.
+ * 나눠 그리기(2026-12-18) — 200건을 받아 두되 처음엔 최근 이만큼만 그리고, 위로 올리면 LOAD_OLDER_CHUNK씩 더 붙인다.
  * 200행을 한 번에 그리면 열 때와 스크롤할 때 모두 무거웠다(칭호 효과·아바타가 행마다 있음).
  * 받는 양(PAGE)은 그대로라 서버 요청·폴링은 바뀌지 않는다.
  */
 const CHAT_WINDOW = 60;
+/** 위로 올릴 때 한 번에 붙이는 행 수 — 60행을 한 프레임에 붙이면 스크롤 중 한 프레임이 길게 끊겼다(측정). */
+const LOAD_OLDER_CHUNK = 30;
 /** 맨 위에서 이만큼(px) 안으로 들어오면 미리 더 붙인다 — 끝에 닿아 멈추기 전에. */
 const LOAD_OLDER_PX = 400;
 
@@ -1747,11 +1749,11 @@ export function ChatDock() {
 
   if (!visible) return null;
 
-  /** 맨 위 근처까지 올라오면 CHAT_WINDOW행을 더 붙인다(스크롤 rAF 안에서 호출). */
+  /** 맨 위 근처까지 올라오면 LOAD_OLDER_CHUNK행을 더 붙인다(스크롤 rAF 안에서 호출). */
   const loadOlderIfNear = (el: HTMLDivElement) => {
     if (winStart === 0 || olderAnchorRef.current || el.scrollTop > LOAD_OLDER_PX) return;
     olderAnchorRef.current = { h: el.scrollHeight, top: el.scrollTop };
-    setWin({ gen: winGen, startId: listRows[Math.max(0, winStart - CHAT_WINDOW)]?.m.id ?? null });
+    setWin({ gen: winGen, startId: listRows[Math.max(0, winStart - LOAD_OLDER_CHUNK)]?.m.id ?? null });
   };
 
   const visibleLatest = latest && !blocked.has(latest.userId) ? latest : null;
