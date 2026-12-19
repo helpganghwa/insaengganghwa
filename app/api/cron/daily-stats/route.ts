@@ -25,9 +25,11 @@ export async function GET(req: Request) {
     for (const serverId of servers) {
       try {
         const rows = (await db.execute(sql`
+          -- 동점은 공동 순위(rank) — 랭킹 화면(값이 더 큰 사람 수 + 1)과 같은 기준. row_number는 동점자에게
+          -- 임의 순서로 다른 번호를 붙여, 같은 기록이 늘면 순위가 떨어진 것처럼 보였다(2026-12-19 문의 #P68wh9j6).
           with lr as (
             select user_id, metric, value,
-                   row_number() over (partition by metric order by value desc)::int as rnk
+                   rank() over (partition by metric order by value desc)::int as rnk
             from leaderboard_ranks
             where server_id = ${serverId} and metric in ('combat', 'max', 'sum', 'raid')
           ),

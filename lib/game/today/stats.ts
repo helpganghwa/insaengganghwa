@@ -104,9 +104,10 @@ export async function getTodayDetail(userId: string, serverId: number): Promise<
     getTodayTicker(userId, serverId),
     db.execute(sql`
       with today_day as (select (now() at time zone 'Asia/Seoul')::date d),
+      -- 동점은 공동 순위(rank) — 랭킹 화면과 같은 기준, 자정 스냅샷(daily-stats 크론)도 같은 식.
       rank_now as (
         select metric, rnk from (
-          select user_id, metric, row_number() over (partition by metric order by value desc)::int rnk
+          select user_id, metric, rank() over (partition by metric order by value desc)::int rnk
           from leaderboard_ranks where server_id = ${serverId} and metric in ('combat','max','sum')
         ) t where user_id = ${userId}::uuid
       ),
@@ -259,7 +260,7 @@ export async function getLifetimeStats(userId: string, serverId: number): Promis
   const [r] = (await db.execute(sql`
     with ranks as (
       select metric, rnk from (
-        select user_id, metric, row_number() over (partition by metric order by value desc)::int rnk
+        select user_id, metric, rank() over (partition by metric order by value desc)::int rnk
         from leaderboard_ranks where server_id=${serverId} and metric in ('combat','max','sum')
       ) t where user_id=${userId}::uuid
     ),
@@ -399,7 +400,7 @@ export async function getRankHistory(userId: string, serverId: number): Promise<
   }));
   const now = (await db.execute(sql`
     select metric, rnk from (
-      select user_id, metric, row_number() over (partition by metric order by value desc)::int rnk
+      select user_id, metric, rank() over (partition by metric order by value desc)::int rnk
       from leaderboard_ranks where server_id = ${serverId} and metric in ('combat','max','sum')
     ) t where user_id = ${userId}::uuid
   `)) as unknown as { metric: string; rnk: number }[];
