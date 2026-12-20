@@ -806,6 +806,20 @@ function TotalPopup({ ov, onClose }: { ov: BoardOverview; onClose: () => void })
   );
 }
 
+/** 할 일을 아직 안 했을 때 갈 화면. 접속은 늘 달성. */
+const TASK_GO: Record<string, string> = { raid: '/raid', expedition: '/expedition', enhance: '/enhance', tower: '/tower' };
+
+function Pips({ on, total }: { on: number; total: number }) {
+  return (
+    <span className="flex items-center justify-center gap-[3px]" aria-label={`오늘 ${on}/${total}`}>
+      {Array.from({ length: total }, (_, i) => (
+        <span key={i} className={`h-[5px] w-[5px] rounded-full ${i < on ? 'bg-[#f3d98b]' : 'bg-zinc-700'}`} />
+      ))}
+    </span>
+  );
+}
+
+/** 주사위 얻기 — 오늘 할 일 다섯 칸 + 구매 네 칸(포인트·마일리지는 한 테두리·점 한 줄, 12-21 시안 6차). */
 function GetPopup({
   ov,
   busy,
@@ -823,15 +837,22 @@ function GetPopup({
 }) {
   const b = ov.buy;
   const claimable = ov.tasks.filter((t) => t.done && !t.claimed).length;
+  const doneCount = ov.tasks.filter((t) => t.claimed).length;
   const pt = b.nextPointPrice;
-  const btn = `rounded-lg ${XMAS.claimBtn} px-2.5 py-1.5 text-[11.5px] font-extrabold disabled:bg-zinc-700 disabled:text-zinc-400`;
+  const ptMax = BOARD_BUY_POINT_PRICES.length;
+  const gemMax = BOARD_BUY_GEM_PRICES.length;
+  const buyBtn = `mt-0.5 w-full rounded-lg ${XMAS.claimBtn} py-1.5 text-[11px] font-extrabold disabled:bg-zinc-700 disabled:text-zinc-400`;
+  const nameCls = 'text-[10.5px] font-bold text-zinc-300';
+  const priceCls = 'flex h-[20px] items-center justify-center gap-0.5 whitespace-nowrap text-[14px] font-black leading-none tabular-nums';
+  const subCls = 'whitespace-nowrap text-center text-[9px] text-zinc-500';
+  const cell = 'flex min-w-0 flex-col items-center gap-1 rounded-xl bg-black/25 px-1 py-2 ring-1 ring-white/[.06]';
+  const ornOut = b.ornBought >= b.ornDaily;
   return (
     <ModalShell onClose={onClose} label="주사위 얻기">
       <ModalLayout
         bodyClass={XMAS.modalBody}
         title="주사위 얻기"
-        subtitle={`남은 주사위 ${ov.dice}개`}
-        maxBodyClass="max-h-[480px]"
+        maxBodyClass="max-h-[560px]"
         footer={
           <>
             <ModalButton tone="neutral" onClick={onClose}>
@@ -843,68 +864,104 @@ function GetPopup({
           </>
         }
       >
-        <h3 className="text-[12px] font-extrabold text-zinc-400">오늘 할 일</h3>
-        <ul className="mt-1">
-          {ov.tasks.map((t) => (
-            <li key={t.task} className="flex items-center gap-2 border-b border-white/[.06] py-2 last:border-0">
-              <span className="flex-1 text-[12.5px] text-zinc-200">{t.label}</span>
-              <span className="text-[11.5px] tabular-nums text-zinc-400">주사위 {t.dice}</span>
-              {t.claimed ? (
-                <span className="w-[52px] text-center text-[11.5px] font-bold text-zinc-500">받음</span>
-              ) : t.done ? (
-                <button type="button" disabled={!live || busy} onClick={() => onClaim(t.task)} className={`${btn} w-[52px]`}>
-                  받기
-                </button>
-              ) : (
-                <span className="w-[52px] text-center text-[11.5px] font-bold text-zinc-600">아직</span>
-              )}
-            </li>
-          ))}
-        </ul>
-        <h3 className="mt-5 text-[12px] font-extrabold text-zinc-400">구매</h3>
-        <div className="mt-1">
-          <div className="flex items-center gap-2 border-b border-white/[.06] py-2">
-            <div className="min-w-0 flex-1">
-              <p className="text-[12.5px] text-zinc-200">대난투 포인트</p>
-              <p className="text-[11px] text-zinc-500">
-                오늘 {b.pointBought}/{BOARD_BUY_POINT_PRICES.length} · 보유 {n(b.melee)}pt · 마일리지 {n(b.mileage)}
-              </p>
+        <div className="flex items-center gap-3 rounded-xl bg-black/25 px-3 py-2.5">
+          <Img k="dice" className="h-9 w-9" />
+          <div>
+            <p className="text-[11px] text-zinc-400">남은 주사위</p>
+            <p className="text-[20px] font-black leading-tight tabular-nums">
+              {n(ov.dice)}
+              <span className="ml-0.5 text-[12px] font-bold text-zinc-400">개</span>
+            </p>
+          </div>
+        </div>
+        <h3 className="mt-3 text-[12px] font-extrabold text-[#f3d98b]">
+          오늘 할 일 <span className="font-normal text-zinc-400">{doneCount}/{ov.tasks.length}</span>
+        </h3>
+        <div className="mt-2 grid grid-cols-5 gap-1.5">
+          {ov.tasks.map((t) => {
+            const [l1, ...rest] = t.label.split(' ');
+            const label = (
+              <span className={`text-center text-[10.5px] font-bold leading-tight ${t.claimed ? 'text-zinc-400' : t.done ? '' : 'text-zinc-300'}`}>
+                {l1}
+                <br />
+                {rest.join(' ')}
+              </span>
+            );
+            if (t.claimed)
+              return (
+                <div key={t.task} className="relative flex flex-col items-center gap-1 rounded-xl bg-[#1e7a46]/10 px-1 py-2 ring-1 ring-[#1e7a46]/40">
+                  <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#2fa564] text-[10px] font-black text-white" aria-hidden>
+                    ✓
+                  </span>
+                  <Img k="dice" className="h-7 w-7 opacity-35" />
+                  {label}
+                  <span className="text-[10.5px] font-extrabold text-[#5fd08f]">받음</span>
+                </div>
+              );
+            if (t.done)
+              return (
+                <div key={t.task} className="flex flex-col items-center gap-1 rounded-xl bg-[#1e7a46]/20 px-1 py-2 ring-1 ring-[#2fa564]">
+                  <Img k="dice" className="h-7 w-7" />
+                  {label}
+                  <button type="button" disabled={!live || busy} onClick={() => onClaim(t.task)} className="rounded-md bg-[#1e7a46] px-2 py-0.5 text-[10.5px] font-extrabold text-white disabled:opacity-50">
+                    받기
+                  </button>
+                </div>
+              );
+            return (
+              <div key={t.task} className="flex flex-col items-center gap-1 rounded-xl bg-black/20 px-1 py-2 ring-1 ring-white/10">
+                <Img k="dice" className="h-7 w-7 opacity-30" />
+                {label}
+                <Link prefetch={false} href={TASK_GO[t.task] ?? '/'} className="rounded-md border border-[#d9b45a]/60 px-2 py-0.5 text-[10.5px] font-extrabold text-[#f3d98b]">
+                  이동 ›
+                </Link>
+              </div>
+            );
+          })}
+        </div>
+        <h3 className="mt-4 text-[12px] font-extrabold text-[#f3d98b]">구매</h3>
+        <div className="mt-2 grid grid-cols-4 gap-1.5">
+          <div className="col-span-2 grid grid-cols-2 gap-x-1.5 gap-y-1 rounded-xl bg-[#d9b45a]/[.06] px-1 py-2 ring-1 ring-[#d9b45a]/50">
+            <span className={`text-center ${nameCls}`}>포인트</span>
+            <span className={`text-center ${nameCls}`}>마일리지</span>
+            <b className={priceCls}>{pt === null ? '-' : `${pt}pt`}</b>
+            <b className={priceCls}>{pt === null ? '-' : n(pt * MILEAGE_PER_MELEE_POINT)}</b>
+            <div className="col-span-2">
+              <Pips on={b.pointBought} total={ptMax} />
             </div>
-            <button type="button" disabled={!live || busy || pt === null || b.melee < (pt ?? 0)} onClick={() => onBuy('melee')} className={btn}>
-              {pt === null ? '내일 다시' : `${pt}pt`}
+            <span className={subCls}>보유 {n(b.melee)}</span>
+            <span className={subCls}>보유 {n(b.mileage)}</span>
+            <button type="button" disabled={!live || busy || pt === null || b.melee < (pt ?? 0)} onClick={() => onBuy('melee')} className={buyBtn}>
+              {pt === null ? '내일 다시' : '구매'}
             </button>
-            <button
-              type="button"
-              disabled={!live || busy || pt === null || b.mileage < (pt ?? 0) * MILEAGE_PER_MELEE_POINT}
-              onClick={() => onBuy('mileage')}
-              className={btn}
-            >
-              {pt === null ? '내일 다시' : `마일리지 ${n(pt * MILEAGE_PER_MELEE_POINT)}`}
+            <button type="button" disabled={!live || busy || pt === null || b.mileage < (pt ?? 0) * MILEAGE_PER_MELEE_POINT} onClick={() => onBuy('mileage')} className={buyBtn}>
+              {pt === null ? '내일 다시' : '구매'}
             </button>
           </div>
-          <div className="flex items-center gap-2 border-b border-white/[.06] py-2">
-            <div className="min-w-0 flex-1">
-              <p className="text-[12.5px] text-zinc-200">다이아</p>
-              <p className="text-[11px] text-zinc-500">
-                오늘 {b.gemBought}/{BOARD_BUY_GEM_PRICES.length} · 살 때마다 {BOARD_BUY_GEM_PRICES.map((v) => n(v)).join('·')}
-              </p>
-            </div>
-            <button type="button" disabled={!live || busy || b.nextGemPrice === null} onClick={() => onBuy('gem')} className={btn}>
-              {b.nextGemPrice === null ? '내일 다시' : `💎 ${n(b.nextGemPrice)}`}
+          <div className={cell}>
+            <span className={nameCls}>다이아</span>
+            <b className={priceCls}>{b.nextGemPrice === null ? '-' : `💎${n(b.nextGemPrice)}`}</b>
+            <Pips on={b.gemBought} total={gemMax} />
+            <span className={subCls}>
+              오늘 {b.gemBought}/{gemMax}
+            </span>
+            <button type="button" disabled={!live || busy || b.nextGemPrice === null} onClick={() => onBuy('gem')} className={buyBtn}>
+              {b.nextGemPrice === null ? '내일 다시' : '구매'}
             </button>
           </div>
-          <div className="flex items-center gap-2 py-2">
-            <div className="min-w-0 flex-1">
-              <p className="text-[12.5px] text-zinc-200">오너먼트</p>
-              <p className="text-[11px] text-zinc-500">
-                오늘 {b.ornBought}/{b.ornDaily} · 사용 가능 {n(b.ornAvailable)}
-              </p>
-            </div>
-            <button type="button" disabled={!live || busy || b.ornBought >= b.ornDaily || b.ornAvailable < b.ornPrice} onClick={() => onBuy('orn')} className={btn}>
-              {b.ornBought >= b.ornDaily ? '내일 다시' : `오너먼트 ${n(b.ornPrice)}`}
+          <div className={cell}>
+            <span className={nameCls}>오너먼트</span>
+            <b className={priceCls}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={assetUrl('/sprites/christmas/ornament.png')} alt="" aria-hidden draggable={false} className={`${s.px} h-4 w-4`} />
+              {n(b.ornPrice)}
+            </b>
+            <Pips on={b.ornBought} total={b.ornDaily} />
+            <span className={subCls}>보유 {n(b.ornAvailable)}</span>
+            <button type="button" disabled={!live || busy || ornOut || b.ornAvailable < b.ornPrice} onClick={() => onBuy('orn')} className={buyBtn}>
+              {ornOut ? '내일 다시' : '구매'}
             </button>
           </div>
-          <p className="mt-1 text-[11px] text-zinc-500">포인트 값은 하루에 살 때마다 {BOARD_BUY_POINT_PRICES.join('·')}pt로 올라요. 마일리지는 포인트의 {MILEAGE_PER_MELEE_POINT}배예요.</p>
         </div>
       </ModalLayout>
     </ModalShell>
