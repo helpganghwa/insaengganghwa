@@ -79,7 +79,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
     ov.phase === 'before'
       ? '대회가 시작되면 강화에 성공할 때마다 오너먼트가 쌓여요.'
       : ov.phase === 'accrue'
-        ? `강화에 성공하면 도달한 단계만큼 오너먼트가 쌓여요. ${CHRISTMAS_ACCRUE_END_LABEL}까지 쌓을 수 있어요.`
+        ? '강화에 성공하면 도달한 단계만큼 오너먼트가 쌓여요.'
         : ov.phase === 'claim'
           ? `오너먼트 적립은 ${CHRISTMAS_ACCRUE_END_LABEL}에 끝났어요. 받기와 교환은 ${CHRISTMAS_CLAIM_END_DAY}까지 할 수 있어요.`
           : ov.phase === 'ended'

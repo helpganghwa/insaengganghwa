@@ -951,15 +951,11 @@ function TileGuidePopup({ kind, sock, onClose }: { kind: BoardTile['kind'] | nul
 function SummaryPopup({ times, r, onClose }: { times: number; r: BoardRollResult; onClose: () => void }) {
   const g = r.gained;
   const evs = r.rolls.flatMap((x) => x.events);
-  const laps = evs.filter((e) => e.e === 'lap').length;
-  // 이정표 보상(상자·다이아가 갑자기 커지는 이유)을 부제에 짚어 준다(12-18 화면 검수).
-  const miles = evs.flatMap((e) => (e.e === 'mile' ? [`${e.lap}바퀴 보상`] : []));
-  const subtitle = [laps > 0 ? `${laps}바퀴 완주` : '', ...miles].filter(Boolean).join(' · ') || undefined;
   const none = g.gem + g.box + g.dice + g.tax + g.taxBox === 0 && g.titles.length === 0;
   const missed = evs.filter((e) => e.e === 'noGuild').length;
   return (
     <ModalShell onClose={onClose} onSubmit={onClose} label={`${times}회 굴리기 결과`}>
-      <ModalLayout bodyClass={XMAS.modalBody} title={`${times}회 굴리기 결과`} subtitle={subtitle} footer={<CloseFooter onClose={onClose} />}>
+      <ModalLayout bodyClass={XMAS.modalBody} title={`${times}회 굴리기 결과`} footer={<CloseFooter onClose={onClose} />}>
         {none && <p className="py-3 text-center text-[12px] text-zinc-400">이번에는 받은 보상이 없어요</p>}
         {g.gem > 0 && <Row icon="💎" label="다이아" value={`+${n(g.gem)}`} cls="text-sky-200" />}
         {g.box > 0 && <Row icon="📦" label="보급 상자" value={`+${n(g.box)}`} />}
