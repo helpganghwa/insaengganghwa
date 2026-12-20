@@ -125,8 +125,9 @@ export async function rollBoardAction(times: number): Promise<ActionResult<{ r: 
   const g = await boardGate();
   if (g.error) return g.error;
   try {
+    // revalidatePath 하지 않는다(12-21): 다시 그리면 헤더 다이아가 서버 잔액(보상 포함)으로 먼저 맞춰지고,
+    // 재생 끝의 optimisticAdjust(+보상)가 한 번 더 더해 두 번 반영됐다. 화면은 응답 값으로 맞춘다.
     const r = await rollBoard(g.userId, g.serverId, Math.floor(Number(times)));
-    revalidatePath('/event/christmas');
     return { status: 'success', r };
   } catch (e) {
     return boardFail(e);

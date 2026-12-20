@@ -23,7 +23,9 @@ import {
   BOARD_SOCK,
   BOARD_SOCK_STEP,
   BOARD_TILES,
+  boardGemPrice,
   boardLapGem,
+  boardPointPrice,
   nextBoardMilestone,
 } from '@/lib/game/christmas/board-config';
 import type { BoardTile } from '@/lib/game/christmas/board-config';
@@ -340,17 +342,19 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
     if (busy || dice < 1 || !live) return;
     const times = Math.min(mult, dice);
     setBusy(true);
-    const r = await rollBoardAction(times);
-    if (r.status !== 'success') {
+    // 낙관: 굴릴 주사위를 바로 뺀다(눈·이동·보상은 서버 난수라 응답 뒤 재생). 실패하면 되돌린다.
+    setDice((d) => d - times);
+    const r = await rollBoardAction(times).catch(() => null);
+    if (!r || r.status !== 'success') {
+      setDice((d) => d + times);
       setBusy(false);
-      showError(r.message);
+      showError(r ? r.message : '지금은 굴릴 수 없어요. 잠시 후 다시 시도해 주세요.');
       return;
     }
     const res = r.r;
     const fast = res.rolls.length > 1 || reduced.current;
     for (const row of res.rolls) {
       if (!alive.current) return;
-      setDice((d) => d - 1);
       await playRoll(row, fast);
     }
     if (!alive.current) return;
@@ -380,35 +384,84 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
   };
 
   // ─── 주사위 얻기 ───────────────────────────────────
-  const [getBusy, setGetBusy] = useState(false);
-  const claim = async (task?: (typeof ov.tasks)[number]['task']) => {
-    if (getBusy) return;
-    setGetBusy(true);
-    const r = await claimBoardDiceAction(task);
-    setGetBusy(false);
-    if (r.status !== 'success') return showError(r.message);
-    setOv(r.overview);
-    setDice(r.dice);
-    if (r.gained > 0) showHeaderToast({ title: `주사위 ${r.gained}개 받음`, detail: `남은 주사위 ${r.dice}개` });
+  // 낙관적 갱신(12-21): 받기·사기 모두 화면을 먼저 바꾸고, 실패하면 되돌린다. 정본은 응답의 overview.
+  const claimSeq = useRef(0);
+  const busyRef = useRef(busy);
+  useEffect(() => {
+    busyRef.current = busy;
+  }, [busy]);
+  const claim = (task?: (typeof ov.tasks)[number]['task']) => {
+    const targets = ov.tasks.filter((t) => t.done && !t.claimed && (!task || t.task === task)).map((t) => t.task);
+    if (targets.length === 0 || !live) return;
+    const gain = ov.tasks.filter((t) => targets.includes(t.task)).reduce((a, t) => a + t.dice, 0);
+    const mark = (claimed: boolean) => (o: BoardOverview): BoardOverview => ({
+      ...o,
+      dice: o.dice + (claimed ? gain : -gain),
+      tasks: o.tasks.map((t) => (targets.includes(t.task) ? { ...t, claimed } : t)),
+    });
+    setOv(mark(true));
+    setDice((d) => d + gain);
+    showHeaderToast({ title: `주사위 ${gain}개 받음`, detail: `남은 주사위 ${dice + gain}개` });
+    const seq = ++claimSeq.current;
+    const rollback = (msg: string) => {
+      setOv(mark(false));
+      setDice((d) => d - gain);
+      showError(msg);
+    };
+    claimBoardDiceAction(task)
+      .then((r) => {
+        if (r.status !== 'success') return rollback(r.message);
+        if (seq !== claimSeq.current || busyRef.current) return; // 더 나중 요청이나 굴리기 재생 중이면 그쪽 값이 맞춘다.
+        setOv(r.overview);
+        setDice(r.dice);
+      })
+      .catch(() => rollback('지금은 받을 수 없어요. 잠시 후 다시 시도해 주세요.'));
   };
-  const buy = async (kind: 'melee' | 'mileage' | 'orn' | 'gem') => {
-    if (getBusy) return;
-    const price = kind === 'orn' ? ov.buy.ornPrice : kind === 'gem' ? ov.buy.nextGemPrice : ov.buy.nextPointPrice;
+
+  const [getBusy, setGetBusy] = useState(false);
+  const buy = (kind: 'melee' | 'mileage' | 'orn' | 'gem') => {
+    if (getBusy || !live) return;
+    const b = ov.buy;
+    const price = kind === 'orn' ? b.ornPrice : kind === 'gem' ? b.nextGemPrice : b.nextPointPrice;
     if (price === null) return;
-    // 💎 부족은 버튼을 막지 않고 충전 유도 팝업으로(공용 useDiamondGate).
+    // 💎 부족은 버튼을 막지 않고 충전 유도 팝업으로(공용 useDiamondGate). 차감보다 먼저.
     if (kind === 'gem' && !gemGate.ensure(price)) return;
+    const next: BoardOverview['buy'] =
+      kind === 'gem'
+        ? { ...b, gemBought: b.gemBought + 1, nextGemPrice: boardGemPrice(b.gemBought + 1) }
+        : kind === 'orn'
+          ? { ...b, ornBought: b.ornBought + 1, ornAvailable: b.ornAvailable - b.ornPrice }
+          : {
+              ...b,
+              pointBought: b.pointBought + 1,
+              nextPointPrice: boardPointPrice(b.pointBought + 1),
+              melee: kind === 'melee' ? b.melee - price : b.melee,
+              mileage: kind === 'mileage' ? b.mileage - price * MILEAGE_PER_MELEE_POINT : b.mileage,
+            };
+    // 같은 종류를 연달아 누를 때 다음 가격이 응답과 어긋나지 않게, 응답까지 사기 버튼만 잠깐 잠근다(화면 값은 이미 바뀜).
     setGetBusy(true);
+    setOv((o) => ({ ...o, buy: next, dice: o.dice + 1 }));
+    setDice((d) => d + 1);
+    if (kind === 'gem') optimisticAdjust(-BigInt(price));
+    showHeaderToast({ title: '주사위 1개 구매', detail: `남은 주사위 ${dice + 1}개` });
+    const rollback = (msg: string | null) => {
+      setOv((o) => ({ ...o, buy: b, dice: o.dice - 1 }));
+      setDice((d) => d - 1);
+      if (kind === 'gem') optimisticAdjust(BigInt(price));
+      if (msg === null) gemGate.open(price);
+      else showError(msg);
+    };
     const key = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-    const r = await buyBoardDiceAction(kind, key, price);
-    setGetBusy(false);
-    if (r.status !== 'success') {
-      if (r.code === 'INSUFFICIENT_DIAMOND') return gemGate.open(price);
-      return showError(r.message);
-    }
-    if (kind === 'gem') optimisticAdjust(-BigInt(r.spent));
-    setOv(r.overview);
-    setDice(r.dice);
-    showHeaderToast({ title: '주사위 1개 구매', detail: `남은 주사위 ${r.dice}개` });
+    buyBoardDiceAction(kind, key, price)
+      .then((r) => {
+        if (r.status !== 'success') return rollback(r.code === 'INSUFFICIENT_DIAMOND' ? null : r.message);
+        if (kind === 'gem' && r.spent !== price) optimisticAdjust(BigInt(price - r.spent));
+        if (busyRef.current) return; // 굴리기 재생 중이면 재생 끝의 정본 맞춤에 맡긴다.
+        setOv(r.overview);
+        setDice(r.dice);
+      })
+      .catch(() => rollback('지금은 살 수 없어요. 잠시 후 다시 시도해 주세요.'))
+      .finally(() => setGetBusy(false));
   };
 
   // 칸을 누르면 모든 칸 종류 안내 팝업(12-21: 토스트 대신), 누른 칸 종류를 강조.
@@ -693,67 +746,49 @@ function NoGuildPopup({ onClose }: { onClose: () => void }) {
   );
 }
 
+/** 받은 보상 — 명세서형(12-21 시안 R1): 양피지 위에 내 💎·📦 두 줄, 길드원 세금을 점선으로 잇고 맨 아래 합계. */
 function TotalPopup({ ov, onClose }: { ov: BoardOverview; onClose: () => void }) {
   const g = ov.guild;
-  const stat = (icon: React.ReactNode, label: string, value: number, cls: string) => (
-    <div className="flex flex-col items-center gap-1 rounded-xl border border-[#d9b45a]/20 bg-black/25 px-2 py-3">
-      <span className="flex h-8 items-center text-[24px] leading-none">{icon}</span>
-      <b className={`text-[22px] font-black leading-none tabular-nums ${cls}`}>{n(value)}</b>
-      <span className="text-[11px] font-bold text-zinc-400">{label}</span>
+  const big = (label: string, value: string) => (
+    <div className="mt-2 flex items-baseline justify-between border-b-2 border-[#4a3220] pb-1 first:mt-0">
+      <span className="text-[12px] font-bold">{label}</span>
+      <b className="text-[22px] font-black tabular-nums">{value}</b>
     </div>
   );
   return (
     <ModalShell onClose={onClose} label="받은 보상">
-      <ModalLayout bodyClass={XMAS.modalBody} title="받은 보상" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[480px]">
-        <h3 className={`text-[12px] font-extrabold ${XMAS.gold}`}>내가 받은 보상</h3>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          {stat('💎', '다이아', ov.totals.gem, 'text-sky-200')}
-          {stat('📦', '보급 상자', ov.totals.box, 'text-zinc-50')}
-        </div>
-        <h3 className={`mt-5 text-[12px] font-extrabold ${XMAS.gold}`}>{g ? `길드 세금 · ${g.name}` : '길드 세금'}</h3>
-        {g ? (
-          <>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              {stat('💎', '모인 다이아', g.total, 'text-emerald-300')}
-              {stat('📦', '모인 보급 상자', g.totalBox, 'text-emerald-300')}
-            </div>
-            {g.members.length > 0 && (
-              <div className="mt-3 rounded-xl border border-white/[.06] bg-black/20 px-2.5 py-1.5">
-                <div className="flex items-center px-1 pb-1 pt-0.5 text-[10.5px] font-bold text-zinc-500">
-                  <span className="flex-1">길드원 기여</span>
-                  <span className="w-[64px] text-right">💎</span>
-                  <span className="w-[40px] text-right">📦</span>
-                </div>
-                <ol className="text-[12.5px]">
-                  {g.members.map((m, i) => (
-                    <li
-                      key={`${m.nickname}-${i}`}
-                      className={`flex items-center gap-2 rounded-lg px-1 py-1.5 ${m.me ? 'bg-[#d9b45a]/15 text-[#f3d98b]' : 'text-zinc-200'}`}
-                    >
-                      <span
-                        className={`flex h-5 w-5 flex-none items-center justify-center rounded-full text-[10.5px] font-black tabular-nums ${
-                          i === 0 ? 'bg-[#d9b45a] text-[#1a1406]' : i === 1 ? 'bg-zinc-300 text-zinc-900' : i === 2 ? 'bg-[#b07a43] text-white' : 'text-zinc-500'
-                        }`}
-                      >
-                        {i + 1}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate font-bold">
-                        {m.nickname}
-                        {m.me && <span className="ml-1 text-[10.5px] font-normal text-zinc-400">나</span>}
-                      </span>
-                      <span className="w-[64px] flex-none text-right tabular-nums">{n(m.tax)}</span>
-                      <span className="w-[40px] flex-none text-right tabular-nums">{n(m.taxBox)}</span>
-                    </li>
-                  ))}
-                </ol>
+      <ModalLayout bodyClass={XMAS.modalBody} title="받은 보상" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[480px]" bodyPad="sm">
+        <div className={`${s.parch} rounded-lg px-4 py-4 text-[#4a3220]`}>
+          {big('다이아', `💎 ${n(ov.totals.gem)}`)}
+          {big('보급 상자', `📦 ${n(ov.totals.box)}`)}
+          <p className="mt-4 text-[11px] font-bold text-[#8a6a45]">길드 세금</p>
+          {g ? (
+            <>
+              <div className="mt-1">
+                {g.members.map((m, i) => (
+                  <div key={`${m.nickname}-${i}`} className={`flex items-baseline gap-2 py-1 text-[12.5px] ${m.me ? 'font-extrabold text-[#7a1f16]' : ''}`}>
+                    <span className="max-w-[45%] truncate">
+                      {m.nickname}
+                      {m.me ? ' (나)' : ''}
+                    </span>
+                    <span className="flex-1 border-b border-dotted border-[#8a6a45]/50" />
+                    <span className="flex-none tabular-nums">
+                      💎 {n(m.tax)} · 📦 {n(m.taxBox)}
+                    </span>
+                  </div>
+                ))}
               </div>
-            )}
-          </>
-        ) : (
-          <p className="mt-2 rounded-xl bg-black/20 px-3 py-2.5 text-[12px] leading-relaxed text-zinc-400">
-            길드에 들어가면 세금 칸 보상이 길드로 모여요.
-          </p>
-        )}
+              <div className="mt-2 flex justify-between border-t-2 border-double border-[#4a3220] pt-1.5 text-[12.5px] font-black">
+                <span>합계</span>
+                <span className="tabular-nums">
+                  💎 {n(g.total)} · 📦 {n(g.totalBox)}
+                </span>
+              </div>
+            </>
+          ) : (
+            <p className="mt-1 text-[12px] leading-relaxed text-[#8a6a45]">길드에 들어가면 세금 칸 보상이 길드로 모여요.</p>
+          )}
+        </div>
       </ModalLayout>
     </ModalShell>
   );
