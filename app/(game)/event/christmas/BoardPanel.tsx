@@ -757,8 +757,9 @@ function TotalPopup({ ov, onClose }: { ov: BoardOverview; onClose: () => void })
   );
   return (
     <ModalShell onClose={onClose} label="받은 보상">
-      <ModalLayout bodyClass={XMAS.modalBody} title="받은 보상" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[480px]" bodyPad="sm">
-        <div className={`${s.parch} rounded-lg px-4 py-4 text-[#4a3220]`}>
+      {/* 내용 영역 전체가 명세서(12-21: 카드 패딩으로 초록 바탕이 비치던 것 제거). */}
+      <ModalLayout bodyClass="border border-[#d9b45a]/40 bg-[#f3e8cf] text-[#4a3220] shadow-[inset_0_2px_0_rgba(0,0,0,0.08)]" title="받은 보상" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[480px]">
+        <div>
           {big('다이아', `💎 ${n(ov.totals.gem)}`)}
           {big('보급 상자', `📦 ${n(ov.totals.box)}`)}
           <p className="mt-4 text-[11px] font-bold text-[#8a6a45]">길드 세금</p>
