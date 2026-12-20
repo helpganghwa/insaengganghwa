@@ -935,7 +935,7 @@ function TileGuidePopup({ kind, sock, onClose }: { kind: BoardTile['kind'] | nul
                   {k === 'gift' && (
                     <p className="mt-1 break-keep text-[11.5px] text-zinc-400">
                       {BOARD_GIFTS.map((g) => (g.kind === 'gem' ? `💎 ${n(g.amount)}` : g.kind === 'box' ? `📦 ${n(g.amount)}` : `주사위 ${n(g.amount)}개`)).join(' · ')} 중 하나가 각각
-                      1/3 확률로 나와요. 어느 상자를 골라도 확률은 같아요.
+                      1/3 확률로 나와요.
                     </p>
                   )}
                 </div>
