@@ -19,6 +19,7 @@ import {
   BOARD_MULTI,
   type BoardDailyTask,
   boardPointPrice,
+  boardSeed,
 } from './board-config';
 import { emptyTotals, rollOnce, type BoardEvent, type BoardState } from './board-engine';
 import { christmasPhase } from './config';
@@ -53,6 +54,8 @@ export type BoardOverview = {
   buy: { pointBought: number; nextPointPrice: number | null; gemBought: number; nextGemPrice: number | null; ornBought: number; ornPrice: number; ornDaily: number; melee: number; mileage: number; ornAvailable: number };
   guild: { id: string; name: string; total: number; totalBox: number; members: { nickname: string; tax: number; taxBox: number; me: boolean }[] } | null;
   recent: BoardRollRow[];
+  /** 바퀴마다 칸 섞기 씨앗(boardSeed) — 화면이 엔진과 같은 배치를 그린다. */
+  seed: number;
 };
 
 async function loadState(dbx: Dbx, userId: string, serverId: number, lock: boolean) {
@@ -145,6 +148,7 @@ export async function getBoardOverview(userId: string, serverId: number, at = ne
     },
     guild,
     recent: recent.reverse().map((r) => ({ no: r.roll_no, die: r.die, events: r.events })),
+    seed: boardSeed(userId, serverId),
   };
 }
 
@@ -371,7 +375,7 @@ export async function rollBoard(userId: string, serverId: number, times: number,
     const rolls: BoardRollRow[] = [];
     for (let i = 0; i < n; i++) {
       const die = randomInt(1, 7);
-      const r = rollOnce(state, die, rng, hasGuild);
+      const r = rollOnce(state, die, rng, hasGuild, boardSeed(userId, serverId));
       state = r.state;
       sum.gem += r.totals.gem;
       sum.box += r.totals.box;

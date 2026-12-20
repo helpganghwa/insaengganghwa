@@ -6,6 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useDiamondActions } from '@/components/DiamondContext';
 import { useDiamondGate } from '@/components/DiamondGate';
 import { ModalShell } from '@/components/ModalShell';
+import { TitleTag } from '@/components/TitleTag';
 import { ModalButton, ModalLayout } from '@/components/ModalLayout';
 import { XMAS } from './xmas-theme';
 import { useResourceToast } from '@/components/ResourceToast';
@@ -25,6 +26,7 @@ import {
   BOARD_TILES,
   boardGemPrice,
   boardLapGem,
+  boardLayout,
   boardPointPrice,
   nextBoardMilestone,
 } from '@/lib/game/christmas/board-config';
@@ -118,6 +120,9 @@ export function BoardPanel({
   }
   const [pos, setPos] = useState(initial.state.pos);
   const [lap, setLap] = useState(initial.state.lap);
+  // 바퀴마다 칸 섞기(12-21) — 서버 엔진과 같은 (seed, lap)으로 배치를 계산한다.
+  const layout = boardLayout(lap, ov.seed);
+  const [openLap] = useState(initial.state.lap); // 화면을 연 바퀴 — 이때는 섞이는 동작 없이 그린다.
   const [sock, setSock] = useState(initial.state.sock);
   const [dice, setDice] = useState(initial.dice);
   const [rows, setRows] = useState<LogRow[]>(() => initial.recent.map(toRow));
@@ -304,6 +309,8 @@ export function BoardPanel({
         case 'lap':
           setLap(e.lap);
           addPart(describeRoll([e]));
+          // 완주하면 모서리 넷을 뺀 칸이 섞인다 — 섞이는 동작을 잠깐 보여 준다.
+          await sleep(fast ? 120 : 420);
           if (!fast) {
             await showReward({ kind: '', emoji: '💎', big: `+${n(e.gem)}`, label: `${e.lap}바퀴 완주` });
             await fly({ emoji: '💎' });
@@ -498,7 +505,7 @@ export function BoardPanel({
   // 칸을 누르면 모든 칸 종류 안내 팝업(12-21: 토스트 대신), 누른 칸 종류를 강조.
   const tapTile = (i: number) => {
     if (busy) return;
-    setGuideKind(BOARD_TILES[i]!.kind);
+    setGuideKind(layout[i]!.kind);
     setPopup('guide');
   };
 
@@ -565,20 +572,21 @@ export function BoardPanel({
 
         {/* 보드 */}
         <div ref={boardRef} className={s.brd}>
-          {BOARD_TILES.map((t, i) => {
+          {layout.map((t, i) => {
             const [r, c] = cell(i);
             const ic = tileIcon(t);
             const corner = t.kind === 'start' || t.kind === 'chim' || t.kind === 'sock';
             return (
               <button
-                key={i}
+                // 모서리가 아닌 칸은 바퀴가 바뀌면 다시 붙어 섞이는 동작을 한 번 재생한다(12-21 칸 섞기).
+                key={corner ? i : `${lap}-${i}`}
                 ref={(el) => {
                   tileRefs.current[i] = el;
                 }}
                 type="button"
                 aria-label={tileInfo(t).title}
                 onClick={() => tapTile(i)}
-                className={`${s.tile} ${corner ? s.cor : ''} ${pos === i ? s.on : ''}`}
+                className={`${s.tile} ${corner ? s.cor : lap !== openLap ? s.shuf : ''} ${pos === i ? s.on : ''}`}
                 style={{ gridRow: r, gridColumn: c }}
               >
                 {ic.img ? <Img k={ic.img} /> : <span className={s.em}>{ic.emoji}</span>}
@@ -731,11 +739,19 @@ function MilePopup({ lap, onClose }: { lap: number; onClose: () => void }) {
           {BOARD_MILESTONES.map((m) => {
             const ok = lap >= m.lap;
             const isNext = next?.lap === m.lap;
-            const reward = [m.diamond ? `💎 ${n(m.diamond)}` : '', m.boxes ? `📦 ${n(m.boxes)}` : '', m.title ? '한정 칭호' : ''].filter(Boolean).join(' · ');
+            const reward = [m.diamond ? `💎 ${n(m.diamond)}` : '', m.boxes ? `📦 ${n(m.boxes)}` : ''].filter(Boolean).join(' · ');
             return (
               <li key={m.lap} className={`flex items-center gap-2.5 border-b border-white/5 py-2 text-[12.5px] last:border-0 ${ok ? 'opacity-60' : ''}`}>
                 <span className={`w-12 flex-none font-bold tabular-nums ${isNext ? XMAS.gold : 'text-zinc-300'}`}>{m.lap}바퀴</span>
-                <span className="min-w-0 flex-1 tabular-nums text-zinc-100">{reward}</span>
+                <span className="flex min-w-0 flex-1 items-center gap-1.5 tabular-nums text-zinc-100">
+                  <span className="truncate">{reward}</span>
+                  {/* 한정 칭호는 오너먼트 사다리처럼 실제 칭호로 미리보기(12-21 사용자 요청). */}
+                  {m.title ? (
+                    <span className="shrink-0 text-[11px]">
+                      <TitleTag code={m.title} />
+                    </span>
+                  ) : null}
+                </span>
                 <span className={`flex-none text-[11px] font-bold ${ok ? 'text-emerald-300' : isNext ? XMAS.gold : 'text-zinc-500'}`}>
                   {ok ? '✓ 받음' : `${m.lap - lap}바퀴 남음`}
                 </span>

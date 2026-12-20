@@ -10,8 +10,11 @@ import {
   BOARD_SIZE,
   BOARD_SOCK_STEP,
   BOARD_TILES,
+  BOARD_CORNERS,
   boardLapGem,
+  boardLayout,
   boardPointPrice,
+  boardSeed,
 } from '@/lib/game/christmas/board-config';
 import { rollOnce, type BoardState } from '@/lib/game/christmas/board-engine';
 
@@ -64,8 +67,11 @@ describe('rollOnce', () => {
     const r = rollOnce({ ...S0, pos: 22, lap: 4 }, 3, fixed(0), true);
     expect(r.state.lap).toBe(5);
     expect(r.state.pos).toBe(1);
-    expect(r.totals.gem).toBe(boardLapGem(5) + BOARD_GEM.s);
-    expect(r.totals.box).toBe(30);
+    // 완주 순간 5바퀴 배치로 바뀌므로 멈춘 칸은 lap 5 배치(seed 0)의 1번 칸.
+    const t = boardLayout(5, 0)[1]!;
+    const tileGem = t.kind === 'gem' ? t.value! : 0;
+    expect(r.totals.gem - tileGem).toBe(boardLapGem(5));
+    expect(r.totals.box).toBeGreaterThanOrEqual(30);
   });
   it('굴뚝은 맞은편 굴뚝으로', () => {
     const r = rollOnce(S0, 6, fixed(0), true);
@@ -146,5 +152,54 @@ describe('rollOnce', () => {
     expect(st.lap).toBeGreaterThanOrEqual(7);
     expect(value).toBeGreaterThan(5_000);
     expect(value).toBeLessThan(20_000);
+  });
+});
+
+describe('바퀴마다 칸 섞기(12-21)', () => {
+  const kinds = (ts: readonly { kind: string; value?: number }[]) => ts.map((t) => `${t.kind}:${t.value ?? ''}`).sort();
+  it('첫 바퀴는 시안 배치 그대로, 같은 씨앗·바퀴는 늘 같은 배치', () => {
+    expect(boardLayout(0, 123)).toBe(BOARD_TILES);
+    expect(boardLayout(3, 123)).toEqual(boardLayout(3, 123));
+    expect(boardLayout(3, 123)).not.toEqual(boardLayout(4, 123));
+  });
+  it('모서리 넷 고정·칸 구성 불변·편지는 1번 칸에 오지 않음(씨앗 200 × 바퀴 60)', () => {
+    for (let sd = 0; sd < 200; sd++) {
+      const seed = boardSeed(`user-${sd}`, 1 + (sd % 2));
+      for (let lap = 1; lap <= 60; lap++) {
+        const L = boardLayout(lap, seed);
+        expect(L).toHaveLength(BOARD_SIZE);
+        for (const c of BOARD_CORNERS) expect(L[c]).toBe(BOARD_TILES[c]);
+        expect(L[1]!.kind).not.toBe('letter');
+        expect(kinds(L)).toEqual(kinds(BOARD_TILES));
+      }
+    }
+  });
+  it('엔진은 멈춘 순간 바퀴의 배치로 칸을 읽는다', () => {
+    const seed = boardSeed('abc', 1);
+    const L = boardLayout(2, seed);
+    const pos = L.findIndex((t, i) => i > 0 && t.kind === 'gem');
+    const r = rollOnce({ ...S0, lap: 2, pos: pos - 1 }, 1, fixed(0), true, seed);
+    expect(r.state.pos).toBe(pos);
+    expect(r.totals.gem).toBe(L[pos]!.value!);
+  });
+  it('뒤로 2칸으로 출발을 거꾸로 넘지 않아 바퀴가 두 번 세지지 않음(긴 모의)', () => {
+    let seed = 11;
+    const rng = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+    const bs = boardSeed('sim', 1);
+    let st = { ...S0 };
+    let laps = 0;
+    for (let i = 0; i < 5000; i++) {
+      const r = rollOnce(st, 1 + Math.floor(rng() * 6), rng, true, bs);
+      let prev = st.pos;
+      for (const e of r.events) {
+        if (e.e === 'step') {
+          expect(prev === 0 && e.to === BOARD_SIZE - 1).toBe(false); // 0 → 23 = 출발을 거꾸로 넘음
+          prev = e.to;
+        } else if (e.e === 'warp') prev = e.to;
+      }
+      laps += r.events.filter((e) => e.e === 'lap').length;
+      st = r.state;
+    }
+    expect(laps).toBe(st.lap);
   });
 });

@@ -6,16 +6,15 @@
 import {
   BOARD_CARDS,
   BOARD_CHIMNEYS,
-  BOARD_GIFT,
   BOARD_GIFTS,
   BOARD_HILL_STEPS,
   BOARD_MILESTONES,
   BOARD_SIZE,
   BOARD_SOCK,
   BOARD_SOCK_STEP,
-  BOARD_TILES,
   type BoardCard,
   boardLapGem,
+  boardLayout,
 } from './board-config';
 
 export type BoardState = {
@@ -61,9 +60,10 @@ function pickCard(rng: Rng): BoardCard {
 
 /**
  * 한 번 굴리기. die = 1~6(서버가 정한 눈). hasGuild = 세금 칸이 길드 곳간으로 가는지(없으면 보상 없음, 12-18).
+ * seed = 바퀴마다 칸 섞기 씨앗(boardSeed) — 멈춘 칸은 그 순간 바퀴의 배치로 읽는다(지나가며 완주하면 새 배치).
  * 반환 state는 새 객체(입력 불변).
  */
-export function rollOnce(input: BoardState, die: number, rng: Rng, hasGuild: boolean): { state: BoardState; events: BoardEvent[]; totals: BoardTotals } {
+export function rollOnce(input: BoardState, die: number, rng: Rng, hasGuild: boolean, seed = 0): { state: BoardState; events: BoardEvent[]; totals: BoardTotals } {
   const s: BoardState = { ...input };
   const ev: BoardEvent[] = [];
   const tot = emptyTotals();
@@ -116,7 +116,7 @@ export function rollOnce(input: BoardState, die: number, rng: Rng, hasGuild: boo
   };
 
   const land = (depth: number) => {
-    const t = BOARD_TILES[s.pos]!;
+    const t = boardLayout(s.lap, seed)[s.pos]!;
     switch (t.kind) {
       case 'gem': {
         const m = mul();
@@ -191,7 +191,7 @@ export function rollOnce(input: BoardState, die: number, rng: Rng, hasGuild: boo
           warp(BOARD_SOCK);
           if (depth < 2) land(depth + 1);
         } else if (c === 'gift') {
-          warp(BOARD_GIFT);
+          warp(boardLayout(s.lap, seed).findIndex((x) => x.kind === 'gift'));
           if (depth < 2) land(depth + 1);
         }
         break;

@@ -36,7 +36,6 @@ export type BoardTile = { kind: BoardTileKind; value?: number };
 export const BOARD_SIZE = 24;
 export const BOARD_CHIMNEYS: readonly [number, number] = [6, 18];
 export const BOARD_SOCK = 12;
-export const BOARD_GIFT = 20;
 export const BOARD_HILL_STEPS = 3;
 
 /** 💎 칸 값(작음·중간·큼) + 처음부터 있던 💎150 칸 — 12-18 상향 확정(60/90/150/400 → 100/150/250/600). */
@@ -76,6 +75,60 @@ export const BOARD_TILES: readonly BoardTile[] = [
   { kind: 'box', value: BOARD_BOX.s },
   { kind: 'letter' },
 ];
+
+/**
+ * 바퀴마다 칸 섞기(12-21 사용자 확정) — 모서리 넷(출발·굴뚝·양말)은 고정, 나머지 20칸만 바퀴마다 섞는다.
+ * 첫 바퀴(lap 0)는 시안 배치 그대로. 배치는 (seed, lap)으로만 정해져 서버 엔진과 화면이 같은 판을 그린다.
+ * 칸 구성은 그대로라 보상 기대값·확률 공시는 바뀌지 않는다.
+ * 제약: 편지는 1번 칸에 오지 않는다 — '뒤로 2칸'이 출발을 거꾸로 넘으면 다시 지날 때 바퀴가 두 번 세진다.
+ */
+export const BOARD_CORNERS: readonly number[] = [0, BOARD_CHIMNEYS[0], BOARD_SOCK, BOARD_CHIMNEYS[1]];
+const FREE_IDX = Array.from({ length: BOARD_SIZE }, (_, i) => i).filter((i) => !BOARD_CORNERS.includes(i));
+
+/** 유저·서버별 고정 씨앗(FNV-1a 32비트). 서버가 계산해 화면에 내려 준다. */
+export function boardSeed(userId: string, serverId: number): number {
+  let h = 0x811c9dc5;
+  for (const ch of `${userId}:${serverId}`) {
+    h ^= ch.charCodeAt(0);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+function mulberry32(a: number): () => number {
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const layoutCache = new Map<string, readonly BoardTile[]>();
+/** lap번째 바퀴(0부터)의 24칸 배치. */
+export function boardLayout(lap: number, seed: number): readonly BoardTile[] {
+  if (lap <= 0) return BOARD_TILES;
+  const key = `${seed}:${lap}`;
+  const hit = layoutCache.get(key);
+  if (hit) return hit;
+  const pool = FREE_IDX.map((i) => BOARD_TILES[i]!);
+  const rnd = mulberry32((seed ^ Math.imul(lap, 0x9e3779b1)) >>> 0);
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [pool[i], pool[j]] = [pool[j]!, pool[i]!];
+  }
+  if (pool[0]!.kind === 'letter') {
+    const j = pool.findIndex((t) => t.kind !== 'letter');
+    [pool[0], pool[j]] = [pool[j]!, pool[0]!];
+  }
+  const out: BoardTile[] = BOARD_TILES.slice();
+  FREE_IDX.forEach((idx, k) => {
+    out[idx] = pool[k]!;
+  });
+  if (layoutCache.size > 256) layoutCache.clear();
+  layoutCache.set(key, out);
+  return out;
+}
 
 /** 산타의 편지 카드 — weight 합 100(= 확률 %). 꽝은 편지에만 있다. */
 export type BoardCard = 'double' | 'fwd3' | 'back2' | 'start' | 'dice' | 'sock' | 'gift' | 'none';
