@@ -43,9 +43,9 @@ describe('성탄 보드 규칙 상수', () => {
     for (const t of BOARD_TILES) expect(['gem', 'box', 'dice', 'tax', 'taxBox', 'letter', 'chim', 'hill', 'nose', 'gift', 'sock', 'start']).toContain(t.kind);
     for (const g of BOARD_GIFTS) expect(['gem', 'box', 'dice']).toContain(g.kind);
   });
-  it('포인트 구매 값은 하루 5번까지 오른다', () => {
-    expect([0, 1, 2, 3, 4].map(boardPointPrice)).toEqual([3, 4, 5, 7, 10]);
-    expect(boardPointPrice(5)).toBeNull();
+  it('포인트 구매는 하루 10번, 값 3pt 고정', () => {
+    expect(Array.from({ length: 10 }, (_, i) => boardPointPrice(i))).toEqual(Array(10).fill(3));
+    expect(boardPointPrice(10)).toBeNull();
   });
   it('칭호는 마지막 이정표 하나', () => {
     const t = BOARD_MILESTONES.filter((m) => m.title);
@@ -60,12 +60,12 @@ describe('rollOnce', () => {
     expect(r.state.pos).toBe(1);
     expect(r.totals.gem).toBe(BOARD_GEM.s);
   });
-  it('출발을 지나면 완주 보상, 3바퀴 이정표 지급', () => {
-    const r = rollOnce({ ...S0, pos: 22, lap: 2 }, 3, fixed(0), true);
-    expect(r.state.lap).toBe(3);
+  it('출발을 지나면 완주 보상, 5바퀴 이정표 지급', () => {
+    const r = rollOnce({ ...S0, pos: 22, lap: 4 }, 3, fixed(0), true);
+    expect(r.state.lap).toBe(5);
     expect(r.state.pos).toBe(1);
-    expect(r.totals.gem).toBe(boardLapGem(3) + BOARD_GEM.s);
-    expect(r.totals.box).toBe(15);
+    expect(r.totals.gem).toBe(boardLapGem(5) + BOARD_GEM.s);
+    expect(r.totals.box).toBe(30);
   });
   it('굴뚝은 맞은편 굴뚝으로', () => {
     const r = rollOnce(S0, 6, fixed(0), true);

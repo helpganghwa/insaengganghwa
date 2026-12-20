@@ -125,19 +125,19 @@ describe.skipIf(skip)('성탄 보드 통합(롤백 tx)', () => {
     });
   });
 
-  it('포인트로 사기: 값이 3→4로 오르고, 화면 값과 다르면 거절', async () => {
+  it('포인트로 사기: 값 3pt 고정, 화면 값과 다르면 거절', async () => {
     await inRollback(async (tx) => {
       await tx.execute(sql`delete from christmas_board_daily where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}`);
       await tx.execute(sql`update characters set melee_points = 100 where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}`);
       const a = await buyBoardDice(TEST_USER_ID, SERVER_ID, { kind: 'melee', key: 'k-pt-0001', expectedPrice: 3 }, IN, tx);
       expect(a.spent).toBe(3);
-      expect(await code(buyBoardDice(TEST_USER_ID, SERVER_ID, { kind: 'melee', key: 'k-pt-0002', expectedPrice: 3 }, IN, tx))).toBe('PRICE_CHANGED');
-      const b = await buyBoardDice(TEST_USER_ID, SERVER_ID, { kind: 'melee', key: 'k-pt-0003', expectedPrice: 4 }, IN, tx);
-      expect(b.spent).toBe(4);
+      expect(await code(buyBoardDice(TEST_USER_ID, SERVER_ID, { kind: 'melee', key: 'k-pt-0002', expectedPrice: 4 }, IN, tx))).toBe('PRICE_CHANGED');
+      const b = await buyBoardDice(TEST_USER_ID, SERVER_ID, { kind: 'melee', key: 'k-pt-0003', expectedPrice: 3 }, IN, tx);
+      expect(b.spent).toBe(3);
       const [c] = (await tx.execute(sql`
         select melee_points::int mp from characters where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID}
       `)) as unknown as { mp: number }[];
-      expect(c!.mp).toBe(93);
+      expect(c!.mp).toBe(94);
     });
   });
 

@@ -109,15 +109,15 @@ export function boardLapGem(lap: number): number {
 
 /** 바퀴 이정표 — 도달 즉시 자동 지급. 칭호는 마지막 이정표(12-17 확정). */
 export const BOARD_MILESTONES: readonly { lap: number; diamond?: number; boxes?: number; title?: string }[] = [
-  { lap: 3, boxes: 15 },
-  { lap: 5, diamond: 1_000 },
-  { lap: 7, boxes: 30 },
+  // 12-21 사용자 확정: 5바퀴 간격 8단계, 칭호는 40바퀴(과금 이용자 위주로 닿는 선 — 주사위 약 212개).
+  { lap: 5, boxes: 30 },
   { lap: 10, diamond: 2_000 },
-  { lap: 13, boxes: 60 },
-  { lap: 16, diamond: 4_000 },
-  { lap: 20, boxes: 180 }, // 12-21 💎6,000 → 📦180
-  // 칭호는 30바퀴(12-21 사용자 확정, 25에서 옮김) — 할 일·우편에 하루 약 10개를 더 사야 닿는다.
-  { lap: 30, title: 'xmas26_board' },
+  { lap: 15, boxes: 60 },
+  { lap: 20, diamond: 3_000 },
+  { lap: 25, boxes: 120 },
+  { lap: 30, diamond: 5_000 },
+  { lap: 35, boxes: 240 },
+  { lap: 40, diamond: 8_000, title: 'xmas26_board' },
 ];
 
 /** 오늘의 할 일 — 각 하루 1개. 판정은 오늘(KST) 기록에서 파생한다(board.ts). */
@@ -130,8 +130,8 @@ export const BOARD_DAILY_TASKS: readonly { task: BoardDailyTask; label: string; 
   { task: 'tower', label: '무한의 탑 도전', dice: 1 },
 ];
 
-/** 대난투 포인트로 사는 주사위 — 그날 산 순서대로 값이 오른다(다른 추가 구매와 같은 방식). 마일리지는 ×MILEAGE_PER_MELEE_POINT. */
-export const BOARD_BUY_POINT_PRICES: readonly number[] = [3, 4, 5, 7, 10];
+/** 대난투 포인트로 사는 주사위 — 12-21 사용자 확정: 하루 10개, 값 고정 3pt(마일리지는 ×MILEAGE_PER_MELEE_POINT = 30). */
+export const BOARD_BUY_POINT_PRICES: readonly number[] = Array.from({ length: 10 }, () => 3);
 /** 오너먼트로 사는 주사위 — 1개 값·하루 상한. */
 export const BOARD_BUY_ORN_PRICE = 500;
 export const BOARD_BUY_ORN_DAILY = 5;
