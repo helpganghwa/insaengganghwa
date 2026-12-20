@@ -34,7 +34,7 @@ export type XmasCand = {
   tone: 'grand' | 'costume';
   concept: string;
   art: string;
-  batch: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
+  batch: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 };
 
 const TAIL_GRAND: Record<Slot, string> = {
@@ -586,6 +586,42 @@ export const CANDIDATES: XmasCand[] = [
   { key: 'xm11_snowA_arm3', nameKo: '눈사람 코스튬', set: 'snowA', slot: 'armor', tone: 'costume', batch: 11,
     concept: '눈사람 코스튬',
     art: "a snowman costume — a white fluffy full-body suit with a lumpy packed-snow texture and soft round shapes, three big black coal buttons, white mitten paws and stubby snowball feet, adorable, pure white snow with black coal buttons" },
+  { key: 'xm12_santaA_wpn1', nameKo: '선물 보따리', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 12,
+    concept: '선물 보따리',
+    art: "a cute Santa gift sack held as a weapon: a plump red cloth sack cinched with a thick white rope, the rope end looped into a carrying handle, a little green holly sprig and a tiny gold bell tied at the knot, the top of a striped present peeking out, clearly a held sack weapon, diagonal, cute and festive" },
+  { key: 'xm12_santaA_wpn2', nameKo: '선물 보따리', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 12,
+    concept: '선물 보따리',
+    art: "a Santa gift sack slung on a short candy-cane staff: a round red velvet sack with a white fur rim hanging from the hooked end of a red-and-white striped candy cane, a small gold star tag on the cord, clearly a held weapon, diagonal, cute and festive" },
+  { key: 'xm12_santaA_wpn3', nameKo: '선물 보따리', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 12,
+    concept: '선물 보따리',
+    art: "a small Santa gift sack swung by its cord: a soft red sack embroidered with a white snowflake, tied shut with a long white satin ribbon, two wrapped presents in green and gold poking out of the top, clearly a held weapon, diagonal, finely crafted" },
+  { key: 'xm12_santaA_armm1', nameKo: '산타 옷(남)', set: 'santaA', slot: 'armor', tone: 'costume', batch: 12,
+    concept: '산타 옷(남)',
+    art: "a cute little men's Santa costume on its own: a bright red jacket with fluffy white fur trim on the collar, cuffs and hem, three white pompom buttons, a wide black belt with a shiny gold buckle, red trousers tucked into little black boots with white fur tops, cute and festive" },
+  { key: 'xm12_santaA_armm2', nameKo: '산타 옷(남)', set: 'santaA', slot: 'armor', tone: 'costume', batch: 12,
+    concept: '산타 옷(남)',
+    art: "a men's Santa costume on its own: a short red coat with a white fur collar and a white fur stripe down the front, a black belt with a square gold buckle, white gloves tucked in the belt, red pants and polished black boots, neat and festive, finely crafted" },
+  { key: 'xm12_santaA_armm3', nameKo: '산타 옷(남)', set: 'santaA', slot: 'armor', tone: 'costume', batch: 12,
+    concept: '산타 옷(남)',
+    art: "a cute men's Santa outfit on its own: a red hooded short cape with white fur trim and a gold clasp, over a red jacket with a black belt, red knee pants with white fur cuffs and striped red-and-white stockings with little black shoes, cute and festive" },
+  { key: 'xm12_santaA_armf1', nameKo: '산타 옷(여)', set: 'santaA', slot: 'armor', tone: 'costume', batch: 12,
+    concept: '산타 옷(여)',
+    art: "a cute women's Santa costume on its own: a red dress with a full skirt and a fluffy white fur hem, short puffed sleeves with white fur cuffs, a black belt with a small gold buckle, a tiny holly brooch at the collar, red boots with white fur tops, cute and festive" },
+  { key: 'xm12_santaA_armf2', nameKo: '산타 옷(여)', set: 'santaA', slot: 'armor', tone: 'costume', batch: 12,
+    concept: '산타 옷(여)',
+    art: "a women's Santa costume on its own: a short red velvet capelet with white fur trim and a red ribbon bow, over a red A-line dress with a white fur hem, white gloves and black buckled shoes, elegant and festive, finely crafted" },
+  { key: 'xm12_santaA_armf3', nameKo: '산타 옷(여)', set: 'santaA', slot: 'armor', tone: 'costume', batch: 12,
+    concept: '산타 옷(여)',
+    art: "a cute women's Santa outfit on its own: a red pinafore dress with white fur trim and a big white pompom tie at the chest, a white frilled blouse under it, striped red-and-white stockings and little red boots, cute and festive" },
+  { key: 'xm12_snowA_arm1', nameKo: '눈사람 코스튬', set: 'snowA', slot: 'armor', tone: 'costume', batch: 12,
+    concept: '눈사람 코스튬',
+    art: "a cute snowman costume on its own: a plush white full-body suit shaped like a slim snowman, a round open neckline, three round black coal buttons down the front, soft lumpy snow texture, white mitten hands and round padded snowball feet, soft and cuddly" },
+  { key: 'xm12_snowA_arm2', nameKo: '눈사람 코스튬', set: 'snowA', slot: 'armor', tone: 'costume', batch: 12,
+    concept: '눈사람 코스튬',
+    art: "a snowman costume on its own: a soft white fleece onesie with a gently rounded snowball belly, little brown twig shapes stitched on both sleeves like snowman arms, three black coal buttons, white padded feet, cute and festive" },
+  { key: 'xm12_snowA_arm3', nameKo: '눈사람 코스튬', set: 'snowA', slot: 'armor', tone: 'costume', batch: 12,
+    concept: '눈사람 코스튬',
+    art: "a cute snowman kigurumi on its own: a fluffy white one-piece suit with a soft packed-snow texture, two big round black coal buttons, tiny sparkling snowflakes stuck to the fabric, white mitten paws and stubby round feet, soft and cuddly" },
 ];
 
 export function promptOf(c: XmasCand): string {
