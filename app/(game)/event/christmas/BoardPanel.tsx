@@ -28,7 +28,6 @@ import {
 } from '@/lib/game/christmas/board-config';
 import type { BoardTile } from '@/lib/game/christmas/board-config';
 import type { BoardEvent } from '@/lib/game/christmas/board-engine';
-import { CHRISTMAS_ACCRUE_END_LABEL } from '@/lib/game/christmas/config';
 
 import { buyBoardDiceAction, claimBoardDiceAction, rollBoardAction } from './actions';
 import s from './board.module.css';
@@ -705,7 +704,7 @@ function TotalPopup({ ov, onClose }: { ov: BoardOverview; onClose: () => void })
   );
   return (
     <ModalShell onClose={onClose} label="받은 보상">
-      <ModalLayout bodyClass={XMAS.modalBody} title="받은 보상" subtitle="성탄 보드에서 지금까지" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[480px]">
+      <ModalLayout bodyClass={XMAS.modalBody} title="받은 보상" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[480px]">
         <h3 className={`text-[12px] font-extrabold ${XMAS.gold}`}>내가 받은 보상</h3>
         <div className="mt-2 grid grid-cols-2 gap-2">
           {stat('💎', '다이아', ov.totals.gem, 'text-sky-200')}
@@ -784,7 +783,7 @@ function GetPopup({
       <ModalLayout
         bodyClass={XMAS.modalBody}
         title="주사위 얻기"
-        subtitle={`남은 주사위 ${ov.dice}개 · ${CHRISTMAS_ACCRUE_END_LABEL}에 사라져요`}
+        subtitle={`남은 주사위 ${ov.dice}개`}
         maxBodyClass="max-h-[480px]"
         footer={
           <>
@@ -868,7 +867,7 @@ function GetPopup({
 function LogPopup({ rows, onClose }: { rows: LogRow[]; onClose: () => void }) {
   return (
     <ModalShell onClose={onClose} label="전체 기록">
-      <ModalLayout bodyClass={XMAS.modalBody} title="전체 기록" subtitle="최근 굴림부터" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[460px]" bodyPad="sm">
+      <ModalLayout bodyClass={XMAS.modalBody} title="전체 기록" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[460px]" bodyPad="sm">
         <div className={`${s.parch} px-2.5 py-1`}>
           {rows.length === 0 ? (
             <p className="py-6 text-center text-[12px] text-[#8a6a45]">아직 굴린 기록이 없어요</p>
