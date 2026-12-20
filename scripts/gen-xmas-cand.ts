@@ -34,7 +34,7 @@ export type XmasCand = {
   tone: 'grand' | 'costume';
   concept: string;
   art: string;
-  batch: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+  batch: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
 };
 
 const TAIL_GRAND: Record<Slot, string> = {
@@ -550,6 +550,42 @@ export const CANDIDATES: XmasCand[] = [
   { key: 'xm10_snowA_arm3', nameKo: '눈사람 코스튬', set: 'snowA', slot: 'armor', tone: 'costume', batch: 10,
     concept: '눈사람 코스튬',
     art: "a slim snowman costume — a white fuzzy plush full-body suit with a round open neckline, round black buttons, little brown twig-shaped patches on the sleeves, white mitten paws and padded boots, adorable and slim, pure white with a red accent" },
+  { key: 'xm11_santaA_wpn1', nameKo: '선물 보따리', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 11,
+    concept: '선물 보따리',
+    art: "a simple Santa gift sack — a soft plain red cloth sack cinched at the top with a white cord, rounded and full, a gold star tag hanging from the cord, clean and simple, bright red and pure white" },
+  { key: 'xm11_santaA_wpn2', nameKo: '선물 보따리', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 11,
+    concept: '선물 보따리',
+    art: "a simple Santa gift sack — a plain red drawstring sack with a neat white fur band around the opening and two wrapped presents peeking out, tidy and cute, bright red and pure white" },
+  { key: 'xm11_santaA_wpn3', nameKo: '선물 보따리', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 11,
+    concept: '선물 보따리',
+    art: "a simple Santa gift sack — a small round red linen sack tied with a white satin bow, a sprig of holly tucked in the knot, minimal and pretty, bright red and pure white" },
+  { key: 'xm11_santaA_armm1', nameKo: '산타 옷(남)', set: 'santaA', slot: 'armor', tone: 'costume', batch: 11,
+    concept: '산타 옷(남)',
+    art: "a simple men's Santa suit — a clean fitted red jacket with a neat white fur trim down the front and on the cuffs, a slim black belt with a small gold buckle, red trousers and black boots, simple and handsome, bright red and pure white" },
+  { key: 'xm11_santaA_armm2', nameKo: '산타 옷(남)', set: 'santaA', slot: 'armor', tone: 'costume', batch: 11,
+    concept: '산타 옷(남)',
+    art: "a simple men's Santa outfit — a short red double-breasted coat with white fur collar and cuffs, white gloves, slim red pants and polished black boots, elegant and tidy, bright red and pure white" },
+  { key: 'xm11_santaA_armm3', nameKo: '산타 옷(남)', set: 'santaA', slot: 'armor', tone: 'costume', batch: 11,
+    concept: '산타 옷(남)',
+    art: "a simple men's Santa outfit — a red knit-trimmed jacket with a white fur hem, a black belt, straight red pants and short black boots, minimal and neat, bright red and pure white" },
+  { key: 'xm11_santaA_armf1', nameKo: '산타 옷(여)', set: 'santaA', slot: 'armor', tone: 'costume', batch: 11,
+    concept: '산타 옷(여)',
+    art: "a simple women's Santa dress — a clean red A-line dress with a neat white fur hem and cuffs, a slim black belt with a small gold buckle, black boots, simple and pretty, bright red and pure white" },
+  { key: 'xm11_santaA_armf2', nameKo: '산타 옷(여)', set: 'santaA', slot: 'armor', tone: 'costume', batch: 11,
+    concept: '산타 옷(여)',
+    art: "a simple women's Santa outfit — a short red coat dress with a white fur collar and hem, white gloves and red boots, elegant and lovely, bright red and pure white" },
+  { key: 'xm11_santaA_armf3', nameKo: '산타 옷(여)', set: 'santaA', slot: 'armor', tone: 'costume', batch: 11,
+    concept: '산타 옷(여)',
+    art: "a simple women's Santa dress — a red velvet knee-length dress with short puffed sleeves trimmed in white fur, a white fur hem and a black ribbon belt, tidy and pretty, bright red and pure white" },
+  { key: 'xm11_snowA_arm1', nameKo: '눈사람 코스튬', set: 'snowA', slot: 'armor', tone: 'costume', batch: 11,
+    concept: '눈사람 코스튬',
+    art: "a snowman costume — a white plush one-piece suit shaped like a slim snowman body made of two stacked round snowballs, three black coal buttons down the front, white mitten hands and round padded feet, cute, pure white snow with black coal buttons" },
+  { key: 'xm11_snowA_arm2', nameKo: '눈사람 코스튬', set: 'snowA', slot: 'armor', tone: 'costume', batch: 11,
+    concept: '눈사람 코스튬',
+    art: "a snowman costume — a soft white snowball-textured full-body suit with a rounded belly, black coal buttons, small brown twig arms sewn on the sleeves, white padded feet, snowman-like and cute, pure white snow with black coal buttons" },
+  { key: 'xm11_snowA_arm3', nameKo: '눈사람 코스튬', set: 'snowA', slot: 'armor', tone: 'costume', batch: 11,
+    concept: '눈사람 코스튬',
+    art: "a snowman costume — a white fluffy full-body suit with a lumpy packed-snow texture and soft round shapes, three big black coal buttons, white mitten paws and stubby snowball feet, adorable, pure white snow with black coal buttons" },
 ];
 
 export function promptOf(c: XmasCand): string {
