@@ -3,7 +3,6 @@
  */
 import {
   BOARD_CARDS,
-  BOARD_CHIMNEYS,
   BOARD_SOCK_STEP,
   BOARD_TAX,
   type BoardCard,
@@ -31,7 +30,7 @@ export function tileIcon(t: BoardTile): { img?: string; emoji?: string } {
   }
 }
 
-export function tileTag(t: BoardTile, i: number, sock: number): string {
+export function tileTag(t: BoardTile, sock: number): string {
   switch (t.kind) {
     case 'start':
       return '출발';
@@ -47,7 +46,7 @@ export function tileTag(t: BoardTile, i: number, sock: number): string {
     case 'letter':
       return '편지';
     case 'chim':
-      return `→${i === BOARD_CHIMNEYS[0] ? BOARD_CHIMNEYS[1] : BOARD_CHIMNEYS[0]}`;
+      return '굴뚝';
     case 'hill':
       return '+3칸';
     case 'nose':
@@ -76,7 +75,7 @@ export function tileInfo(t: BoardTile): { title: string; detail: string } {
     case 'letter':
       return { title: '산타의 편지', detail: '카드를 한 장 뽑아요' };
     case 'chim':
-      return { title: '굴뚝', detail: '맞은편 굴뚝으로 건너가요' };
+      return { title: '굴뚝', detail: '앞 굴뚝에 멈추면 뒤 굴뚝으로, 뒤 굴뚝에 멈추면 앞 굴뚝으로 건너가요' };
     case 'hill':
       return { title: '눈썰매', detail: '앞으로 3칸 미끄러져요' };
     case 'nose':

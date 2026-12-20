@@ -26,6 +26,7 @@ import {
   boardLapGem,
   nextBoardMilestone,
 } from '@/lib/game/christmas/board-config';
+import type { BoardTile } from '@/lib/game/christmas/board-config';
 import type { BoardEvent } from '@/lib/game/christmas/board-engine';
 import { CHRISTMAS_ACCRUE_END_LABEL } from '@/lib/game/christmas/config';
 
@@ -53,7 +54,7 @@ const FACE: Record<number, [number, number]> = { 1: [0, 0], 6: [0, 180], 3: [0, 
 
 type LogRow = { no: number; die: number; parts: LogPart[] };
 type Reward = { kind: '' | 'tax' | 'card'; img?: string; emoji?: string; big: string; label: string };
-type Popup = 'tot' | 'get' | 'log' | 'info' | 'mile' | null;
+type Popup = 'tot' | 'get' | 'log' | 'guide' | 'mile' | null;
 
 const toRow = (r: BoardRollRow): LogRow => ({ no: r.no, die: r.die, parts: describeRoll(r.events) });
 
@@ -104,6 +105,7 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
   const [busy, setBusy] = useState(false);
   const [mult, setMult] = useState(1);
   const [popup, setPopup] = useState<Popup>(null);
+  const [guideKind, setGuideKind] = useState<BoardTile['kind'] | null>(null);
   const [summary, setSummary] = useState<{ times: number; r: BoardRollResult } | null>(null);
   const [dim, setDim] = useState(false);
   const [dieShow, setDieShow] = useState(false);
@@ -410,15 +412,15 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
     showHeaderToast({ title: '주사위 1개 구매', detail: `남은 주사위 ${r.dice}개` });
   };
 
+  // 칸을 누르면 모든 칸 종류 안내 팝업(12-21: 토스트 대신), 누른 칸 종류를 강조.
   const tapTile = (i: number) => {
     if (busy) return;
-    const t = tileInfo(BOARD_TILES[i]!);
-    showHeaderToast(t);
+    setGuideKind(BOARD_TILES[i]!.kind);
+    setPopup('guide');
   };
 
   // ─── 화면 ───────────────────────────────────────────
   const next = nextBoardMilestone(lap);
-  const nextText = next ? `${next.lap - lap}바퀴 더 → ${next.title ? '칭호' : next.diamond ? `💎 ${n(next.diamond)}` : `📦 ${n(next.boxes!)}`}` : '모두 받음';
   // 이정표는 같은 간격 — 채움은 마지막으로 지난 이정표와 다음 이정표 사이를 비율로.
   const M = BOARD_MILESTONES.length;
   const passed = BOARD_MILESTONES.filter((m) => lap >= m.lap).length;
@@ -437,14 +439,13 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
               <span className="whitespace-nowrap">
                 완주 <b className="text-[15px] text-white">{lap}</b>바퀴
               </span>
-              <span className={`${s.chip} truncate`}>{nextText}</span>
             </span>
             <button
               key={bumpKey}
               ref={totRef}
               type="button"
               onClick={() => setPopup('tot')}
-              className={`${s.tbtn} ${s.cream} ${bumpKey ? s.bump : ''} flex-none px-3 py-1.5 text-[11.5px] font-extrabold`}
+              className={`${s.tbtn} ${s.cream} ${bumpKey ? s.bump : ''} flex-none px-2.5 py-1 text-[10.5px] font-extrabold`}
             >
               받은 보상
             </button>
@@ -474,7 +475,6 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
             {BOARD_MILESTONES.map((m) => (
               <button key={m.lap} type="button" tabIndex={-1} onClick={() => setPopup('mile')} className={lap >= m.lap ? s.ok : next?.lap === m.lap ? s.nx : ''}>
                 {m.lap}바퀴
-                <b>{mileShort(m)}</b>
               </button>
             ))}
           </div>
@@ -499,7 +499,7 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
                 style={{ gridRow: r, gridColumn: c }}
               >
                 {ic.img ? <Img k={ic.img} /> : <span className={s.em}>{ic.emoji}</span>}
-                <span className={s.tag}>{tileTag(t, i, sock)}</span>
+                <span className={s.tag}>{tileTag(t, sock)}</span>
               </button>
             );
           })}
@@ -557,14 +557,9 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
         <div>
           <div className="mb-1 flex items-center justify-between px-0.5 text-[11px] font-bold text-[#e9d6ae]">
             <span>내 기록</span>
-            <span className="flex gap-3">
-              <button type="button" onClick={() => setPopup('info')} className="text-[#e9d6ae]/80">
-                안내
-              </button>
-              <button type="button" onClick={() => setPopup('log')} className="text-[#e9d6ae]/80">
-                전체 기록 ›
-              </button>
-            </span>
+            <button type="button" onClick={() => setPopup('log')} className="text-[#e9d6ae]/80">
+              전체 기록 ›
+            </button>
           </div>
           <div className={`${s.parch} px-2.5 py-0.5`}>
             <div ref={logRef} className="h-[84px] overflow-y-auto overscroll-contain">
@@ -610,7 +605,7 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
       {popup === 'tot' && <TotalPopup ov={ov} onClose={() => setPopup(null)} />}
       {popup === 'get' && <GetPopup ov={ov} busy={getBusy} live={live} onClaim={claim} onBuy={buy} onClose={() => setPopup(null)} />}
       {popup === 'log' && <LogPopup rows={rows} onClose={() => setPopup(null)} />}
-      {popup === 'info' && <InfoPopup onClose={() => setPopup(null)} />}
+      {popup === 'guide' && <TileGuidePopup kind={guideKind} sock={sock} onClose={() => setPopup(null)} />}
       {popup === 'mile' && <MilePopup lap={lap} onClose={() => setPopup(null)} />}
       {summary && <SummaryPopup times={summary.times} r={summary.r} onClose={() => setSummary(null)} />}
     </div>
@@ -641,13 +636,6 @@ function CloseFooter({ onClose }: { onClose: () => void }) {
       닫기
     </ModalButton>
   );
-}
-
-/** 노드 아래 짧은 보상 표기 — 칸이 좁아 1,000 단위는 '1천'으로, 칭호 단계는 '칭호'. */
-function mileShort(m: (typeof BOARD_MILESTONES)[number]): string {
-  if (m.title) return '칭호';
-  if (m.diamond) return `💎${m.diamond % 1000 === 0 ? `${m.diamond / 1000}천` : n(m.diamond)}`;
-  return `📦${n(m.boxes ?? 0)}`;
 }
 
 /** 완주 보상 단계 전체(12-18: 노드 토스트 대신) — 받음 / 다음(남은 바퀴) / 남음. */
@@ -708,43 +696,64 @@ function NoGuildPopup({ onClose }: { onClose: () => void }) {
 
 function TotalPopup({ ov, onClose }: { ov: BoardOverview; onClose: () => void }) {
   const g = ov.guild;
+  const stat = (icon: React.ReactNode, label: string, value: number, cls: string) => (
+    <div className="flex flex-col items-center gap-1 rounded-xl border border-[#d9b45a]/20 bg-black/25 px-2 py-3">
+      <span className="flex h-8 items-center text-[24px] leading-none">{icon}</span>
+      <b className={`text-[22px] font-black leading-none tabular-nums ${cls}`}>{n(value)}</b>
+      <span className="text-[11px] font-bold text-zinc-400">{label}</span>
+    </div>
+  );
   return (
     <ModalShell onClose={onClose} label="받은 보상">
-      <ModalLayout bodyClass={XMAS.modalBody} title="받은 보상" subtitle="성탄 보드에서 지금까지" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[460px]">
-        <h3 className="text-[12px] font-extrabold text-zinc-400">나</h3>
-        <div className="mt-1">
-          <Row icon="💎" label="다이아" value={n(ov.totals.gem)} cls="text-sky-200" />
-          <Row icon="📦" label="보급 상자" value={n(ov.totals.box)} cls="text-zinc-100" />
+      <ModalLayout bodyClass={XMAS.modalBody} title="받은 보상" subtitle="성탄 보드에서 지금까지" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[480px]">
+        <h3 className={`text-[12px] font-extrabold ${XMAS.gold}`}>내가 받은 보상</h3>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          {stat('💎', '다이아', ov.totals.gem, 'text-sky-200')}
+          {stat('📦', '보급 상자', ov.totals.box, 'text-zinc-50')}
         </div>
-        <h3 className="mt-5 text-[12px] font-extrabold text-zinc-400">길드</h3>
+        <h3 className={`mt-5 text-[12px] font-extrabold ${XMAS.gold}`}>{g ? `길드 세금 · ${g.name}` : '길드 세금'}</h3>
         {g ? (
           <>
-            <div className="mt-1">
-              <Row icon={<Img k="tax" className="h-7 w-7" />} label="길드 세금으로 모인 💎" value={n(g.total)} cls="text-emerald-300" />
-              <Row icon={<Img k="tax" className="h-7 w-7" />} label="길드 세금으로 모인 📦" value={n(g.totalBox)} cls="text-emerald-300" />
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {stat('💎', '모인 다이아', g.total, 'text-emerald-300')}
+              {stat('📦', '모인 보급 상자', g.totalBox, 'text-emerald-300')}
             </div>
             {g.members.length > 0 && (
-              <>
-                <p className="mt-3 text-[11px] font-bold text-zinc-500">길드원 기여</p>
-                <ol className="mt-1 text-[12px]">
+              <div className="mt-3 rounded-xl border border-white/[.06] bg-black/20 px-2.5 py-1.5">
+                <div className="flex items-center px-1 pb-1 pt-0.5 text-[10.5px] font-bold text-zinc-500">
+                  <span className="flex-1">길드원 기여</span>
+                  <span className="w-[64px] text-right">💎</span>
+                  <span className="w-[40px] text-right">📦</span>
+                </div>
+                <ol className="text-[12.5px]">
                   {g.members.map((m, i) => (
-                    <li key={`${m.nickname}-${i}`} className={`flex items-center gap-2 py-1 ${m.me ? 'text-[#f3d98b]' : 'text-zinc-300'}`}>
-                      <span className="w-5 text-[11px] tabular-nums text-zinc-500">{i + 1}</span>
-                      <span className="min-w-0 flex-1 truncate">
+                    <li
+                      key={`${m.nickname}-${i}`}
+                      className={`flex items-center gap-2 rounded-lg px-1 py-1.5 ${m.me ? 'bg-[#d9b45a]/15 text-[#f3d98b]' : 'text-zinc-200'}`}
+                    >
+                      <span
+                        className={`flex h-5 w-5 flex-none items-center justify-center rounded-full text-[10.5px] font-black tabular-nums ${
+                          i === 0 ? 'bg-[#d9b45a] text-[#1a1406]' : i === 1 ? 'bg-zinc-300 text-zinc-900' : i === 2 ? 'bg-[#b07a43] text-white' : 'text-zinc-500'
+                        }`}
+                      >
+                        {i + 1}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate font-bold">
                         {m.nickname}
-                        {m.me && <span className="ml-1 text-[10.5px] text-zinc-500">나</span>}
+                        {m.me && <span className="ml-1 text-[10.5px] font-normal text-zinc-400">나</span>}
                       </span>
-                      <span className="flex-none tabular-nums">
-                        💎 {n(m.tax)} · 📦 {n(m.taxBox)}
-                      </span>
+                      <span className="w-[64px] flex-none text-right tabular-nums">{n(m.tax)}</span>
+                      <span className="w-[40px] flex-none text-right tabular-nums">{n(m.taxBox)}</span>
                     </li>
                   ))}
                 </ol>
-              </>
+              </div>
             )}
           </>
         ) : (
-          <p className="mt-2 text-[12px] text-zinc-400">길드에 들어가면 세금 칸의 💎·📦가 길드 세금으로 모여요. 길드가 없으면 세금 칸에서는 받는 것이 없어요.</p>
+          <p className="mt-2 rounded-xl bg-black/20 px-3 py-2.5 text-[12px] leading-relaxed text-zinc-400">
+            길드에 들어가면 세금 칸의 💎·📦가 길드 세금으로 모여요. 길드가 없으면 세금 칸에서는 받는 것이 없어요.
+          </p>
         )}
       </ModalLayout>
     </ModalShell>
@@ -872,50 +881,69 @@ function LogPopup({ rows, onClose }: { rows: LogRow[]; onClose: () => void }) {
   );
 }
 
-function InfoPopup({ onClose }: { onClose: () => void }) {
+/** 칸 종류 안내(12-21: 칸을 누르면 토스트 대신 이 팝업) — 누른 칸 종류를 맨 위에 강조, 나머지는 보드에 나오는 순서. */
+const GUIDE_KINDS: BoardTile['kind'][] = BOARD_TILES.map((t) => t.kind).filter((k, i, a) => a.indexOf(k) === i);
+
+function guideText(kind: BoardTile['kind'], sock: number): { title: string; detail: string } {
+  const vals = (k: 'gem' | 'box') => [...new Set(BOARD_TILES.filter((t) => t.kind === k).map((t) => t.value!))].sort((x, y) => x - y).map(n).join(' · ');
+  switch (kind) {
+    case 'start':
+      return { title: '출발', detail: `지날 때마다 완주 보상을 받아요. 첫 바퀴 💎 ${n(boardLapGem(1))}, 한 바퀴 더 돌 때마다 ${n(boardLapGem(2) - boardLapGem(1))}씩 늘어요` };
+    case 'gem':
+      return { title: `💎 ${vals('gem')}`, detail: '멈추면 칸에 적힌 만큼 다이아를 받아요' };
+    case 'box':
+      return { title: `📦 ${vals('box')}`, detail: '멈추면 칸에 적힌 만큼 무기·방어구·장신구 보급 상자를 똑같이 나눠 받아요' };
+    case 'sock':
+      return { title: '양말', detail: `지나갈 때마다 💎 ${BOARD_SOCK_STEP}씩 쌓이고, 딱 멈추면 다 받아요. 지금 💎 ${n(sock)}` };
+    default:
+      return tileInfo(BOARD_TILES.find((t) => t.kind === kind)!);
+  }
+}
+
+function TileGuidePopup({ kind, sock, onClose }: { kind: BoardTile['kind'] | null; sock: number; onClose: () => void }) {
+  // 누른 칸 종류를 맨 위에(강조), 나머지는 보드 순서대로.
+  const kinds = kind ? [kind, ...GUIDE_KINDS.filter((k) => k !== kind)] : GUIDE_KINDS;
   return (
-    <ModalShell onClose={onClose} label="성탄 보드 안내">
-      <ModalLayout bodyClass={XMAS.modalBody} title="성탄 보드 안내" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[480px]">
-        <div className="space-y-4 text-[12px] leading-relaxed text-zinc-300">
-          <section>
-            <h3 className="mb-1 text-[12px] font-extrabold text-zinc-100">주사위</h3>
-            <p>1~6이 각각 1/6로 나와요. 접속, 레이드 공격, 파견, 대난투 참가, 무한의 탑 도전을 하면 하루에 하나씩 1개를 받아요. 12/24~26 저녁 8시 보급 우편에 주사위 5개가 함께 와요.</p>
-            <p className="mt-1">남은 주사위는 {CHRISTMAS_ACCRUE_END_LABEL}에 사라져요.</p>
-          </section>
-          <section>
-            <h3 className="mb-1 text-[12px] font-extrabold text-zinc-100">완주 보상</h3>
-            <p>
-              출발 칸을 지날 때마다 💎 {n(boardLapGem(1))}, 한 바퀴 더 돌 때마다 {n(boardLapGem(2) - boardLapGem(1))}씩 늘어요. 아래 바퀴에 닿으면 보상을 더 받아요.
-            </p>
-            <ul className="mt-1 grid grid-cols-2 gap-x-3 text-zinc-400">
-              {BOARD_MILESTONES.map((m) => (
-                <li key={m.lap}>
-                  {m.lap}바퀴 · {[m.diamond ? `💎 ${n(m.diamond)}` : '', m.boxes ? `📦 ${n(m.boxes)}` : '', m.title ? '칭호' : ''].filter(Boolean).join(' ')}
-                </li>
-              ))}
-            </ul>
-          </section>
-          <section>
-            <h3 className="mb-1 text-[12px] font-extrabold text-zinc-100">산타의 편지 카드 확률</h3>
-            <table className="w-full text-[11.5px]">
-              <tbody>
-                {BOARD_CARDS.map((c) => (
-                  <tr key={c.card} className="border-b border-white/[.06] last:border-0">
-                    <td className="py-1">{c.label}</td>
-                    <td className="py-1 text-right tabular-nums">{c.weight}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-          <section>
-            <h3 className="mb-1 text-[12px] font-extrabold text-zinc-100">선물 고르기</h3>
-            <p>
-              {BOARD_GIFTS.map((g) => (g.kind === 'gem' ? `💎 ${n(g.amount)}` : g.kind === 'box' ? `📦 ${n(g.amount)}` : `주사위 ${n(g.amount)}개`)).join(' · ')} 중 하나가 각각 1/3 확률로
-              나와요. 어느 상자를 골라도 확률은 같아요.
-            </p>
-          </section>
-        </div>
+    <ModalShell onClose={onClose} onSubmit={onClose} label="칸 안내">
+      <ModalLayout bodyClass={XMAS.modalBody} title="칸 안내" subtitle="주사위는 1~6이 각각 1/6로 나와요" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[480px]" bodyPad="sm">
+        <ul className="space-y-1.5 px-1 py-1">
+          {kinds.map((k) => {
+            const t = BOARD_TILES.find((x) => x.kind === k)!;
+            const ic = tileIcon(t);
+            const info = guideText(k, sock);
+            const on = k === kind;
+            return (
+              <li
+                key={k}
+                className={`flex gap-3 rounded-xl border px-3 py-2.5 ${on ? `${XMAS.goldBorder} bg-[#d9b45a]/10` : 'border-white/[.06] bg-black/15'}`}
+              >
+                <span className="flex h-9 w-9 flex-none items-center justify-center text-[22px]">{ic.img ? <Img k={ic.img} className="h-9 w-9" /> : ic.emoji}</span>
+                <div className="min-w-0 flex-1">
+                  <p className={`text-[13px] font-extrabold ${on ? XMAS.gold : 'text-zinc-100'}`}>{info.title}</p>
+                  <p className="mt-0.5 break-keep text-[12px] leading-relaxed text-zinc-300">{info.detail}</p>
+                  {k === 'letter' && (
+                    <table className="mt-1.5 w-full text-[11.5px] text-zinc-300">
+                      <tbody>
+                        {BOARD_CARDS.map((c) => (
+                          <tr key={c.card} className="border-b border-white/[.06] last:border-0">
+                            <td className="py-1">{c.label}</td>
+                            <td className="py-1 text-right tabular-nums">{c.weight}%</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                  {k === 'gift' && (
+                    <p className="mt-1 break-keep text-[11.5px] text-zinc-400">
+                      {BOARD_GIFTS.map((g) => (g.kind === 'gem' ? `💎 ${n(g.amount)}` : g.kind === 'box' ? `📦 ${n(g.amount)}` : `주사위 ${n(g.amount)}개`)).join(' · ')} 중 하나가 각각
+                      1/3 확률로 나와요. 어느 상자를 골라도 확률은 같아요.
+                    </p>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       </ModalLayout>
     </ModalShell>
   );
