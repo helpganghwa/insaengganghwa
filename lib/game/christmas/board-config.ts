@@ -116,8 +116,8 @@ export const BOARD_MILESTONES: readonly { lap: number; diamond?: number; boxes?:
   { lap: 13, boxes: 60 },
   { lap: 16, diamond: 4_000 },
   { lap: 20, diamond: 6_000 },
-  // 칭호는 25바퀴(12-18 사용자 확정) — 무료+포인트·오너먼트를 꾸준히 써야 닿고, 놓친 날은 💎 구매로 메운다.
-  { lap: 25, title: 'xmas26_board' },
+  // 칭호는 30바퀴(12-21 사용자 확정, 25에서 옮김) — 할 일·우편에 하루 약 10개를 더 사야 닿는다.
+  { lap: 30, title: 'xmas26_board' },
 ];
 
 /** 오늘의 할 일 — 각 하루 1개. 판정은 오늘(KST) 기록에서 파생한다(board.ts). */
