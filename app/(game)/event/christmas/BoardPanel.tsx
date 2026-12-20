@@ -389,7 +389,7 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
     if (r.status !== 'success') return showError(r.message);
     setOv(r.overview);
     setDice(r.dice);
-    if (r.gained > 0) showHeaderToast({ title: `주사위 ${r.gained}개 받기`, detail: `남은 주사위 ${r.dice}개` });
+    if (r.gained > 0) showHeaderToast({ title: `주사위 ${r.gained}개 받음`, detail: `남은 주사위 ${r.dice}개` });
   };
   const buy = async (kind: 'melee' | 'mileage' | 'orn' | 'gem') => {
     if (getBusy) return;
@@ -685,7 +685,7 @@ function NoGuildPopup({ onClose }: { onClose: () => void }) {
         <div className="flex items-center gap-3">
           <Img k="tax" className="h-12 w-12 flex-none opacity-60 grayscale" />
           <p className="text-[13px] leading-relaxed text-zinc-200">
-            길드가 없어서 이 칸의 보상을 받을 수 없어요. 길드에 들어가면 세금 칸에 멈출 때마다 길드 세금이 모여요.
+            길드가 없어서 세금 칸 보상을 못 받았어요. 길드에 들어가면 세금 칸 보상이 길드로 모여요.
           </p>
         </div>
       </ModalLayout>
@@ -751,7 +751,7 @@ function TotalPopup({ ov, onClose }: { ov: BoardOverview; onClose: () => void })
           </>
         ) : (
           <p className="mt-2 rounded-xl bg-black/20 px-3 py-2.5 text-[12px] leading-relaxed text-zinc-400">
-            길드에 들어가면 세금 칸의 💎·📦가 길드 세금으로 모여요. 길드가 없으면 세금 칸에서는 받는 것이 없어요.
+            길드에 들어가면 세금 칸 보상이 길드로 모여요.
           </p>
         )}
       </ModalLayout>
@@ -857,7 +857,7 @@ function GetPopup({
               {b.ornBought >= b.ornDaily ? '내일 다시' : `오너먼트 ${n(b.ornPrice)}`}
             </button>
           </div>
-          <p className="mt-1 text-[11px] text-zinc-500">포인트 가격은 하루에 산 순서대로 {BOARD_BUY_POINT_PRICES.join('·')}pt로 올라요. 마일리지로 사면 그 {MILEAGE_PER_MELEE_POINT}배예요.</p>
+          <p className="mt-1 text-[11px] text-zinc-500">포인트 값은 하루에 살 때마다 {BOARD_BUY_POINT_PRICES.join('·')}pt로 올라요. 마일리지는 포인트의 {MILEAGE_PER_MELEE_POINT}배예요.</p>
         </div>
       </ModalLayout>
     </ModalShell>

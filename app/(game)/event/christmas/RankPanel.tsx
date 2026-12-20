@@ -170,7 +170,7 @@ export function RankPanel({ board }: { board: ContestBoard }) {
         )}
       </ol>
       {board.phase === 'claim' ? (
-        <p className="mt-2 text-[11px] text-zinc-500">{board.settled ? '순위 보상은 우편함으로 보냈고, 칭호는 바로 드렸어요.' : '1월 1일 정산 때 순위 보상은 우편으로 보내고, 칭호는 그때 바로 드려요.'}</p>
+        <p className="mt-2 text-[11px] text-zinc-500">{board.settled ? '순위 보상은 우편으로, 칭호는 바로 들어왔어요.' : '1월 1일에 순위 보상은 우편으로, 칭호는 바로 들어와요.'}</p>
       ) : null}
 
       {/* 내 자리 — 목록을 스크롤해도 화면 아래(채팅 미니바 위)에 붙는다 */}
@@ -214,7 +214,7 @@ function RewardSheet({ item, onClose }: { item: BoardItem; onClose: () => void }
       <ModalLayout
         bodyClass={XMAS.modalBody}
         title="순위별 보상"
-        subtitle={`${item.name} 순위 보상이에요. 장비마다 칭호 순서가 달라요. 1등을 하면 2, 3등 칭호까지, 2등을 하면 3등 칭호까지 함께 드려요. 같은 칭호는 한 번만 받아요.`}
+        subtitle={`${item.name} 순위 보상이에요. 장비마다 칭호 순서가 달라요. 1등은 2·3등 칭호까지, 2등은 3등 칭호까지 함께 받아요. 같은 칭호는 한 번만 받아요.`}
         bodyPad="sm"
         footer={
           <ModalButton tone="neutral" onClick={onClose}>

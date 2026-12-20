@@ -65,13 +65,13 @@ export function tileInfo(t: BoardTile): { title: string; detail: string } {
     case 'gem':
       return { title: `💎 ${n(t.value!)}`, detail: '멈추면 다이아를 받아요' };
     case 'box':
-      return { title: `📦 ${n(t.value!)}`, detail: '무기·방어구·장신구 보급 상자를 하나씩 받아요' };
+      return { title: `📦 ${n(t.value!)}`, detail: '멈추면 칸에 적힌 만큼 보급 상자를 받아요' };
     case 'dice':
       return { title: '주사위 +1', detail: '주사위를 하나 받아요' };
     case 'tax':
-      return { title: `길드 세금 💎 ${n(BOARD_TAX.gem)}`, detail: '길드 세금으로 모여요. 길드가 없으면 받을 수 없어요' };
+      return { title: `길드 세금 💎 ${n(BOARD_TAX.gem)}`, detail: '다이아가 길드 세금으로 모여요' };
     case 'taxBox':
-      return { title: `길드 세금 📦 ${n(BOARD_TAX.box)}`, detail: '보급 상자가 길드 세금으로 모여요. 길드가 없으면 받을 수 없어요' };
+      return { title: `길드 세금 📦 ${n(BOARD_TAX.box)}`, detail: '보급 상자가 길드 세금으로 모여요' };
     case 'letter':
       return { title: '산타의 편지', detail: '카드를 한 장 뽑아요' };
     case 'chim':
@@ -129,7 +129,7 @@ export function describeRoll(events: BoardEvent[]): LogPart[] {
         else if (e.kind === 'nose') parts.push({ t: '다음 이동 2배', k: 'move' });
         break;
       case 'noGuild':
-        parts.push({ t: '길드 세금: 길드가 없어 받지 못함', k: 'none' });
+        parts.push({ t: '길드가 없어 세금 못 받음', k: 'none' });
         break;
       default:
         break;

@@ -95,7 +95,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
     setBusyStep(step);
     setOv((o) => ({ ...o, claimed: [...o.claimed, step].sort((a, b) => a - b), claimable: Math.max(0, o.claimable - 1) }));
     optimisticAdjust(BigInt(def.diamond));
-    showHeaderToast({ title: `💎 ${n(def.diamond)} 획득!`, detail: def.title ? `보급상자 ${n(def.boxes)}개 · 한정 칭호 지급` : `보급상자 ${n(def.boxes)}개 지급` });
+    showHeaderToast({ title: `💎 ${n(def.diamond)} 획득!`, detail: def.title ? `보급 상자 ${n(def.boxes)}개 · 한정 칭호` : `보급 상자 ${n(def.boxes)}개` });
     const rollback = (message: string) => {
       setOv((o) => ({ ...o, claimed: o.claimed.filter((c) => c !== step), claimable: o.claimable + 1 }));
       optimisticAdjust(-BigInt(def.diamond));
@@ -153,7 +153,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
     setItemModal(null);
     setOv((o) => ({ ...o, spent: o.spent + cost, available: o.available - cost, items: o.items.map((x) => (x.code === code ? next : x)) }));
     if (sim.transcended > 0) showHeaderToast({ title: `${it.name} T${sim.level} 초월!`, detail: `초월 ${sim.transcended}단계 상승 · 오너먼트 ${n(cost)} 사용` });
-    else if (sim.acquired) showHeaderToast({ title: `${it.name} 획득!`, detail: `인벤토리에서 확인할 수 있어요 · 오너먼트 ${n(cost)} 사용` });
+    else if (sim.acquired) showHeaderToast({ title: `${it.name} 획득!`, detail: `오너먼트 ${n(cost)} 사용` });
     else showHeaderToast({ title: `${it.name} ${n(count)}개 교환!`, detail: `초월 진행 ${sim.progress}/${sim.level + 1} · 오너먼트 ${n(cost)} 사용` });
     const rollback = (message: string) => {
       // 이 장비 한 행만 되돌린다 — 그 사이 다른 장비를 교환했으면 그쪽 낙관분은 남긴다.
@@ -294,7 +294,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
         ).map((x) => {
           const need = ORNAMENT_EXCHANGE[x.kind].ornament - ov.available;
           // 버튼이 왜 눌리지 않는지 그 자리에서 알린다(2026-09-23 UX 점검): 부족분 또는 기간 종료.
-          const sub = !open ? `${x.sub} · 기간 종료` : need > 0 ? (ov.phase === 'claim' ? `오너먼트 ${n(need)}개 모자라요` : `오너먼트 ${n(need)}개 더 모으면 교환할 수 있어요`) : x.sub;
+          const sub = !open ? `${x.sub} · 기간 종료` : need > 0 ? (ov.phase === 'claim' ? `오너먼트 ${n(need)}개 모자라요` : `오너먼트 ${n(need)}개 모자라요`) : x.sub;
           return (
             <div key={x.kind} className="flex flex-col gap-1.5 rounded-xl border border-sky-200/15 bg-[#131c2e] px-3 py-2.5">
               <b className="text-[13px]">{x.title}</b>
