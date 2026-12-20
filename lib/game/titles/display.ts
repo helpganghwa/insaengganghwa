@@ -300,6 +300,8 @@ const FX_OG: Record<string, string> = {
   starwave: '#ffc62e', dragonlux: '#bfe3ff',
   // 할로윈 2026 대회 순위(2026-10-26)
   hwphantom: '#e6ebf3', hwnosferatu: '#e01f43', hwpumpkin: '#f39a2e', hwstarcandy: '#ff8fc0', hwwitch: '#a35cff',
+  // 크리스마스 2026 — WebGL·밤하늘 칭호는 공유 카드(OG)에서 대표색 단색으로.
+  xmsanta: '#ff5a68', xmsnowman: '#f4f8ff', xmchristmas: '#ffd76a', xmwinter: '#cfe6ff', xmpolaris: '#d7e2ff', xmnight: '#f4f8ff',
   // 월드보스(2026-10-11) — 잿불 팔레트 강등색
   pyreglow: '#ff9d4d', pyrevert: '#ff9d4d', ashdrift: '#b9b0a8', allianceflow: '#ff9d4d', ashgoldvault: '#e5c07b',
   // 그림자 거미 여왕(2026-11-14) — 보라·은빛 강등색

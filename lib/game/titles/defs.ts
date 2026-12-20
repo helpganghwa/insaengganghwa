@@ -5554,7 +5554,7 @@ export const TITLE_DEFS: TitleDef[] = [
   hidden: false,
   cat: "크리스마스",
   style: {
-   color: "#98aaff",
+   fx: "xmsanta",
    glow: true
   }
  },
@@ -5565,7 +5565,7 @@ export const TITLE_DEFS: TitleDef[] = [
   hidden: false,
   cat: "크리스마스",
   style: {
-   color: "#98aaff",
+   fx: "xmsnowman",
    glow: true
   }
  },
@@ -5576,7 +5576,7 @@ export const TITLE_DEFS: TitleDef[] = [
   hidden: false,
   cat: "크리스마스",
   style: {
-   color: "#98aaff",
+   fx: "xmnight",
    glow: true
   }
  },
@@ -5587,7 +5587,7 @@ export const TITLE_DEFS: TitleDef[] = [
   hidden: false,
   cat: "크리스마스",
   style: {
-   color: "#98aaff",
+   fx: "xmpolaris",
    glow: true
   }
  },
@@ -5598,7 +5598,7 @@ export const TITLE_DEFS: TitleDef[] = [
   hidden: false,
   cat: "크리스마스",
   style: {
-   color: "#98aaff",
+   fx: "xmwinter",
    glow: true
   }
  },
@@ -5609,7 +5609,7 @@ export const TITLE_DEFS: TitleDef[] = [
   hidden: false,
   cat: "크리스마스",
   style: {
-   color: "#98aaff",
+   fx: "xmchristmas",
    glow: true
   }
  },

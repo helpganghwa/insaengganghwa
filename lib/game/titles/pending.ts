@@ -38,7 +38,7 @@ export const EVENT_HOOK_CODES = new Set<string>([
   'chuseok26_moon1', 'chuseok26_moon2', 'chuseok26_moon3', 'chuseok26_flower1', 'chuseok26_flower2', 'chuseok26_flower3',
   // 할로윈(2026-10) — 순위 칭호는 정산(lib/game/halloween/contest.ts settleContest), 사탕 칭호는 도달 보상 수령(candy.ts claimCandyStep)이 지급.
   'halloween26_rank1', 'halloween26_rank2', 'halloween26_rank3', 'halloween26_candy1', 'halloween26_candy3',
-  // 크리스마스(2026-12) — 순위 칭호는 정산(lib/game/christmas/contest.ts settleContest), 오너먼트 칭호는 도달 보상 수령(ornament.ts), 보드 칭호는 25바퀴 이정표(board.ts rollBoard)가 지급.
+  // 크리스마스(2026-12) — 순위 칭호는 정산(lib/game/christmas/contest.ts settleContest), 오너먼트 칭호는 도달 보상 수령(ornament.ts), 보드 칭호는 40바퀴 이정표(board.ts rollBoard)가 지급.
   'xmas26_rank1', 'xmas26_rank2', 'xmas26_rank3', 'xmas26_orn1', 'xmas26_orn2', 'xmas26_board',
   // 소규모 업데이트 17(2026-11-04, 숨김) — 강화 순간 3종은 강화 수령(enhance/resolve.ts applyEnhancePostEffects),
   // 점령전 단신 2종은 결과 공개 뒤 공개 크론(conquest-reveal·conquest-chronicle)이 지급(titles/conquest-grants.ts). 연대기 3종은 judge 판정.

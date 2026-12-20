@@ -5,7 +5,9 @@
  * ⚠ 항상 shrink-0 — 좁은 곳에서 닉네임이 먼저 말줄임되고 칭호는 잘리지 않게(ExecutorTag 규칙 승계).
  */
 import { TITLE_BY_CODE, type TitleStyle } from '@/lib/game/titles/defs';
+import { isXmasGlFx } from '@/lib/game/titles/xmas-gl-modes';
 import { ExecutorTag } from './ExecutorTag';
+import { TitleGl } from './TitleGl';
 
 /** 파티클 — 기본 4점(위상을 넓게 흩어 동시에 1~2개만 보이게, 디자인 확정값). */
 function Particles() {
@@ -179,6 +181,61 @@ function HalloweenRankLabel({ fx, label }: { fx: string; label: string }) {
   );
 }
 
+/**
+ * 크리스마스 2026 '첫눈 오는 밤'(성탄 보드 40바퀴, 2026-12-21 확정 시안 WIN2) — 밤하늘 창 안에 눈 덮인 마을·트리,
+ * 눈송이가 내린다. CSS만 쓴다(title-fx.css .fx-xmnight). 눈송이 위치·박자는 시안 값 그대로.
+ */
+const NIGHT_SNOW: [left: number, delay: number, dur: number, big: boolean][] = [
+  [4, 0, 4.6, true], [12, -2.2, 5.4, false], [21, -1.1, 6, false], [29, -3.6, 4.8, true], [38, -0.5, 5.6, false],
+  [47, -2.9, 6.2, false], [56, -1.7, 4.6, true], [64, -4.1, 5.2, false], [73, -0.2, 5.8, false], [81, -3.2, 4.9, true],
+  [89, -1.5, 6.1, false], [96, -2.6, 5.3, false], [17, -4.6, 5.9, true], [60, -3.9, 4.7, false],
+];
+function XmasNightLabel({ label }: { label: string }) {
+  return (
+    <span className="fx fx-xmnight">
+      <span className="vil" aria-hidden>
+        <svg viewBox="0 0 100 20" preserveAspectRatio="none">
+          <path d="M0 20 L0 13 Q20 9 40 12 Q60 15 80 11 Q92 9 100 12 L100 20Z" fill="#eef4ff" opacity=".95" />
+          <g fill="#1a1630">
+            <path d="M6 14 L6 9 L10 6 L14 9 L14 14Z" />
+            <path d="M20 15 L20 11 L23 8.5 L26 11 L26 15Z" />
+            <path d="M84 15 L84 10.5 L88 7.5 L92 10.5 L92 15Z" />
+            <rect x="90" y="7.2" width="1.2" height="2.4" />
+          </g>
+          <g fill="#e8f0ff">
+            <path d="M5.4 9.2 L10 5.6 L14.6 9.2 L14 9.6 L10 6.6 L6 9.6Z" />
+            <path d="M83.4 10.7 L88 7.1 L92.6 10.7 L92 11.1 L88 8.1 L84 11.1Z" />
+          </g>
+          <g fill="#ffcf6a">
+            <rect x="9" y="10" width="2" height="2" />
+            <rect x="22.2" y="11.5" width="1.6" height="1.6" />
+            <rect x="87" y="11.2" width="2" height="2" />
+          </g>
+          <g>
+            <path d="M66 15.5 L70 5 L74 15.5Z" fill="#17603a" />
+            <path d="M66.8 12.2 L70 7.4 L73.2 12.2Z" fill="#1f7a48" />
+            <rect x="69.4" y="15.3" width="1.2" height="1.4" fill="#5a3a1e" />
+            <path d="M70 2.6 L70.6 4.1 L72.1 4.2 L70.9 5.1 L71.3 6.6 L70 5.7 L68.7 6.6 L69.1 5.1 L67.9 4.2 L69.4 4.1Z" fill="#ffd76a" />
+            <circle className="lbx" cx="68.6" cy="12.6" r=".7" fill="#ff4d5a" />
+            <circle className="lbx" style={{ animationDelay: '-.6s' }} cx="71.3" cy="10.2" r=".7" fill="#6ab8ff" />
+            <circle className="lbx" style={{ animationDelay: '-1.1s' }} cx="70.5" cy="14" r=".7" fill="#ffd76a" />
+            <circle className="lbx" style={{ animationDelay: '-.3s' }} cx="69.3" cy="8.6" r=".6" fill="#5ee08a" />
+          </g>
+          <g>
+            <path d="M40 16 L42.6 8.6 L45.2 16Z" fill="#17603a" />
+            <circle className="lbx" style={{ animationDelay: '-.9s' }} cx="42" cy="13.6" r=".6" fill="#ff4d5a" />
+            <circle className="lbx" style={{ animationDelay: '-.2s' }} cx="43.4" cy="11.6" r=".6" fill="#ffd76a" />
+          </g>
+        </svg>
+      </span>
+      {NIGHT_SNOW.map(([left, delay, dur, big], i) => (
+        <i key={i} className={big ? 'sn b' : 'sn'} style={{ left: `${left}%`, animationDelay: `${delay}s`, animationDuration: `${dur}s` }} aria-hidden />
+      ))}
+      <span className="t">{label}</span>
+    </span>
+  );
+}
+
 /** 글자 단위 분리(style.split) — 문자별 애니메이션(후원 상위 2단계 '호흡'). 공백은 nbsp로 폭 유지. */
 function SplitLabel({ label }: { label: string }) {
   return (
@@ -295,6 +352,11 @@ export function TitleTag({
       {def.style.alt ? <span className="hj" aria-hidden>{def.style.alt}</span> : null}
       <i className="orb" aria-hidden />
     </span>
+  ) : isXmasGlFx(def.style.fx) ? (
+    // 크리스마스 2026 WebGL 칭호 5종(components/TitleGl.tsx) — 정적 모드는 대표 장면 한 장.
+    <TitleGl fx={def.style.fx} label={label} still={still} />
+  ) : def.style.fx === 'xmnight' ? (
+    <XmasNightLabel label={label} />
   ) : def.style.fx && HW_RANK_FX.has(def.style.fx) ? (
     <HalloweenRankLabel fx={def.style.fx} label={label} />
   ) : def.style.fx ? (
