@@ -34,7 +34,7 @@ export type XmasCand = {
   tone: 'grand' | 'costume';
   concept: string;
   art: string;
-  batch: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+  batch: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 };
 
 const TAIL_GRAND: Record<Slot, string> = {
@@ -469,6 +469,51 @@ export const CANDIDATES: XmasCand[] = [
   { key: 'xm3_deer_antlers', nameKo: '빨간 코 순록 뿔 머리띠', set: 'reindeer', slot: 'accessory', tone: 'costume', batch: 3,
     concept: '갈색 순록 뿔 머리띠, 작은 갈색 귀, 가운데 작은 빨간 방울, 호랑가시와 금방울',
     art: "a headband with two small branching brown reindeer antlers and two little soft brown ears, a small shiny round red pompom in the middle, a sprig of holly and a tiny golden bell at the base of the antlers" },
+  { key: 'xm9_santaA_wpn1', nameKo: '선물 보따리', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 9,
+    concept: '선물 보따리',
+    art: "Santa's gift sack slung over the shoulder — a long tall red sack gathered at the top and tied with a gold rope, wrapped presents peeking out of the opening, held by the rope as a long upright shape, classic, bright red and pure white" },
+  { key: 'xm9_santaA_wpn2', nameKo: '선물 보따리', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 9,
+    concept: '선물 보따리',
+    art: "Santa's gift sack on a stick — a long wooden pole with a big red sack of presents hanging from its end, ribbon-tied gifts poking out, shown diagonally, classic, bright red and pure white" },
+  { key: 'xm9_santaA_wpn3', nameKo: '선물 보따리', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 9,
+    concept: '선물 보따리',
+    art: "a tall slim Santa gift bag — an elongated red velvet sack with a white fur cuff and a drawstring handle, a candy cane and wrapped gifts sticking out of the top, standing tall and narrow, classic, bright red and pure white" },
+  { key: 'xm9_santaA_armm1', nameKo: '산타 옷(남)', set: 'santaA', slot: 'armor', tone: 'costume', batch: 9,
+    concept: '산타 옷(남)',
+    art: "a casual men's Santa outfit — a red hooded zip-up hoodie with white fluffy trim on the hood and cuffs, a black belt with a gold buckle, comfy red jogger pants and black sneakers, classic, bright red and pure white" },
+  { key: 'xm9_santaA_armm2', nameKo: '산타 옷(남)', set: 'santaA', slot: 'armor', tone: 'costume', batch: 9,
+    concept: '산타 옷(남)',
+    art: "a casual men's Santa outfit — a short red puffer jacket with a white fur collar, a white knit sweater underneath, dark jeans and black boots, classic, bright red and pure white" },
+  { key: 'xm9_santaA_armm3', nameKo: '산타 옷(남)', set: 'santaA', slot: 'armor', tone: 'costume', batch: 9,
+    concept: '산타 옷(남)',
+    art: "a casual men's Santa outfit — a cozy red knit Christmas sweater with a white snowflake pattern band, a black belt with a gold buckle, red cargo pants and black boots, classic, bright red and pure white" },
+  { key: 'xm9_santaA_armf1', nameKo: '산타 옷(여)', set: 'santaA', slot: 'armor', tone: 'costume', batch: 9,
+    concept: '산타 옷(여)',
+    art: "a casual women's Santa outfit — a red cropped hoodie with white fluffy trim, a short red pleated skirt with a white fur hem, black tights and black ankle boots, classic, bright red and pure white" },
+  { key: 'xm9_santaA_armf2', nameKo: '산타 옷(여)', set: 'santaA', slot: 'armor', tone: 'costume', batch: 9,
+    concept: '산타 옷(여)',
+    art: "a casual women's Santa outfit — a short red puffer jacket with a white fur hood, a white knit dress, black leggings and red boots, classic, bright red and pure white" },
+  { key: 'xm9_santaA_armf3', nameKo: '산타 옷(여)', set: 'santaA', slot: 'armor', tone: 'costume', batch: 9,
+    concept: '산타 옷(여)',
+    art: "a casual women's Santa outfit — an oversized red knit sweater dress with a white snowflake band and white fur cuffs, a black belt with a gold buckle and black boots, classic, bright red and pure white" },
+  { key: 'xm9_snowA_arm1', nameKo: '눈사람 코스튬', set: 'snowA', slot: 'armor', tone: 'costume', batch: 9,
+    concept: '눈사람 코스튬',
+    art: "a cute snowman mascot costume — a big round puffy white plush body suit like a stuffed toy, three round black buttons, small stubby arms and legs, soft and chubby, pure white snow with a red and green accent" },
+  { key: 'xm9_snowA_arm2', nameKo: '눈사람 코스튬', set: 'snowA', slot: 'armor', tone: 'costume', batch: 9,
+    concept: '눈사람 코스튬',
+    art: "a cute snowman plush onesie — a soft white fluffy full-body onesie shaped like a chubby snowman, round black buttons, little twig-shaped arm patches, white mitten hands and round feet, pure white snow with a red and green accent" },
+  { key: 'xm9_snowA_arm3', nameKo: '눈사람 코스튬', set: 'snowA', slot: 'armor', tone: 'costume', batch: 9,
+    concept: '눈사람 코스튬',
+    art: "a cute snowman mascot suit — a round two-ball snowman body costume made of soft white plush, black coal buttons, a tiny red mitten on each hand, short round legs, toy-like and adorable, pure white snow with a red and green accent" },
+  { key: 'xm9_snowA_acc1', nameKo: '눈사람 목도리', set: 'snowA', slot: 'accessory', tone: 'costume', batch: 9,
+    concept: '눈사람 목도리',
+    art: "a snowman scarf — a thick chunky knitted scarf with red and green stripes and tassels on both ends, coiled loosely, cozy, pure white snow with a red and green accent" },
+  { key: 'xm9_snowA_acc2', nameKo: '눈사람 목도리', set: 'snowA', slot: 'accessory', tone: 'costume', batch: 9,
+    concept: '눈사람 목도리',
+    art: "a snowman scarf — a long soft red knitted scarf with a white snowflake pattern and white pompom tassels at the ends, wrapped in a loose loop, pure white snow with a red and green accent" },
+  { key: 'xm9_snowA_acc3', nameKo: '눈사람 목도리', set: 'snowA', slot: 'accessory', tone: 'costume', batch: 9,
+    concept: '눈사람 목도리',
+    art: "a snowman scarf — a fluffy green and white checkered knitted scarf with fringed ends and a small snowman face patch, tied in a loose knot, pure white snow with a red and green accent" },
 ];
 
 export function promptOf(c: XmasCand): string {
