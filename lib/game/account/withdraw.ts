@@ -83,6 +83,10 @@ export const WITHDRAW_PRESERVED: Record<string, string> = {
   christmas_ornament: '크리스마스 오너먼트 지갑(0263) — 원장 캐시, 이벤트 종료 뒤 일괄 정리. 순위·수령은 withdrawn_at으로 이미 제외',
   christmas_ornament_ledger: '크리스마스 오너먼트 원장(0263) — 강화 성공 적립·교환 감사 기록, 이벤트 종료 뒤 일괄 정리',
   christmas_ornament_claims: '크리스마스 오너먼트 도달 보상 수령 기록(0263) — 재가입 재수령 방지(이벤트 한정)',
+  christmas_board: '성탄 보드 말 위치·주사위·누적 보상(0264) — 이벤트 한정, 이벤트 종료 뒤 일괄 정리',
+  christmas_board_daily: '성탄 보드 하루 할 일·구매 횟수(0264) — 재가입 당일 재수령 방지(이벤트 한정)',
+  christmas_board_dice_ledger: '성탄 보드 주사위 원장(0264) — 받기·사기·굴리기 감사 기록, 이벤트 종료 뒤 일괄 정리',
+  christmas_board_rolls: '성탄 보드 굴림 기록(0264) — 보상 지급 감사 기록, 이벤트 종료 뒤 일괄 정리',
 };
 
 export async function withdrawAccount(userId: string): Promise<void> {
