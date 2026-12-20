@@ -34,7 +34,7 @@ export type XmasCand = {
   tone: 'grand' | 'costume';
   concept: string;
   art: string;
-  batch: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
+  batch: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
 };
 
 const TAIL_GRAND: Record<Slot, string> = {
@@ -632,6 +632,56 @@ export const CANDIDATES: XmasCand[] = [
   { key: 'xm13_santaA_wpn3', nameKo: '막대사탕 지팡이', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 13,
     concept: '막대사탕 지팡이',
     art: "an elegant candy cane staff: a tall polished candy cane with fine red, white and thin green spiral stripes, a gold cap ring at the base of the hook, a little gold star charm and a red velvet ribbon wrapped at the grip, clearly a held staff weapon, diagonal, finely crafted" },
+  // 14차(12-21): 산타 무기 대안 — 썰매 고삐 채찍 · 성탄 종 철퇴.
+  { key: 'xm14_santaA_whip1', nameKo: '썰매 고삐 채찍', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 14,
+    concept: '썰매 고삐 채찍',
+    art: "a sleigh-rein whip: a short red-and-gold wooden handle with a fluffy white fur cuff, a long red leather rein lash curling in a big loose S-curve, a row of large shiny gold sleigh bells strung along the lash, clearly a held whip weapon, cute and festive" },
+  { key: 'xm14_santaA_whip2', nameKo: '썰매 고삐 채찍', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 14,
+    concept: '썰매 고삐 채찍',
+    art: "a festive bell whip: a polished gold handle wrapped in green velvet with a holly sprig, a thick braided red-and-white rope lash coiling in a wide spiral, five big round gold jingle bells along the rope and a red tassel at the tip, clearly a held whip weapon, finely crafted" },
+  { key: 'xm14_santaA_whip3', nameKo: '썰매 고삐 채찍', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 14,
+    concept: '썰매 고삐 채찍',
+    art: "a reindeer-sleigh whip: an elegant ivory-and-gold handle topped with a small gold star, a long glossy crimson leather lash snaking in a graceful curve, studded with gleaming gold sleigh bells and tiny white fur pompoms, clearly a held whip weapon, cute and festive" },
+  { key: 'xm14_santaA_bell1', nameKo: '성탄 종 철퇴', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 14,
+    concept: '성탄 종 철퇴',
+    art: "a Christmas bell flail: a red-and-white striped handle wrapped with a red ribbon and a green holly sprig, a short gold chain ending in one big shiny gold church bell with a red bow on top, clearly a held flail weapon, diagonal, cute and festive" },
+  { key: 'xm14_santaA_bell2', nameKo: '성탄 종 철퇴', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 14,
+    concept: '성탄 종 철퇴',
+    art: "a jingle-bell mace: a sturdy gold-trimmed red handle with a white fur grip, topped with a huge round gold jingle bell with a slit mouth, holly leaves and red berries tied at the neck with a satin bow, clearly a held mace weapon, diagonal, cute and festive" },
+  { key: 'xm14_santaA_bell3', nameKo: '성탄 종 철퇴', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 14,
+    concept: '성탄 종 철퇴',
+    art: "an elegant bell flail: a polished dark-wood handle with gold rings and a red velvet wrap, a gold chain holding a large ornate gold bell engraved with snowflakes, a green holly sprig and a red ribbon at its crown, clearly a held flail weapon, diagonal, finely crafted" },
+  // 15차(12-21 사용자: 산타·호두까기 2세트 확정, 산타 그림이 아쉬움) — 병정 세트만큼 장식을 올린 고급판.
+  { key: 'xm15_santaA_arm1', nameKo: '산타 옷', set: 'santaA', slot: 'armor', tone: 'costume', batch: 15,
+    concept: '산타 옷',
+    art: "an elegant Santa Claus dress on its own: a rich crimson velvet dress with a fitted bodice, a thick fluffy white fur collar, fur cuffs and a wide fur hem, delicate gold embroidery of holly leaves along the hem, a wide black leather belt with an ornate gold buckle, black boots with white fur tops, finely crafted" },
+  { key: 'xm15_santaA_arm2', nameKo: '산타 옷', set: 'santaA', slot: 'armor', tone: 'costume', batch: 15,
+    concept: '산타 옷',
+    art: "a luxurious Santa coat dress on its own: a long crimson velvet coat-dress with white fur trim down the front opening and along the flared hem, a row of shiny gold buttons, gold braid on the cuffs, a black belt with a gold buckle, black boots with fur tops, finely crafted, rich and festive" },
+  { key: 'xm15_santaA_arm3', nameKo: '산타 옷', set: 'santaA', slot: 'armor', tone: 'costume', batch: 15,
+    concept: '산타 옷',
+    art: "a royal Santa outfit on its own: a crimson velvet tunic dress with a white fur capelet over the shoulders fastened by a gold holly brooch, white fur cuffs and hem, gold filigree trim, a black belt with a gold buckle, black boots with white fur tops, finely crafted" },
+  { key: 'xm15_santaA_arm4', nameKo: '산타 옷', set: 'santaA', slot: 'armor', tone: 'costume', batch: 15,
+    concept: '산타 옷',
+    art: "a festive Santa uniform on its own: a fitted crimson velvet jacket-dress with a big fluffy white fur collar, white fur cuffs and hem, gold snowflake embroidery on the chest, three gold bell buttons, a wide black belt with a large gold buckle, black boots with fur tops, finely crafted" },
+  { key: 'xm15_santaA_hat1', nameKo: '산타 모자', set: 'santaA', slot: 'accessory', tone: 'costume', batch: 15,
+    concept: '산타 모자',
+    art: "an elegant Santa hat on its own: a rich crimson velvet Santa hat with a thick plush white fur brim, a long drooping tip ending in a big fluffy white pompom, a small gold bell and a green holly sprig with red berries pinned on the brim, finely crafted" },
+  { key: 'xm15_santaA_hat2', nameKo: '산타 모자', set: 'santaA', slot: 'accessory', tone: 'costume', batch: 15,
+    concept: '산타 모자',
+    art: "a luxurious Santa hat on its own: a crimson velvet Santa hat with a thick white fur brim edged with a thin gold braid, delicate gold snowflake embroidery on the hat, a long curling tip ending in a fluffy white pompom, finely crafted" },
+  { key: 'xm15_santaA_hat3', nameKo: '산타 모자', set: 'santaA', slot: 'accessory', tone: 'costume', batch: 15,
+    concept: '산타 모자',
+    art: "a festive Santa hat on its own: a deep red velvet Santa hat with a plush white fur brim, a gold star charm on the front of the brim, a long floppy tip with a round white fur pompom and a tiny gold jingle bell, finely crafted, rich and cozy" },
+  { key: 'xm15_santaA_hat4', nameKo: '산타 모자', set: 'santaA', slot: 'accessory', tone: 'costume', batch: 15,
+    concept: '산타 모자',
+    art: "a royal Santa hat on its own: a crimson velvet Santa hat with a wide white fur brim, a red satin ribbon bow with holly leaves and red berries on one side, gold trim along the brim, a long drooping tip with a big white pompom, finely crafted" },
+  { key: 'xm15_santaA_sack1', nameKo: '선물 보따리', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 15,
+    concept: '선물 보따리',
+    art: "a grand Santa gift sack: a big plump crimson velvet sack held by its gathered neck, tied with a thick gold rope and a red bow, gold embroidered snowflakes on the cloth, wrapped presents with gold ribbons peeking out of the top, finely crafted" },
+  { key: 'xm15_santaA_sack2', nameKo: '선물 보따리', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 15,
+    concept: '선물 보따리',
+    art: "an elegant Santa gift sack: a large rich red sack with a white fur band around the neck, cinched with a gold cord and a small gold bell, a green holly sprig tied on, two wrapped presents and a candy cane peeking out of the top, finely crafted" },
 ];
 
 export function promptOf(c: XmasCand): string {

@@ -36,6 +36,12 @@ export const WORN: Record<string, string> = {
     'a classic red Santa hat worn on the head with a thick fluffy white fur brim and a long floppy tip ending in a round white pompom drooping to the side',
   xmtest_santa_hatbeard:
     'a classic Santa costume set worn on the head and face: a red Santa hat with a thick fluffy white fur brim and a long floppy tip ending in a round white pompom drooping to the side, together with a big fluffy white Santa beard and a curled white moustache covering the chin and jaw, the full round beard reaching down onto the chest',
+  xmtest_santa_whip:
+    'a sleigh-rein whip: a short dark-red wooden handle with ornate gold fittings and a fluffy white fur cuff, a long glossy red leather lash curling through the air in a big loose S-curve, a row of large shiny gold sleigh bells strung along the whole lash',
+  xmtest_santa_flail:
+    'a Christmas bell flail: a red-and-white striped candy-cane handle wrapped with a red ribbon and green holly sprigs with red berries, a short gold chain hanging from the top ending in one big shiny gold bell crowned with a red satin bow',
+  xmtest_santa_mace:
+    'a jingle-bell mace: a red handle with gold rings and a thick white fur grip, topped with a huge round gold jingle bell with a slit mouth, holly leaves, red berries and a red satin bow tied at its neck',
   xm8_snowA_wpn:
     'a crooked brown tree-branch staff with little twigs at the top dusted with snow, a red-and-green striped knit scarf tied around the upper shaft and a tiny red mitten hanging from a twig',
   // 2차(12-21): 1차는 '흰 점프슈트'로 나왔다(compose가 몸을 날씬하게 맞춤) — 둥근 눈덩이 몸통을 형태로 못 박는다.
@@ -66,6 +72,8 @@ const BRANCH = 'xm8_snowA_wpn', SNOW_SUIT = 'xm11_snowA_arm3', SCARF = 'xm9_snow
 const NUT_W = 'xm7_nut1_wpn', NUT_W2 = 'xmtest_nut1_saber', NUT_A = 'xm7_nut1_arm', NUT_C = 'xm7_nut1_acc';
 // 3차(12-21): 산타 모자 + 산타 수염 — 모자 그림은 그대로 두고 착용 설명으로만 수염을 더해 본다.
 const HAT_BEARD = 'xmtest_santa_hatbeard';
+// 4차(12-21): 산타 무기 대안 — 키 접미사(whip·flail·mace)로 무기 종류 앵커를 재현한다.
+const WHIP = 'xmtest_santa_whip', BELLF = 'xmtest_santa_flail', BELLM = 'xmtest_santa_mace';
 const KW = 'kingdom_ribbon_rapier', KA = 'kingdom_azure_outfit', KC = 'kingdom_regalia_crown';
 const both = (c: Omit<Combo, 'gender'>, times = 1): Combo[] =>
   Array.from({ length: times }, () => [{ gender: 'male' as const, ...c }, { gender: 'female' as const, ...c }]).flat();
@@ -99,10 +107,14 @@ export const COMBOS: Combo[] = [
   ...both({ weapon: CANDY, armor: SANTA_F, accessory: HAT_BEARD, note: '3차 산타 모자+수염: 막대사탕 지팡이' }, 2),
   ...both({ weapon: SACK, armor: SANTA_F, accessory: HAT_BEARD, note: '3차 산타 모자+수염: 보따리' }, 2),
   ...both({ weapon: KW, armor: KA, accessory: HAT_BEARD, note: '3차 산타 모자+수염: 기존 검·기사복' }),
+  // 4차 — 산타 무기 대안
+  ...both({ weapon: WHIP, armor: SANTA_F, accessory: SANTA_HAT, note: '4차 산타 무기: 썰매 고삐 채찍' }, 2),
+  ...both({ weapon: BELLF, armor: SANTA_F, accessory: SANTA_HAT, note: '4차 산타 무기: 성탄 종 철퇴(사슬)' }, 2),
+  ...both({ weapon: BELLM, armor: SANTA_F, accessory: SANTA_HAT, note: '4차 산타 무기: 성탄 종 철퇴(방울 머리)' }, 2),
 ];
 
 /** 본 구현 때 weapon-kind BY_KEY에 넣을 종류 앵커를 시험에서 재현 — 접미사(saber)로 같은 효과를 낸다. */
-const ALIAS: Record<string, string> = { [NUT_W2]: NUT_W, [HAT_BEARD]: SANTA_HAT };
+const ALIAS: Record<string, string> = { [NUT_W2]: NUT_W, [HAT_BEARD]: SANTA_HAT, [WHIP]: 'xm14_santaA_whip1', [BELLF]: 'xm14_santaA_bell1', [BELLM]: 'xm14_santaA_bell2' };
 
 /** 쓰이는 후보만 이 프로세스의 카탈로그·스프라이트 표에 더한다(파일·DB 변경 없음). */
 function injectCandidates(): void {

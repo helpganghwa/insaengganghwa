@@ -135,6 +135,8 @@ const BY_SUFFIX: Record<string, WeaponKind> = {
   scythe: { noun: 'scythe (a polearm)' },
   warhammer: { noun: 'warhammer' },
   mace: { noun: 'mace' },
+  flail: { noun: 'flail (a weight swinging on a short chain from a handle)' },
+  whip: { noun: 'whip (a handle with a long flexible lash)' },
   wand: { noun: 'wand (a short magic rod)' },
   staff: { noun: 'staff (a long magic rod)' },
   bow: { noun: 'archery bow', ranged: true },
