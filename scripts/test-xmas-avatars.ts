@@ -34,6 +34,8 @@ export const WORN: Record<string, string> = {
     "a women's Santa costume: a red fitted dress with a fluffy white fur collar, white fur cuffs and a wide white fur hem on the flared skirt, a black belt with a gold buckle at the waist, black tights and black boots with white fur tops",
   xm8_santaA_acc:
     'a classic red Santa hat worn on the head with a thick fluffy white fur brim and a long floppy tip ending in a round white pompom drooping to the side',
+  xmtest_santa_hatbeard:
+    'a classic Santa costume set worn on the head and face: a red Santa hat with a thick fluffy white fur brim and a long floppy tip ending in a round white pompom drooping to the side, together with a big fluffy white Santa beard and a curled white moustache covering the chin and jaw, the full round beard reaching down onto the chest',
   xm8_snowA_wpn:
     'a crooked brown tree-branch staff with little twigs at the top dusted with snow, a red-and-green striped knit scarf tied around the upper shaft and a tiny red mitten hanging from a twig',
   // 2차(12-21): 1차는 '흰 점프슈트'로 나왔다(compose가 몸을 날씬하게 맞춤) — 둥근 눈덩이 몸통을 형태로 못 박는다.
@@ -62,6 +64,8 @@ type Combo = { gender: 'male' | 'female'; weapon: string; armor: string; accesso
 const CANDY = 'xm13_santaA_wpn1', SACK = 'xm10_santaA_wpn1', SANTA_F = 'xm8_santaA_armf', SANTA_HAT = 'xm8_santaA_acc';
 const BRANCH = 'xm8_snowA_wpn', SNOW_SUIT = 'xm11_snowA_arm3', SCARF = 'xm9_snowA_acc3', KNIT = 'xm8_snowA_acc';
 const NUT_W = 'xm7_nut1_wpn', NUT_W2 = 'xmtest_nut1_saber', NUT_A = 'xm7_nut1_arm', NUT_C = 'xm7_nut1_acc';
+// 3차(12-21): 산타 모자 + 산타 수염 — 모자 그림은 그대로 두고 착용 설명으로만 수염을 더해 본다.
+const HAT_BEARD = 'xmtest_santa_hatbeard';
 const KW = 'kingdom_ribbon_rapier', KA = 'kingdom_azure_outfit', KC = 'kingdom_regalia_crown';
 const both = (c: Omit<Combo, 'gender'>, times = 1): Combo[] =>
   Array.from({ length: times }, () => [{ gender: 'male' as const, ...c }, { gender: 'female' as const, ...c }]).flat();
@@ -91,10 +95,14 @@ export const COMBOS: Combo[] = [
   // 2차 — 남자 산타 바지 차림
   ...Array.from({ length: 3 }, () => ({ gender: 'male' as const, weapon: CANDY, armor: SANTA_F, accessory: SANTA_HAT, note: '2차 남자 산타: 막대사탕 지팡이' })),
   ...Array.from({ length: 3 }, () => ({ gender: 'male' as const, weapon: SACK, armor: SANTA_F, accessory: SANTA_HAT, note: '2차 남자 산타: 보따리' })),
+  // 3차 — 산타 모자 + 수염
+  ...both({ weapon: CANDY, armor: SANTA_F, accessory: HAT_BEARD, note: '3차 산타 모자+수염: 막대사탕 지팡이' }, 2),
+  ...both({ weapon: SACK, armor: SANTA_F, accessory: HAT_BEARD, note: '3차 산타 모자+수염: 보따리' }, 2),
+  ...both({ weapon: KW, armor: KA, accessory: HAT_BEARD, note: '3차 산타 모자+수염: 기존 검·기사복' }),
 ];
 
 /** 본 구현 때 weapon-kind BY_KEY에 넣을 종류 앵커를 시험에서 재현 — 접미사(saber)로 같은 효과를 낸다. */
-const ALIAS: Record<string, string> = { [NUT_W2]: NUT_W };
+const ALIAS: Record<string, string> = { [NUT_W2]: NUT_W, [HAT_BEARD]: SANTA_HAT };
 
 /** 쓰이는 후보만 이 프로세스의 카탈로그·스프라이트 표에 더한다(파일·DB 변경 없음). */
 function injectCandidates(): void {
@@ -102,7 +110,7 @@ function injectCandidates(): void {
   for (const [alias, src] of Object.entries(ALIAS)) {
     const c = CANDIDATES.find((x) => x.key === src);
     if (!used.has(alias) || !c || CATALOG_ITEMS.some((x) => x.key === alias)) continue;
-    (CATALOG_ITEMS as CatalogItem[]).push({ key: alias, slot: c.slot, nameKo: c.nameKo, region: '일반', lore: '', art: c.art, wornDesc: WORN[src] } as CatalogItem);
+    (CATALOG_ITEMS as CatalogItem[]).push({ key: alias, slot: c.slot, nameKo: c.nameKo, region: '일반', lore: '', art: c.art, wornDesc: WORN[alias] ?? WORN[src] } as CatalogItem);
     SPRITE_MANIFEST[alias] = `/sprites/xmas-cand/${src}.png`;
   }
   for (const c of CANDIDATES) {
