@@ -86,7 +86,7 @@
 
 ### 8.3 주사위 얻기
 
-- 무료(하루): 접속 1 · 레이드 공격 1 · 파견 보내기 1 · 대난투 참가 1 · 무한의 탑 도전 1. 달성은 그날(KST) 기록(`raid_attacks`·`expeditions`·`melee_participants`·`tower_battles`)에서 판정하고, 받기는 보드 화면의 얻기 팝업에서 한다.
+- 무료(하루): 접속 1 · 레이드 공격 1 · 파견 보내기 1 · 강화 성공 1 · 무한의 탑 도전 1. 달성은 그날(KST) 기록(`raid_attacks`·`expeditions`·`christmas_ornament_ledger`의 earn·`tower_battles`)에서 판정하고, 받기는 보드 화면의 얻기 팝업에서 한다.
 - 보급 주사위: 12/24 · 25 · 26 저녁 8시 보급 우편에 5개씩 담는다(우편 payload `xmasDice`, 수령은 `grantMailDice`). 우편이 남아 있는 동안 언제 받아도 되지만, 적립 마감(12/31 23:59) 뒤에 받으면 주사위는 들어가지 않고 💎·📦만 받는다. 원장 ref `mail:<우편 id>`로 우편당 한 번.
 - 구매(하루 각 5개): 대난투 포인트 3 · 4 · 5 · 7 · 10pt(그날 산 순서), 마일리지는 그 10배. 오너먼트 500개 = 1개. 💎 300 · 400 · 500 · 700 · 1,000(그날 산 순서, 12-18).
 - 주사위 원장 `christmas_board_dice_ledger`(reason task·mail·buy_point·buy_mileage·buy_orn·tile·roll), 지갑은 `christmas_board.dice` 캐시.

@@ -121,12 +121,12 @@ export const BOARD_MILESTONES: readonly { lap: number; diamond?: number; boxes?:
 ];
 
 /** 오늘의 할 일 — 각 하루 1개. 판정은 오늘(KST) 기록에서 파생한다(board.ts). */
-export type BoardDailyTask = 'login' | 'raid' | 'expedition' | 'melee' | 'tower';
+export type BoardDailyTask = 'login' | 'raid' | 'expedition' | 'enhance' | 'tower';
 export const BOARD_DAILY_TASKS: readonly { task: BoardDailyTask; label: string; dice: number }[] = [
   { task: 'login', label: '오늘 접속', dice: 1 },
   { task: 'raid', label: '레이드 공격', dice: 1 },
   { task: 'expedition', label: '파견 보내기', dice: 1 },
-  { task: 'melee', label: '대난투 참가', dice: 1 },
+  { task: 'enhance', label: '강화 성공', dice: 1 },
   { task: 'tower', label: '무한의 탑 도전', dice: 1 },
 ];
 

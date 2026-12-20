@@ -746,19 +746,30 @@ function NoGuildPopup({ onClose }: { onClose: () => void }) {
   );
 }
 
+const CANDY_STRIPE = { background: 'repeating-linear-gradient(135deg,#c8281e 0 8px,#fff6e6 8px 16px)' } as const;
+
 /** 받은 보상 — 명세서형(12-21 시안 R1): 양피지 위에 내 💎·📦 두 줄, 길드원 세금을 점선으로 잇고 맨 아래 합계. */
 function TotalPopup({ ov, onClose }: { ov: BoardOverview; onClose: () => void }) {
   const g = ov.guild;
   const big = (label: string, value: string) => (
-    <div className="mt-2 flex items-baseline justify-between border-b-2 border-[#4a3220] pb-1 first:mt-0">
+    <div className="mt-2 flex items-baseline justify-between border-b-2 border-[#7a1f16] pb-1 first:mt-0">
       <span className="text-[12px] font-bold">{label}</span>
       <b className="text-[22px] font-black tabular-nums">{value}</b>
     </div>
   );
   return (
     <ModalShell onClose={onClose} label="받은 보상">
-      {/* 내용 영역 전체가 명세서(12-21: 카드 패딩으로 초록 바탕이 비치던 것 제거). */}
-      <ModalLayout bodyClass="border border-[#d9b45a]/40 bg-[#f3e8cf] text-[#4a3220] shadow-[inset_0_2px_0_rgba(0,0,0,0.08)]" title="받은 보상" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[480px]">
+      {/* 내용 영역 전체가 명세서, 위아래 사탕 지팡이 띠·호랑가시(12-21 시안 X1). */}
+      <ModalLayout bodyClass="relative overflow-hidden border-2 border-[#c8281e] bg-[#f3e8cf] !pt-6 !pb-6 text-[#4a3220]" title="받은 보상" footer={<CloseFooter onClose={onClose} />} maxBodyClass="max-h-[480px]">
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-2" style={CANDY_STRIPE} />
+        <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-2" style={CANDY_STRIPE} />
+        <svg aria-hidden viewBox="0 0 40 28" className="pointer-events-none absolute right-2 top-2.5 h-6 w-9">
+          <path d="M20 14 C12 4 4 6 2 12 C6 11 8 14 6 18 C11 15 15 18 20 14Z" fill="#1f7a3e" />
+          <path d="M20 14 C28 4 36 6 38 12 C34 11 32 14 34 18 C29 15 25 18 20 14Z" fill="#2a8f4a" />
+          <circle cx="17" cy="16" r="3.2" fill="#d22a1f" />
+          <circle cx="23" cy="16" r="3.2" fill="#e0372b" />
+          <circle cx="20" cy="11.5" r="3.2" fill="#c41f16" />
+        </svg>
         <div>
           {big('다이아', `💎 ${n(ov.totals.gem)}`)}
           {big('보급 상자', `📦 ${n(ov.totals.box)}`)}
@@ -779,7 +790,7 @@ function TotalPopup({ ov, onClose }: { ov: BoardOverview; onClose: () => void })
                   </div>
                 ))}
               </div>
-              <div className="mt-2 flex justify-between border-t-2 border-double border-[#4a3220] pt-1.5 text-[12.5px] font-black">
+              <div className="mt-2 flex justify-between border-t-2 border-double border-[#7a1f16] pt-1.5 text-[12.5px] font-black">
                 <span>합계</span>
                 <span className="tabular-nums">
                   💎 {n(g.total)} · 📦 {n(g.totalBox)}

@@ -84,17 +84,17 @@ async function ensureDaily(dbx: Dbx, userId: string, serverId: number, day: stri
 /** 오늘(KST) 할 일 달성 여부 — 기록에서 파생(훅 없음). 접속은 늘 참. */
 async function taskDone(dbx: Dbx, userId: string, serverId: number, at: Date): Promise<Record<BoardDailyTask, boolean>> {
   const from = kstStartOfDay(at).toISOString();
-  const day = kstDateString(at);
   const [r] = (await dbx.execute(sql`
     select
       exists(select 1 from raid_attacks a join raids r on r.id = a.raid_id
               where a.user_id = ${userId}::uuid and r.server_id = ${serverId} and a.created_at >= ${from}) raid,
       exists(select 1 from expeditions e where e.user_id = ${userId}::uuid and e.server_id = ${serverId} and e.started_at >= ${from}) expedition,
-      exists(select 1 from melee_participants p join melee_battles b on b.id = p.battle_id
-              where p.user_id = ${userId}::uuid and b.server_id = ${serverId} and b.battle_date = ${day}::date) melee,
+      -- 강화 성공 = 오늘 오너먼트 적립(강화 성공 수령 때만 쌓인다, ornament.ts accrueOrnament). 12-21 대난투 참가에서 바꿈.
+      exists(select 1 from christmas_ornament_ledger l
+              where l.user_id = ${userId}::uuid and l.server_id = ${serverId} and l.kind = 'earn' and l.created_at >= ${from}) enhance,
       exists(select 1 from tower_battles t where t.user_id = ${userId}::uuid and t.server_id = ${serverId} and t.created_at >= ${from}) tower
-  `)) as unknown as { raid: boolean; expedition: boolean; melee: boolean; tower: boolean }[];
-  return { login: true, raid: !!r?.raid, expedition: !!r?.expedition, melee: !!r?.melee, tower: !!r?.tower };
+  `)) as unknown as { raid: boolean; expedition: boolean; enhance: boolean; tower: boolean }[];
+  return { login: true, raid: !!r?.raid, expedition: !!r?.expedition, enhance: !!r?.enhance, tower: !!r?.tower };
 }
 
 /** 화면용 요약. */
