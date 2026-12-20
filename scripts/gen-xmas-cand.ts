@@ -34,7 +34,7 @@ export type XmasCand = {
   tone: 'grand' | 'costume';
   concept: string;
   art: string;
-  batch: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
+  batch: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13;
 };
 
 const TAIL_GRAND: Record<Slot, string> = {
@@ -622,6 +622,16 @@ export const CANDIDATES: XmasCand[] = [
   { key: 'xm12_snowA_arm3', nameKo: '눈사람 코스튬', set: 'snowA', slot: 'armor', tone: 'costume', batch: 12,
     concept: '눈사람 코스튬',
     art: "a cute snowman kigurumi on its own: a fluffy white one-piece suit with a soft packed-snow texture, two big round black coal buttons, tiny sparkling snowflakes stuck to the fabric, white mitten paws and stubby round feet, soft and cuddly" },
+  // 13차(12-21 사용자 메모): 선물 보따리 → 막대사탕 지팡이.
+  { key: 'xm13_santaA_wpn1', nameKo: '막대사탕 지팡이', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 13,
+    concept: '막대사탕 지팡이',
+    art: "a candy cane staff: a long glossy candy cane with a hooked top, twisted red-and-white stripes, a red satin bow and a small green holly sprig tied below the hook, a tiny gold bell hanging from the bow, clearly a held staff weapon, diagonal, cute and festive" },
+  { key: 'xm13_santaA_wpn2', nameKo: '막대사탕 지팡이', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 13,
+    concept: '막대사탕 지팡이',
+    art: "a lollipop staff: a slim red-and-white striped candy stick topped with a big round swirl lollipop in red, white and green, a white ribbon bow under the lollipop, glossy sugar shine, clearly a held staff weapon, diagonal, cute and festive" },
+  { key: 'xm13_santaA_wpn3', nameKo: '막대사탕 지팡이', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 13,
+    concept: '막대사탕 지팡이',
+    art: "an elegant candy cane staff: a tall polished candy cane with fine red, white and thin green spiral stripes, a gold cap ring at the base of the hook, a little gold star charm and a red velvet ribbon wrapped at the grip, clearly a held staff weapon, diagonal, finely crafted" },
 ];
 
 export function promptOf(c: XmasCand): string {
