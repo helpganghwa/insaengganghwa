@@ -657,7 +657,7 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
       {popup === 'tot' && <TotalPopup ov={ov} onClose={() => setPopup(null)} />}
       {popup === 'get' && <GetPopup ov={ov} busy={getBusy} live={live} onClaim={claim} onBuy={buy} onClose={() => setPopup(null)} />}
       {popup === 'log' && <LogPopup rows={rows} onClose={() => setPopup(null)} />}
-      {popup === 'guide' && <TileGuidePopup kind={guideKind} sock={sock} onClose={() => setPopup(null)} />}
+      {popup === 'guide' && <TileGuidePopup kind={guideKind} sock={sock} lap={lap} onClose={() => setPopup(null)} />}
       {popup === 'mile' && <MilePopup lap={lap} onClose={() => setPopup(null)} />}
       {summary && <SummaryPopup times={summary.times} r={summary.r} onClose={() => setSummary(null)} />}
     </div>
@@ -987,11 +987,11 @@ function LogPopup({ rows, onClose }: { rows: LogRow[]; onClose: () => void }) {
 /** 칸 종류 안내(12-21: 칸을 누르면 토스트 대신 이 팝업) — 누른 칸 종류를 맨 위에 강조, 나머지는 보드에 나오는 순서. */
 const GUIDE_KINDS: BoardTile['kind'][] = BOARD_TILES.map((t) => t.kind).filter((k, i, a) => a.indexOf(k) === i);
 
-function guideText(kind: BoardTile['kind'], sock: number): { title: string; detail: string } {
+function guideText(kind: BoardTile['kind'], sock: number, lap: number): { title: string; detail: string } {
   const vals = (k: 'gem' | 'box') => [...new Set(BOARD_TILES.filter((t) => t.kind === k).map((t) => t.value!))].sort((x, y) => x - y).map(n).join(' · ');
   switch (kind) {
     case 'start':
-      return { title: '출발', detail: `지날 때마다 완주 보상을 받아요. 첫 바퀴 💎 ${n(boardLapGem(1))}, 한 바퀴 더 돌 때마다 ${n(boardLapGem(2) - boardLapGem(1))}씩 늘어요` };
+      return { title: '출발', detail: `지날 때마다 완주 보상을 받아요. 첫 바퀴 💎 ${n(boardLapGem(1))}, 한 바퀴 더 돌 때마다 ${n(boardLapGem(2) - boardLapGem(1))}씩 늘어요. 지금 완주하면(${lap + 1}바퀴째) 💎 ${n(boardLapGem(lap + 1))}` };
     case 'gem':
       return { title: `💎 ${vals('gem')}`, detail: '멈추면 칸에 적힌 만큼 다이아를 받아요' };
     case 'box':
@@ -1003,7 +1003,7 @@ function guideText(kind: BoardTile['kind'], sock: number): { title: string; deta
   }
 }
 
-function TileGuidePopup({ kind, sock, onClose }: { kind: BoardTile['kind'] | null; sock: number; onClose: () => void }) {
+function TileGuidePopup({ kind, sock, lap, onClose }: { kind: BoardTile['kind'] | null; sock: number; lap: number; onClose: () => void }) {
   // 누른 칸 종류를 맨 위에(강조), 나머지는 보드 순서대로.
   const kinds = kind ? [kind, ...GUIDE_KINDS.filter((k) => k !== kind)] : GUIDE_KINDS;
   return (
@@ -1013,7 +1013,7 @@ function TileGuidePopup({ kind, sock, onClose }: { kind: BoardTile['kind'] | nul
           {kinds.map((k) => {
             const t = BOARD_TILES.find((x) => x.kind === k)!;
             const ic = tileIcon(t);
-            const info = guideText(k, sock);
+            const info = guideText(k, sock, lap);
             const on = k === kind;
             return (
               <li

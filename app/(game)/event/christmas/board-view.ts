@@ -79,7 +79,7 @@ export function tileInfo(t: BoardTile): { title: string; detail: string } {
     case 'hill':
       return { title: '눈썰매', detail: '앞으로 3칸 미끄러져요' };
     case 'nose':
-      return { title: '순록 질주', detail: '다음 굴림은 두 배로 움직여요' };
+      return { title: '순록 질주', detail: '다음 주사위는 두 배로 이동해요' };
     case 'gift':
       return { title: '선물 고르기', detail: '상자 셋 중 하나를 골라요' };
     case 'sock':
