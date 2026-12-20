@@ -11,7 +11,7 @@ const payload = { diamond: 1000, boxes: { weapon: 10, armor: 10, accessory: 10 }
 const MAILS = [
   { at: '2026-12-24T20:00:00+09:00', title: '이브의 선물 자루', body: '산타가 하루 일찍 대장간에 들렀습니다. 선물 자루에 성탄 보드 주사위도 함께 넣어 두었습니다.' },
   { at: '2026-12-25T20:00:00+09:00', title: '메리 크리스마스', body: '성탄 밤입니다. 트리 아래 선물을 열고, 주사위를 굴려 보세요.' },
-  { at: '2026-12-26T20:00:00+09:00', title: '마지막 선물 자루', body: '산타의 마지막 보급입니다. 성탄 보드와 강화 대회는 12월 31일 자정까지 열려 있습니다.' },
+  { at: '2026-12-26T20:00:00+09:00', title: '마지막 선물 자루', body: '산타의 마지막 보급입니다. 성탄 보드와 강화 대회는 12월 31일 밤 11시 59분까지 열려 있습니다.' },
 ];
 const ro = await sql.begin('read only', async (tx) => {
   const last = await tx`select admin_id::text a from admin_scheduled_mails order by id desc limit 1`;

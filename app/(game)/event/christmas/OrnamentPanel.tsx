@@ -24,6 +24,7 @@ import { spritePath } from '@/lib/game/equipment/sprite-manifest';
 import { assetUrl } from '@/lib/asset-versions';
 
 import { claimOrnamentStepAction, exchangeOrnamentAction, exchangeOrnamentItemAction } from './actions';
+import type { OrnSig } from './orn-sync';
 
 const n = (v: number) => v.toLocaleString('ko-KR');
 
@@ -61,8 +62,14 @@ const allowedLabel = (allowed: number) => (allowed >= 100 ? '여러 개 교환 �
  * 오너먼트 세그먼트 — 누적·사용 가능 한 카드 → 도달 보상(세로 트랙) → 교환(상자·다이아 별도 버튼 + 수량 팝업) → 장비 교환(6종, 2026-10-27).
  * 수령·교환은 낙관 갱신(즉시 반영, 실패 시 롤백 — ALREADY는 서버 값으로 맞춤).
  */
-export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
+export function OrnamentPanel({ initial, ornSig, onOrnSpend }: { initial: OrnamentOverview; ornSig?: OrnSig | null; onOrnSpend?: (delta: number) => void }) {
   const [ov, setOv] = useState(initial);
+  // 성탄 보드에서 오너먼트로 주사위를 사면 남은 수를 맞춘다 — 렌더 중 상태 조정 패턴(12-21 검수).
+  const [ornSeen, setOrnSeen] = useState(ornSig?.seq ?? 0);
+  if (ornSig && ornSig.seq !== ornSeen) {
+    setOrnSeen(ornSig.seq);
+    if (ornSig.from !== 'orn') setOv((o) => ({ ...o, spent: o.spent + ornSig.delta, available: o.available - ornSig.delta }));
+  }
   const [pending, startTransition] = useTransition();
   const [busyStep, setBusyStep] = useState<number | null>(null);
   const [modal, setModal] = useState<OrnamentExchangeKind | null>(null);
@@ -122,6 +129,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
     const boxes = kind === 'box' ? ORNAMENT_EXCHANGE.box.boxes * count : 0;
     setModal(null);
     setOv((o) => ({ ...o, spent: o.spent + cost, available: o.available - cost }));
+    onOrnSpend?.(cost);
     if (diamond > 0) optimisticAdjust(BigInt(diamond));
     showHeaderToast({
       title: diamond > 0 ? `💎 ${n(diamond)} 교환!` : `📦 상자 ${n(boxes)}개 교환!`,
@@ -129,6 +137,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
     });
     const rollback = (message: string) => {
       setOv((o) => ({ ...o, spent: o.spent - cost, available: o.available + cost }));
+      onOrnSpend?.(-cost);
       if (diamond > 0) optimisticAdjust(-BigInt(diamond));
       showError(message);
     };
@@ -152,12 +161,14 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
     const next: OrnamentItemState = { ...it, owned: true, level: sim.level, progress: sim.progress, allowed: allowedItemCopies(ov.maxTranscend, { level: sim.level, progress: sim.progress }) };
     setItemModal(null);
     setOv((o) => ({ ...o, spent: o.spent + cost, available: o.available - cost, items: o.items.map((x) => (x.code === code ? next : x)) }));
+    onOrnSpend?.(cost);
     if (sim.transcended > 0) showHeaderToast({ title: `${it.name} T${sim.level} 초월!`, detail: `초월 ${sim.transcended}단계 상승 · 오너먼트 ${n(cost)} 사용` });
     else if (sim.acquired) showHeaderToast({ title: `${it.name} 획득!`, detail: `오너먼트 ${n(cost)} 사용` });
     else showHeaderToast({ title: `${it.name} ${n(count)}개 교환!`, detail: `초월 진행 ${sim.progress}/${sim.level + 1} · 오너먼트 ${n(cost)} 사용` });
     const rollback = (message: string) => {
       // 이 장비 한 행만 되돌린다 — 그 사이 다른 장비를 교환했으면 그쪽 낙관분은 남긴다.
       setOv((o) => ({ ...o, spent: o.spent - cost, available: o.available + cost, items: o.items.map((x) => (x.code === code ? prevItem : x)) }));
+      onOrnSpend?.(-cost);
       showError(message);
     };
     const mySeq = ++reqSeq.current;
@@ -252,7 +263,7 @@ export function OrnamentPanel({ initial }: { initial: OrnamentOverview }) {
                 <span className="truncate">
                   💎{n(l.diamond)} · 📦{l.boxes}
                 </span>
-                {/* 6만·15만 단계는 한정 칭호도 함께(이름·이펙트 미정) — 순위 보상표처럼 실제 칭호로 미리보기(2026-10-27). */}
+                {/* 6만·15만 단계는 한정 칭호도 함께(산타클로스·SNOWMAN) — 순위 보상표처럼 실제 칭호로 미리보기(2026-10-27). */}
                 {l.title ? (
                   <span className="shrink-0 text-[11px]">
                     <TitleTag code={l.title} />

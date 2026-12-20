@@ -160,7 +160,7 @@ describe.skipIf(skip)('성탄 보드 통합(롤백 tx)', () => {
       expect(await getWalletDiamond(tx, TEST_USER_ID, SERVER_ID)).toBe(10000n - 2600n);
       expect(await code(buyBoardDice(TEST_USER_ID, SERVER_ID, { kind: 'gem', key: 'k-gem-0200' }, IN, tx))).toBe('MAX_REACHED');
     });
-  });
+  }, 20_000); // 스테이징 DB 왕복이 많아 5초를 넘기곤 한다(12-21).
 
   it('적립 마감 뒤에는 굴리기·받기·사기 모두 CLOSED', async () => {
     await inRollback(async (tx) => {

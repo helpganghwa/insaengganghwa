@@ -15,3 +15,5 @@ public/simulation
 public/sprites/halloween-cand
 public/sprites/halloween-ui
 public/sprites/anim3-alt
+# 크리스마스 2026 후보 자산(2026-12-21) — 채택본은 weapon/armor/accessory로 옮기고 이 폴더는 리뷰용(런타임 참조 0)
+public/sprites/xmas-cand

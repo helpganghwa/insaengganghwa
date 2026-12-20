@@ -16,6 +16,7 @@ import { BoardPanel } from './BoardPanel';
 
 import { RankPanel } from './RankPanel';
 import { OrnamentPanel } from './OrnamentPanel';
+import type { OrnSig } from './orn-sync';
 
 export type ChristmasTab = 'rank' | 'ornament' | 'board';
 
@@ -40,6 +41,11 @@ export function ChristmasEventClient({
   const initClaim = dice && dice.phase === 'accrue' ? dice.tasks.filter((t) => t.done && !t.claimed).length : 0;
   const [diceBadge, setDiceBadge] = useState(initClaim);
   const onDiceChange = useCallback((_d: number, c: number) => setDiceBadge(c), []);
+  // 탭을 오가도 각 패널 상태가 남도록 세 패널을 늘 붙여 두고 감추기만 한다(12-21 검수: 탭 왕복 시 보드가 처음 상태로 돌아가던 문제).
+  // 오너먼트는 보드 구매와 교환이 같은 잔액을 쓰므로 신호로 서로 맞춘다.
+  const [ornSig, setOrnSig] = useState<OrnSig | null>(null);
+  const spendFromBoard = useCallback((delta: number) => setOrnSig((s) => ({ seq: (s?.seq ?? 0) + 1, from: 'board', delta })), []);
+  const spendFromOrn = useCallback((delta: number) => setOrnSig((s) => ({ seq: (s?.seq ?? 0) + 1, from: 'orn', delta })), []);
   const [now, setNow] = useState<number | null>(null);
   const live = board.phase === 'accrue';
   useEffect(() => {
@@ -85,15 +91,19 @@ export function ChristmasEventClient({
         </div>
       </div>
       <div className="px-4">
-        {tab === 'rank' ? (
+        <div hidden={tab !== 'rank'}>
           <RankPanel board={board} />
-        ) : tab === 'ornament' ? (
-          <OrnamentPanel initial={ornament} />
-        ) : dice ? (
-          <BoardPanel initial={dice} onDiceChange={onDiceChange} />
-        ) : (
-          <p className="py-10 text-center text-sm text-zinc-500">잠시 후 다시 시도해 주세요.</p>
-        )}
+        </div>
+        <div hidden={tab !== 'ornament'}>
+          <OrnamentPanel initial={ornament} ornSig={ornSig} onOrnSpend={spendFromOrn} />
+        </div>
+        <div hidden={tab !== 'board'}>
+          {dice ? (
+            <BoardPanel initial={dice} onDiceChange={onDiceChange} ornSig={ornSig} onOrnSpend={spendFromBoard} />
+          ) : (
+            <p className="py-10 text-center text-sm text-zinc-500">잠시 후 다시 시도해 주세요.</p>
+          )}
+        </div>
       </div>
     </div>
   );

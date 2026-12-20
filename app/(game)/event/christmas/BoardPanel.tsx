@@ -33,6 +33,7 @@ import type { BoardEvent } from '@/lib/game/christmas/board-engine';
 
 import { buyBoardDiceAction, claimBoardDiceAction, rollBoardAction } from './actions';
 import s from './board.module.css';
+import type { OrnSig } from './orn-sync';
 import { BOARD_IMG, cardLabel, describeRoll, n, tileIcon, tileInfo, tileTag, type LogPart } from './board-view';
 
 /**
@@ -92,12 +93,29 @@ function LogLine({ r, wrap = false }: { r: LogRow; wrap?: boolean }) {
   );
 }
 
-export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; onDiceChange?: (dice: number, claimable: number) => void }) {
+export function BoardPanel({
+  initial,
+  onDiceChange,
+  ornSig,
+  onOrnSpend,
+}: {
+  initial: BoardOverview;
+  onDiceChange?: (dice: number, claimable: number) => void;
+  /** 오너먼트 탭에서 쓴 오너먼트 신호 — 보드의 '오너먼트로 사기' 남은 수를 맞춘다(12-21 검수). */
+  ornSig?: OrnSig | null;
+  onOrnSpend?: (delta: number) => void;
+}) {
   const { showError, showHeaderToast } = useResourceToast();
   const { optimisticAdjust } = useDiamondActions();
   const gemGate = useDiamondGate();
 
   const [ov, setOv] = useState(initial);
+  // 다른 탭(오너먼트 교환)에서 쓴 오너먼트를 반영 — 렌더 중 상태 조정 패턴(이펙트 없이).
+  const [ornSeen, setOrnSeen] = useState(ornSig?.seq ?? 0);
+  if (ornSig && ornSig.seq !== ornSeen) {
+    setOrnSeen(ornSig.seq);
+    if (ornSig.from !== 'board') setOv((o) => ({ ...o, buy: { ...o.buy, ornAvailable: o.buy.ornAvailable - ornSig.delta } }));
+  }
   const [pos, setPos] = useState(initial.state.pos);
   const [lap, setLap] = useState(initial.state.lap);
   const [sock, setSock] = useState(initial.state.sock);
@@ -132,6 +150,11 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
   const pawnRef = useRef<HTMLDivElement>(null);
   const dirRef = useRef(-1);
   const alive = useRef(true);
+  const pendingGem = useRef(0);
+  const optimisticAdjustRef = useRef(optimisticAdjust);
+  useEffect(() => {
+    optimisticAdjustRef.current = optimisticAdjust;
+  }, [optimisticAdjust]);
   const reduced = useRef(false);
 
   useEffect(() => {
@@ -139,6 +162,9 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
     reduced.current = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     return () => {
       alive.current = false;
+      // 재생 도중 화면을 떠나면 헤더 💎에 못 더한 보상을 여기서 더한다(12-21 검수).
+      if (pendingGem.current > 0) optimisticAdjustRef.current(BigInt(pendingGem.current));
+      pendingGem.current = 0;
     };
   }, []);
 
@@ -344,7 +370,8 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
     setBusy(true);
     // 낙관: 굴릴 주사위를 바로 뺀다(눈·이동·보상은 서버 난수라 응답 뒤 재생). 실패하면 되돌린다.
     setDice((d) => d - times);
-    const r = await rollBoardAction(times).catch(() => null);
+    // 서버는 배수(1·5·10)만 받고, 남은 주사위가 적으면 알아서 줄인다(12-21 검수: 3개 남았을 때 ×5가 늘 실패하던 문제).
+    const r = await rollBoardAction(mult).catch(() => null);
     if (!r || r.status !== 'success') {
       setDice((d) => d + times);
       setBusy(false);
@@ -352,13 +379,15 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
       return;
     }
     const res = r.r;
+    pendingGem.current = res.gained.gem;
     const fast = res.rolls.length > 1 || reduced.current;
     for (const row of res.rolls) {
       if (!alive.current) return;
       await playRoll(row, fast);
     }
     if (!alive.current) return;
-    if (res.gained.gem > 0) optimisticAdjust(BigInt(res.gained.gem));
+    if (pendingGem.current > 0) optimisticAdjust(BigInt(pendingGem.current));
+    pendingGem.current = 0;
     // 재생이 끝나면 서버 값으로 맞춘다(재생 중 어긋남이 있어도 여기서 정본으로).
     posRef.current = res.state.pos;
     setPos(res.state.pos);
@@ -392,7 +421,7 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
   }, [busy]);
   const claim = (task?: (typeof ov.tasks)[number]['task']) => {
     const targets = ov.tasks.filter((t) => t.done && !t.claimed && (!task || t.task === task)).map((t) => t.task);
-    if (targets.length === 0 || !live) return;
+    if (targets.length === 0 || !live || busyRef.current) return; // 굴리는 중엔 받지 않는다(재생 끝 정본이 받은 것을 덮어씀, 12-21 검수).
     const gain = ov.tasks.filter((t) => targets.includes(t.task)).reduce((a, t) => a + t.dice, 0);
     const mark = (claimed: boolean) => (o: BoardOverview): BoardOverview => ({
       ...o,
@@ -420,7 +449,7 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
 
   const [getBusy, setGetBusy] = useState(false);
   const buy = (kind: 'melee' | 'mileage' | 'orn' | 'gem') => {
-    if (getBusy || !live) return;
+    if (getBusy || !live || busyRef.current) return;
     const b = ov.buy;
     const price = kind === 'orn' ? b.ornPrice : kind === 'gem' ? b.nextGemPrice : b.nextPointPrice;
     if (price === null) return;
@@ -440,6 +469,7 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
             };
     // 같은 종류를 연달아 누를 때 다음 가격이 응답과 어긋나지 않게, 응답까지 사기 버튼만 잠깐 잠근다(화면 값은 이미 바뀜).
     setGetBusy(true);
+    if (kind === 'orn') onOrnSpend?.(b.ornPrice);
     setOv((o) => ({ ...o, buy: next, dice: o.dice + 1 }));
     setDice((d) => d + 1);
     if (kind === 'gem') optimisticAdjust(-BigInt(price));
@@ -448,6 +478,7 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
       setOv((o) => ({ ...o, buy: b, dice: o.dice - 1 }));
       setDice((d) => d - 1);
       if (kind === 'gem') optimisticAdjust(BigInt(price));
+      if (kind === 'orn') onOrnSpend?.(-b.ornPrice);
       if (msg === null) gemGate.open(price);
       else showError(msg);
     };
@@ -655,7 +686,7 @@ export function BoardPanel({ initial, onDiceChange }: { initial: BoardOverview; 
       {gemGate.modal}
       {noGuild && <NoGuildPopup onClose={noGuild} />}
       {popup === 'tot' && <TotalPopup ov={ov} onClose={() => setPopup(null)} />}
-      {popup === 'get' && <GetPopup ov={ov} busy={getBusy} live={live} onClaim={claim} onBuy={buy} onClose={() => setPopup(null)} />}
+      {popup === 'get' && <GetPopup ov={ov} busy={getBusy || busy} live={live} onClaim={claim} onBuy={buy} onClose={() => setPopup(null)} />}
       {popup === 'log' && <LogPopup rows={rows} onClose={() => setPopup(null)} />}
       {popup === 'guide' && <TileGuidePopup kind={guideKind} sock={sock} lap={lap} onClose={() => setPopup(null)} />}
       {popup === 'mile' && <MilePopup lap={lap} onClose={() => setPopup(null)} />}

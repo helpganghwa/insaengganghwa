@@ -78,7 +78,7 @@ export function nextOrnamentStep(total: number): { at: number; remain: number } 
 }
 
 // ── 크리스마스 강화 대회(순위) ──────────────────────────────────────────────
-/** 순위 칭호 3종 — POLARIS · WINTER · CHRISTMAS(2026-12-16 확정, 이펙트 미정). 변수 이름 R1·R2·R3은 코드 번호일 뿐. */
+/** 순위 칭호 3종 — 1위 CHRISTMAS · 2위 WINTER · 3위 POLARIS(2026-12-21 배정 확정). 변수 이름 R1·R2·R3은 코드 번호일 뿐. */
 const R1 = 'xmas26_rank1';
 const R2 = 'xmas26_rank2';
 const R3 = 'xmas26_rank3';
