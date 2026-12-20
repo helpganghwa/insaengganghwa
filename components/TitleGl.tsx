@@ -31,6 +31,10 @@ type Tag = {
   mode: number;
   still: boolean;
   px: number;
+  /** 캔버스 세로 기준(글자 줄 가운데까지) — 요소 높이가 바뀌면 top만 다시 맞춘다. */
+  topBase: number;
+  /** 마지막으로 맞춘 요소 높이 — 숨긴 탭 안에서 만들어지면 0이다(12-21 검수). */
+  h: number;
   tex: WebGLTexture | null;
   W: number;
   H: number;
@@ -111,7 +115,13 @@ class Renderer {
           ? new ResizeObserver((es) => {
               for (const e of es) {
                 const t = this.byEl.get(e.target);
-                if (t && parseFloat(getComputedStyle(t.el).fontSize) !== t.px) this.build(t);
+                if (!t) continue;
+                if (parseFloat(getComputedStyle(t.el).fontSize) !== t.px) this.build(t);
+                else if (t.el.offsetHeight !== t.h) {
+                  // 숨긴 탭에서 높이 0으로 만들어졌다가 보이게 된 경우 — 세로 위치만 다시 맞춘다.
+                  t.h = t.el.offsetHeight;
+                  t.cv.style.top = `${t.topBase + t.h / 2}px`;
+                }
               }
               this.kick();
             })
@@ -242,10 +252,11 @@ class Renderer {
     t.cv.style.width = `${W / dpr}px`;
     t.cv.style.height = `${H / dpr}px`;
     t.cv.style.left = `${-padX / dpr}px`;
-    t.cv.style.top = `${-(padT + lineH / 2) / dpr + el.offsetHeight / 2}px`;
+    const topBase = -(padT + lineH / 2) / dpr;
+    t.cv.style.top = `${topBase + el.offsetHeight / 2}px`;
     const lxa = new Float32Array(12);
     lx.slice(0, 12).forEach((v, i) => (lxa[i] = v));
-    Object.assign(t, { px, tex, W, H, em, box: [padX, H - gb, padX + tw, H - gt], lxa, n: Math.min(12, lx.length), drawnStill: false });
+    Object.assign(t, { px, topBase, h: el.offsetHeight, tex, W, H, em, box: [padX, H - gb, padX + tw, H - gt], lxa, n: Math.min(12, lx.length), drawnStill: false });
   }
 
   private drawTag(t: Tag, time: number) {
@@ -326,6 +337,8 @@ class Renderer {
       mode: XMAS_GL_MODE[fx],
       still,
       px: 0,
+      topBase: 0,
+      h: 0,
       tex: null,
       W: 0,
       H: 0,

@@ -191,9 +191,17 @@ export function BoardPanel({
   useLayoutEffect(() => {
     place();
   }, [place]);
+  // 탭은 hidden으로 붙어 있어 숨긴 채 처음 그려지면 칸 크기가 0이다 — 보드 크기가 바뀔 때(탭이 보일 때 포함)
+  // 말 위치와 기록 스크롤을 다시 맞춘다(12-21 검수: 순위 탭으로 들어오면 말이 안 보이던 문제).
   useEffect(() => {
-    window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
+    const el = boardRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => {
+      place();
+      if (logRef.current) logRef.current.scrollTop = 1e5;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [place]);
 
   useEffect(() => {
@@ -270,6 +278,7 @@ export function BoardPanel({
   };
 
   const hop = (fast: boolean) => {
+    if (reduced.current) return;
     pawnRef.current?.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-12px)' }, { transform: 'translateY(0)' }], { duration: fast ? 90 : 170 });
   };
 
@@ -371,8 +380,19 @@ export function BoardPanel({
     await sleep(fast ? 120 : 200);
   };
 
+  /** 받기·사기 응답 대기 수 — 그동안 굴리면 굴림 응답의 주사위 수가 그 몫을 빠뜨린 채 덮어써 모자라 보인다(12-21 검수). */
+  const pendingReq = useRef(0);
+  const [pendingN, setPendingN] = useState(0);
+  const track = <T,>(p: Promise<T>): Promise<T> => {
+    pendingReq.current += 1;
+    setPendingN(pendingReq.current);
+    return p.finally(() => {
+      pendingReq.current -= 1;
+      setPendingN(pendingReq.current);
+    });
+  };
   const roll = async () => {
-    if (busy || dice < 1 || !live) return;
+    if (busy || dice < 1 || !live || pendingReq.current > 0) return;
     const times = Math.min(mult, dice);
     setBusy(true);
     // 낙관: 굴릴 주사위를 바로 뺀다(눈·이동·보상은 서버 난수라 응답 뒤 재생). 실패하면 되돌린다.
@@ -444,7 +464,7 @@ export function BoardPanel({
       setDice((d) => d - gain);
       showError(msg);
     };
-    claimBoardDiceAction(task)
+    track(claimBoardDiceAction(task))
       .then((r) => {
         if (r.status !== 'success') return rollback(r.message);
         if (seq !== claimSeq.current || busyRef.current) return; // 더 나중 요청이나 굴리기 재생 중이면 그쪽 값이 맞춘다.
@@ -490,7 +510,7 @@ export function BoardPanel({
       else showError(msg);
     };
     const key = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-    buyBoardDiceAction(kind, key, price)
+    track(buyBoardDiceAction(kind, key, price))
       .then((r) => {
         if (r.status !== 'success') return rollback(r.code === 'INSUFFICIENT_DIAMOND' ? null : r.message);
         if (kind === 'gem' && r.spent !== price) optimisticAdjust(BigInt(price - r.spent));
@@ -674,7 +694,7 @@ export function BoardPanel({
               <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold text-white">{claimable}</span>
             )}
           </button>
-          <button type="button" onClick={roll} disabled={busy || dice < 1 || !live} className={`${s.tbtn} ${s.red} flex flex-1 flex-col items-center justify-center`}>
+          <button type="button" onClick={roll} disabled={busy || dice < 1 || !live || pendingN > 0} className={`${s.tbtn} ${s.red} flex flex-1 flex-col items-center justify-center`}>
             <b className="text-[19px] font-black leading-none">{!live ? '이벤트 종료' : mult > 1 ? `${mult}회 굴리기` : '굴리기'}</b>
             <span className="mt-1 text-[11px] font-bold opacity-85">남은 주사위 {dice}</span>
           </button>

@@ -27,7 +27,7 @@ import { christmasPhase } from './config';
 /**
  * 성탄 보드 — 조회·굴리기·주사위 받기/사기. 규칙은 board-config.ts, 엔진은 board-engine.ts(순수).
  * 모든 변경은 단일 트랜잭션: 보드 행(for update) → 지급(💎·📦·주사위·길드 곳간·칭호 — 보드에서 오너먼트는 나오지 않는다, 12-18) → 원장·기록(CLAUDE.md §3.3).
- * 잠금 순서: christmas_board → christmas_ornament → user_supply_boxes → characters(지갑) → guilds — 다른 오너먼트 경로(교환)도
+ * 잠금 순서: christmas_board → christmas_ornament → characters(지갑) → user_supply_boxes → guilds — 다른 오너먼트 경로(교환)도
  * christmas_ornament를 먼저 잡으므로 보드는 그보다 앞의 자기 행만 더 잡는다.
  */
 
@@ -411,9 +411,10 @@ export async function rollBoard(userId: string, serverId: number, times: number,
        where user_id = ${userId}::uuid and server_id = ${serverId}
     `);
 
-    if (sum.box > 0) await grantBoxes(tx, userId, serverId, sum.box);
-    // 💎 지급(characters 잠금)을 길드 잠금보다 먼저 — 세금 수금(collect.ts)이 characters → guilds 순이라 같은 순서로 맞춘다(12-21 검수: 교착 방지).
+    // 잠금 순서 characters(지갑) → user_supply_boxes → guilds — 사다리 받기(ornament.ts)·우편 받기(mailbox/claim.ts)가
+    // 지갑을 먼저 잡고, 세금 수금(collect.ts)이 characters → guilds 순이라 같은 순서로 맞춘다(12-21 검수: 교착 방지).
     if (sum.gem > 0) await walletAdd(tx, userId, serverId, sum.gem, 'christmas_board', ref);
+    if (sum.box > 0) await grantBoxes(tx, userId, serverId, sum.box);
     let guildTotal: BoardRollResult['guildTotal'] = null;
     if ((sum.tax > 0 || sum.taxBox > 0) && gm) {
       // for no key update — 월드보스 정산과 같은 잠금(길드 해산과 교착 방지, world-boss/spawn.ts).
