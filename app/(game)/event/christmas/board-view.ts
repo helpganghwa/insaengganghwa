@@ -67,7 +67,7 @@ export function tileInfo(t: BoardTile): { title: string; detail: string } {
     case 'box':
       return { title: `📦 ${n(t.value!)}`, detail: '무기·방어구·장신구 보급 상자를 하나씩 받아요' };
     case 'dice':
-      return { title: '주사위 +1', detail: '주사위를 하나 더 받아요' };
+      return { title: '주사위 +1', detail: '주사위를 하나 받아요' };
     case 'tax':
       return { title: `길드 세금 💎 ${n(BOARD_TAX.gem)}`, detail: '길드 세금으로 모여요. 길드가 없으면 받을 수 없어요' };
     case 'taxBox':

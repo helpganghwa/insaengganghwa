@@ -891,7 +891,7 @@ function guideText(kind: BoardTile['kind'], sock: number): { title: string; deta
     case 'gem':
       return { title: `💎 ${vals('gem')}`, detail: '멈추면 칸에 적힌 만큼 다이아를 받아요' };
     case 'box':
-      return { title: `📦 ${vals('box')}`, detail: '멈추면 칸에 적힌 만큼 무기·방어구·장신구 보급 상자를 똑같이 나눠 받아요' };
+      return { title: `📦 ${vals('box')}`, detail: '멈추면 칸에 적힌 만큼 보급 상자를 받아요' };
     case 'sock':
       return { title: '양말', detail: `지나갈 때마다 💎 ${BOARD_SOCK_STEP}씩 쌓이고, 딱 멈추면 다 받아요. 지금 💎 ${n(sock)}` };
     default:
