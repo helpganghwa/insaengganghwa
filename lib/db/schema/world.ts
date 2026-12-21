@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   bigserial,
   index,
   jsonb,
@@ -72,6 +73,29 @@ export const throneReigns = pgTable(
   },
   (t) => [index('throne_reigns_metric_idx').on(t.serverId, t.metric, t.startedAt)],
 );
+
+/**
+ * 왕좌의 계보 본문(0266) — 글 조각(key)마다 정본(body)과 이야기꾼 제안(proposed). 운영자가 적용해야 정본이 바뀐다.
+ * key = era:<KST 시작일> | king | throne:<왕좌> | former:<user_id> | ending.
+ */
+export const throneBookTexts = pgTable(
+  'throne_book_texts',
+  {
+    serverId: smallint('server_id').notNull(),
+    key: text('key').notNull(),
+    body: jsonb('body').$type<{ title?: string; paras: string[] }>().notNull(),
+    factsHash: text('facts_hash').notNull(),
+    source: text('source').notNull().default('code'),
+    proposed: jsonb('proposed').$type<{ title?: string; paras: string[] } | null>(),
+    proposedFactsHash: text('proposed_facts_hash'),
+    proposedAt: timestamp('proposed_at', { withTimezone: true }),
+    retired: boolean('retired').notNull().default(false),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.serverId, t.key] })],
+);
+export type ThroneBookTextRow = typeof throneBookTexts.$inferSelect;
 
 /**
  * 개인 기록 마일스톤 워터마크(0103) — 스냅샷 cron이 값 교차를 감지해 월드·길드 로그를 남긴다.
