@@ -2,6 +2,7 @@ import { and, desc, eq, gt, isNotNull, isNull, sql } from 'drizzle-orm';
 import { getActiveServerId } from '@/lib/game/servers';
 
 import { getSessionUserId } from '@/lib/auth/session';
+import { CHRISTMAS_ACCRUE_END_MS, christmasPhase } from '@/lib/game/christmas/config';
 import { db } from '@/lib/db/client';
 import { withTimeout } from '@/lib/db/with-timeout';
 import { mailbox } from '@/lib/db/schema/mailbox';
@@ -63,13 +64,22 @@ export default async function MailPage({
   const hasMore = rows.length > PAGE_SIZE;
   const pageRows = rows.slice(0, PAGE_SIZE);
 
+  // 성탄 주사위는 이벤트 기간(accrue)에 받을 때만 들어온다(board.ts) — 기간 밖에 받는/받은 우편은 주사위를 빼고 보여 준다.
+  const diceLive = christmasPhase() === 'accrue';
+  const shownPayload = (p: MailItem['payload'], claimedAt: Date | null): MailItem['payload'] => {
+    if (!p || p.xmasDice == null) return p;
+    const granted = claimedAt ? claimedAt.getTime() <= CHRISTMAS_ACCRUE_END_MS : diceLive;
+    if (granted) return p;
+    const { xmasDice: _dropped, ...rest } = p;
+    return rest;
+  };
   const items: MailItem[] = pageRows.map((r) => ({
     id: r.id.toString(),
     type: r.type,
     title: r.title || defaultTitle(r.type),
     body: r.body || '',
     senderLabel: r.senderLabel,
-    payload: r.payload as MailItem['payload'],
+    payload: shownPayload(r.payload as MailItem['payload'], r.claimedAt),
     claimedAtIso: r.claimedAt ? r.claimedAt.toISOString() : null,
     expiresAtIso: r.expiresAt.toISOString(),
     createdAtIso: r.createdAt.toISOString(),
@@ -118,7 +128,7 @@ export default async function MailPage({
             armor: Number(totalsRow.armor ?? 0),
             accessory: Number(totalsRow.accessory ?? 0),
           },
-          xmasDice: Number(totalsRow.xmas_dice ?? 0),
+          xmasDice: diceLive ? Number(totalsRow.xmas_dice ?? 0) : 0,
         }
       : null;
 
