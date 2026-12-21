@@ -81,8 +81,8 @@ export const CATALOG_V8: CatalogItem[] = [
     slot: 'accessory',
     nameKo: '깃털 병정 군모',
     region: '일반',
-    tone: '장엄',
-    lore: '높다란 검은 군모를 금 끈과 금 사슬이 두르고, 앞면에는 붉은 보석을 박은 금빛 햇살 문장이 빛난다. 꼭대기에는 흰 깃털이 곧게 솟았다. 키가 한 뼘쯤 커 보이는 덕분에, 쓰는 순간 누구든 대열의 맨 앞에 서고 싶어진다.',
+    tone: '영웅담',
+    lore: '검은 군모가 머리 위로 높이 솟고, 금 끈과 금 사슬이 그 둘레를 두 겹으로 감았다. 앞면의 금빛 햇살 문장 한가운데에 붉은 보석이 박혀 있다. 꼭대기의 흰 깃털이 흔들리면 그것이 곧 앞으로 가라는 신호다.',
     art: 'a nutcracker shako — a tall black soldier hat with a gold badge, a gold chin strap and a white feather plume, toy soldier style',
     wornDesc:
       'a tall black nutcracker shako hat worn on the head with gold rope trim and a gold chain band, a red band at the base, a gold sunburst badge with a red gem on the front and a white feather plume on top',
