@@ -4,7 +4,7 @@ import { unstable_cache, revalidateTag } from 'next/cache';
 import { and, desc, eq, inArray, isNotNull, notInArray, sql } from 'drizzle-orm';
 
 import { db } from '@/lib/db/client';
-import { worldEvents, rankingLeaders } from '@/lib/db/schema/world';
+import { worldEvents, rankingLeaders, throneReigns } from '@/lib/db/schema/world';
 import { characters } from '@/lib/db/schema/server';
 import { profiles } from '@/lib/db/schema/profiles';
 import { guilds, zones } from '@/lib/db/schema/guild';
@@ -220,6 +220,10 @@ export async function runRankingLeaders(serverId: number): Promise<number> {
       logged += 1;
     }
 
+    // 왕좌의 계보(0265) — 열린 줄의 주인이 지금 1위와 다르면 닫고 새로 연다. 교체 감지(changed)에 묶지 않고
+    // 열린 줄과 직접 비교한다 — 첫 관측·표 도입 직후·크론 누락이 있어도 다음 실행에서 스스로 맞춰진다. best-effort.
+    await syncThroneReign(serverId, metric, leader.userId).catch((e) => console.warn('[rank-leader] throne reign sync failed', e));
+
     // 저장 값은 max 지표만 고수위(high-water) 유지 — 1위 탈퇴로 현 1위 값이 내려가도 "서버
     // 역대 최고"는 남는다(다음 경신은 역대치를 넘어야 함). 나머지 지표 값은 참고용 현재값.
     const storedValue = metric === 'max' && before?.value != null && before.value > lv ? before.value : lv;
@@ -234,6 +238,20 @@ export async function runRankingLeaders(serverId: number): Promise<number> {
     }
   }
   return logged;
+}
+
+/** 왕좌 재위 줄 맞추기 — 열린 줄이 없거나 주인이 다르면 (닫고) 새 줄을 연다. 한 트랜잭션. */
+async function syncThroneReign(serverId: number, metric: string, userId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    const [open] = await tx
+      .select({ id: throneReigns.id, userId: throneReigns.userId })
+      .from(throneReigns)
+      .where(and(eq(throneReigns.serverId, serverId), eq(throneReigns.metric, metric), sql`${throneReigns.endedAt} is null`))
+      .for('update');
+    if (open?.userId === userId) return;
+    if (open) await tx.update(throneReigns).set({ endedAt: sql`now()` }).where(eq(throneReigns.id, open.id));
+    await tx.insert(throneReigns).values({ serverId, metric, userId, startedAt: sql`now()` });
+  });
 }
 
 /**

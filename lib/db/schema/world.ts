@@ -56,6 +56,24 @@ export const rankingLeaders = pgTable(
 );
 
 /**
+ * 왕좌(랭킹 1위) 재위 기록(0265) — 역사 위키 '왕좌의 계보'의 정본. 1위 교체 크론이 이전 줄을 닫고(ended_at) 새 줄을 연다.
+ * 왕좌마다 열린 줄(ended_at null)은 하나(부분 유니크). 9월 22일 이전 기록은 백필 스크립트로 채운다.
+ */
+export const throneReigns = pgTable(
+  'throne_reigns',
+  {
+    id: bigserial('id', { mode: 'bigint' }).primaryKey(),
+    serverId: smallint('server_id').notNull(),
+    metric: text('metric').notNull(),
+    userId: uuid('user_id').notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    endedAt: timestamp('ended_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('throne_reigns_metric_idx').on(t.serverId, t.metric, t.startedAt)],
+);
+
+/**
  * 개인 기록 마일스톤 워터마크(0103) — 스냅샷 cron이 값 교차를 감지해 월드·길드 로그를 남긴다.
  * 단조 증가(마지막으로 기록한 마일스톤 값) — 하락 후 재달성 재발화 없음.
  */
