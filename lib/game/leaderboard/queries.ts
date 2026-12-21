@@ -12,7 +12,7 @@ import { combatPowerFromOwned } from '@/lib/game/equipment/combat-power';
 import { getGuildBriefsByUsers } from '@/lib/game/guild/badge';
 
 /**
- * 랭킹 — BALANCE §3.3. **시즌제 없음·상시 누적·Top 100**. 읽기는 사전계산 스냅샷(leaderboard_ranks,
+ * 랭킹 — BALANCE §3.3. **시즌제 없음·상시 누적·지표마다 200위까지 노출**. 읽기는 사전계산 스냅샷(leaderboard_ranks,
  * cron이 N분마다 재계산)에서 — 유저 수와 무관하게 인덱스 조회. 무거운 전 유저 집계는 snapshot.ts(cron).
  */
 export type LeaderboardMetric = 'max' | 'sum' | 'combat' | 'raid' | 'melee' | 'tower' | 'titles';
@@ -30,7 +30,9 @@ export type LeaderboardEntry = {
   /** 길드명(미소속이면 null) — 닉네임 아래 노출용. */
   guildName?: string | null;
 };
-const TOP = 100;
+/** 지표마다 노출하는 순위 수 — 전 지표 200위(2026-12-21, 100→200). 실측: 300위까지 늘려도 지표당 쿼리는 DB 안 3ms 이하(인덱스 limit 스캔)라
+ *  비용은 거의 응답 크기·그릴 행 수뿐이고, 더보기 없이 한 번에 그리는 행 수를 감안해 200으로 정했다. */
+const TOP = 200;
 const TIMEOUT_MS = 3000;
 
 /**
@@ -171,7 +173,7 @@ export const LEADERBOARD_METRICS: LeaderboardMetric[] = ['max', 'sum', 'combat',
  * 기존(4왕복)에 비해 소폭 늘지만, 탭을 누를 때마다 발생하던 페이지 전체 재요청
  * (layout 재렌더 포함)이 사라진다(2026-07-31).
  */
-// 서버별 공통분(Top100×5 + 프로필 장식) 60s 캐시(2026-08-06) — 전 유저 동일 데이터인데
+// 서버별 공통분(지표별 Top×7 + 프로필 장식) 60s 캐시(2026-08-06) — 전 유저 동일 데이터인데
 // 매 진입 6왕복이 나갔다. RankingTop3Card의 검증된 패턴 재사용. 유저별로 남는 건 내 순위 1왕복.
 const sharedTopsCache = new Map<
   number,
@@ -192,7 +194,7 @@ async function loadSharedTops(serverId: number) {
   return entry;
 }
 
-/** 비활성 탭 미리 싣는 행 수(감사 C) — 전환은 /api/leaderboard/top이 100행을 채운다. */
+/** 비활성 탭 미리 싣는 행 수(감사 C) — 전환은 /api/leaderboard/top이 전체(TOP)를 채운다. */
 export const LEADERBOARD_PREVIEW = 20;
 
 // 순위·값은 지표별 원본을 유지하고 표시 정보만 덧입힌다(합집합 항목은 지표마다 rank가 다르다).
@@ -211,8 +213,8 @@ function decorateTop(
 export async function getLeaderboardAllPayload(
   serverId: number,
   userId: string,
-  /** 지정 시(감사 C 오버패칭) 이 지표만 100행, 나머지는 PREVIEW(20)행 — 500행 → 180행.
-   *  미지정은 종전 그대로 전 지표 100행(다른 호출처 호환). */
+  /** 지정 시(감사 C 오버패칭) 이 지표만 전체(TOP), 나머지는 PREVIEW(20)행.
+   *  미지정은 종전 그대로 전 지표 전체(다른 호출처 호환). */
   initialMetric?: LeaderboardMetric,
 ): Promise<Record<LeaderboardMetric, { top: LeaderboardEntry[]; mine: MyRankSnap }>> {
   const [{ tops, byUser }, mineAll] = await Promise.all([
@@ -231,7 +233,7 @@ export async function getLeaderboardAllPayload(
   return out;
 }
 
-/** 단일 지표 Top100 — 탭 전환 lazy 조회(/api/leaderboard/top). loadSharedTops 60s 캐시 공유. */
+/** 단일 지표 Top(TOP행) — 탭 전환 lazy 조회(/api/leaderboard/top). loadSharedTops 60s 캐시 공유. */
 export async function getLeaderboardTop(
   serverId: number,
   metric: LeaderboardMetric,

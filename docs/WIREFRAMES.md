@@ -404,7 +404,7 @@ grow `raid/page.tsx` · `RaidSlots` · `RaidSessionCard` · `[sessionId]/page.ts
 
 ## 6. 랭킹 (grow 실구조 그대로 — 시즌·등급 이미 없음)
 
-grow `leaderboard/page.tsx` · `LeaderboardTabs` · `lib/game/leaderboard/queries.ts` 이식. grow 랭킹은 **이미 시즌제·등급 개념 없음**(상시 누적·Top 100·5분 갱신) → insaengganghwa 목표(시즌제 없음, 최고/합산/전투력)와 그대로 일치. UI 충실 이식, **델타는 백엔드 수식만**.
+grow `leaderboard/page.tsx` · `LeaderboardTabs` · `lib/game/leaderboard/queries.ts` 이식. grow 랭킹은 **이미 시즌제·등급 개념 없음**(상시 누적·5분 갱신) → insaengganghwa 목표(시즌제 없음, 최고/합산/전투력)와 그대로 일치. UI 충실 이식, **델타는 백엔드 수식만**.
 
 ```
 ┌───────────────────────────────┐
@@ -417,21 +417,21 @@ grow `leaderboard/page.tsx` · `LeaderboardTabs` · `lib/game/leaderboard/querie
 │ 🥈 라면왕              +97    │  닉네임 → /u/{nickname}
 │ 🥉 …                          │
 │ #4 …                          │
-│ 5분마다 갱신 · Top 100        │
+│ 5분마다 갱신 · Top 200        │
 └───────────────────────────────┘
 ```
 
 - **3탭**: `최고 강화`(+N) · `합산 강화`(합 N) · `전투력`(⚔️ N) — grow `LeaderboardTabs` 그대로(`?tab=max|sum|combat`)
 - **내 순위 카드**: `내 {metric} 순위 #N` + 값(없으면 "아직 순위 없음")
 - **Top 리스트**: medal(🥇🥈🥉)/`#rank` · 닉네임(→ `/u/{nickname}` 공개 프로필) · 값. 본인 행 하이라이트
-- "5분마다 갱신 · Top 100" 문구 그대로
+- "5분마다 갱신" 문구 그대로, 지표마다 200위까지 노출(더보기 없음)
 - **백엔드 델타(queries.ts)**: 시즌 테이블 없음(SCHEMA — leaderboard_seasons 미존재). `최고 강화`=보유 장비 단일 최고 `enhance_level` / `합산 강화`=도감강화합(Σ catalog별 max enhance, SCHEMA §2.3) / `전투력`=총 전투력 `(착용3합)×(1+도감강화합×0.005)` (BALANCE §3.2/3.3). 등급 항 없음
 
 ### 6.1 치환 검증표 (랭킹)
 
 | grow | insaengganghwa |
 |------|----------------|
-| 탭/내순위/Top100/5분 갱신 UI | grow 그대로 (변경 없음) |
+| 탭/내순위/Top200/5분 갱신 UI | grow 그대로 (변경 없음) |
 | 시즌 리셋·시즌 보상 | 이미 없음 — 상시 누적 유지 |
 | `getTopByMaxEnhancement` | 단일 최고 `enhance_level` (등급 무관) |
 | `getTopBySumEnhancement` | 도감강화합 Σmax (SCHEMA §2.3) |

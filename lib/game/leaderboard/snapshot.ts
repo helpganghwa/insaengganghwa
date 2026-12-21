@@ -177,7 +177,7 @@ export async function rebuildLeaderboardSnapshot(
 ): Promise<Partial<Record<LeaderboardMetric, number>>> {
   const counts = {} as Partial<Record<LeaderboardMetric, number>>;
   // 정지 계정 제외(감사 2026-07-06) — 밴은 행동만 막고 장비/기록은 남으므로, 필터 없이는
-  // 어뷰저를 정지해도 Top100·마일스톤에 계속 노출된다. 활성 정지(bannedAt 있고 banUntil 미도래)를
+  // 어뷰저를 정지해도 랭킹 목록·마일스톤에 계속 노출된다. 활성 정지(bannedAt 있고 banUntil 미도래)를
   // 한 번 조회해 전 메트릭에서 뺀다(계정 정지는 전역이라 서버 무관).
   const banned = await activeBannedIds();
   for (const metric of metrics) {

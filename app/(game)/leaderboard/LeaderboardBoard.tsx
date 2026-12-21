@@ -61,7 +61,7 @@ export type LeaderboardPayloads = Record<
  */
 /**
  * 헤더(ⓘ 산정 기준 토글 포함) — infoOpen state를 이 컴포넌트가 소유(2026-08-07 렌더 감사).
- * 이전엔 ⓘ 토글마다 Top3 아트+최대 100행 목록 전체가 리렌더됐다. props(metric·mine)는
+ * 이전엔 ⓘ 토글마다 Top3 아트+최대 200행 목록 전체가 리렌더됐다. props(metric·mine)는
  * metric 전환 시에만 바뀌므로 memo가 실효.
  */
 const BoardHeader = memo(function BoardHeader({
@@ -120,7 +120,7 @@ export function LeaderboardBoard({
   userId: string;
 }) {
   const [metric, setMetric] = useState<LeaderboardMetric>(initial);
-  // 탭 lazy(감사 C) — 초기 탭 외에는 20행 미리보기만 실려 온다. 전환 시 100행을 **패칭
+  // 탭 lazy(감사 C) — 초기 탭 외에는 20행 미리보기만 실려 온다. 전환 시 전체 목록을 **패칭
   // 완료 후 전환**(빈 목록/시프트 금지 — 2026-08-20 사용자 지시). 실패 시 20행 폴백 전환.
   const [fullTops, setFullTops] = useState<Partial<Record<LeaderboardMetric, LeaderboardEntry[]>>>({});
   const pendingRef = useRef(false);
@@ -327,7 +327,7 @@ export function LeaderboardBoard({
             </section>
           )}
 
-          {/* 내 순위 줄 — Top 100 밖이면 목록에 내가 없어 "몇 등인지"를 알 수 없다. 목록 맨 아래에
+          {/* 내 순위 줄 — 노출 범위(200위) 밖이면 목록에 내가 없어 "몇 등인지"를 알 수 없다. 목록 맨 아래에
               일반 행으로 둔다(스크롤 끝에서 확인). 이전엔 sticky bottom으로 붙였는데 채팅 미니바가
               그 자리를 덮어 보이지 않았다(2026-09-02). 목록 안에 있으면 하이라이트가 이미 있으므로
               중복을 피해 내보내지 않는다(2026-08-02). */}
