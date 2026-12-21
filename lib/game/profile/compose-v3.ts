@@ -18,7 +18,7 @@ import { NO_THINKING } from '@/lib/ai/thinking';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { CATALOG_ITEMS } from '@/lib/game/equipment/catalog';
+import { CATALOG_ITEMS, type CatalogItem } from '@/lib/game/equipment/catalog';
 import { weaponKindOf } from '@/lib/game/equipment/weapon-kind';
 import { spritePath } from '@/lib/game/equipment/sprite-manifest';
 import type { ProfileGender } from './refs';
@@ -77,6 +77,24 @@ interface ResolvedItem {
   b64: string | null;
 }
 
+/** 0 이상 1 미만 — 서버 RNG(§3.1). */
+function randomUnit(): number {
+  return crypto.getRandomValues(new Uint32Array(1))[0]! / 2 ** 32;
+}
+
+/**
+ * 착용 묘사 고르기. 남성 아바타 + 남성 정본이 있으면 그것(드레스·치마의 번역 부하 제거), 없으면 wornDesc.
+ * wornDescChance가 있으면 roll < rate일 때 그 묘사로 바꾼다(산타 모자 수염 1/3).
+ */
+export function pickWornDesc(
+  it: Pick<CatalogItem, 'wornDesc' | 'wornDescMale' | 'wornDescChance' | 'art'>,
+  male: boolean,
+  roll: number,
+): string {
+  if (it.wornDescChance && roll < it.wornDescChance.rate) return it.wornDescChance.desc;
+  return (male && it.wornDescMale) || it.wornDesc || it.art || '';
+}
+
 /**
  * 카탈로그 키 → wornDesc/lore + 스프라이트 이미지. 스프라이트 부재는 텍스트로 degrade.
  * ⚠ art(스프라이트 생성 의도 프롬프트)는 compose 입력에서 제외 — 실제 생성 결과(이미지)와
@@ -99,9 +117,7 @@ function resolveItem(
       } catch {
         b64 = null; // 런타임 파일 부재 → 텍스트만으로 진행.
       }
-      // 남성 아바타 + 남성 정본이 있으면 그것을 쓴다(드레스·치마의 번역 부하 제거). 없으면 wornDesc.
-      const worn = (male && it.wornDescMale) || it.wornDesc || it.art || '';
-      return { slot, wornDesc: worn, lore: it.lore ?? '', b64 };
+      return { slot, wornDesc: pickWornDesc(it, male, randomUnit()), lore: it.lore ?? '', b64 };
     }
   }
   if (fallbackText) return { slot, wornDesc: fallbackText, lore: '', b64: null };

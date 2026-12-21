@@ -34,7 +34,7 @@ export type XmasCand = {
   tone: 'grand' | 'costume';
   concept: string;
   art: string;
-  batch: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
+  batch: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16;
 };
 
 const TAIL_GRAND: Record<Slot, string> = {
@@ -682,6 +682,34 @@ export const CANDIDATES: XmasCand[] = [
   { key: 'xm15_santaA_sack2', nameKo: '선물 보따리', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 15,
     concept: '선물 보따리',
     art: "an elegant Santa gift sack: a large rich red sack with a white fur band around the neck, cinched with a gold cord and a small gold bell, a green holly sprig tied on, two wrapped presents and a candy cane peeking out of the top, finely crafted" },
+  // 16차(12-21 사용자 확정: 보따리·산타 옷·산타 모자) — 아바타 착용 설명(WORN)은 그대로, 그림만 같은 생김새로 품질을 올린다.
+  { key: 'xm16_santaA_sack1', nameKo: '선물 보따리', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 16,
+    concept: '선물 보따리',
+    art: "a big plump red cloth Santa gift sack, held by its gathered neck, cinched with a white rope tied in a neat bow, a small green-and-gold wrapped present peeking out of the top, soft cloth folds and gentle shine, finely crafted" },
+  { key: 'xm16_santaA_sack2', nameKo: '선물 보따리', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 16,
+    concept: '선물 보따리',
+    art: "a big plump red cloth Santa gift sack, held by its gathered neck, cinched with a white rope tied in a neat bow, a small green-and-gold wrapped present peeking out of the top, soft cloth folds and gentle shine, finely crafted" },
+  { key: 'xm16_santaA_sack3', nameKo: '선물 보따리', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 16,
+    concept: '선물 보따리',
+    art: "a big plump red cloth Santa gift sack, held by its gathered neck, cinched with a white rope tied in a neat bow, a small green-and-gold wrapped present peeking out of the top, soft cloth folds and gentle shine, finely crafted" },
+  { key: 'xm16_santaA_arm1', nameKo: '산타 옷', set: 'santaA', slot: 'armor', tone: 'costume', batch: 16,
+    concept: '산타 옷',
+    art: "a women's Santa costume on its own: a red fitted dress with a fluffy white fur collar, white fur cuffs and a wide white fur hem on the flared skirt, a black belt with a gold buckle at the waist, black tights and black boots with white fur tops, soft velvet sheen, finely crafted" },
+  { key: 'xm16_santaA_arm2', nameKo: '산타 옷', set: 'santaA', slot: 'armor', tone: 'costume', batch: 16,
+    concept: '산타 옷',
+    art: "a women's Santa costume on its own: a red fitted dress with a fluffy white fur collar, white fur cuffs and a wide white fur hem on the flared skirt, a black belt with a gold buckle at the waist, black tights and black boots with white fur tops, soft velvet sheen, finely crafted" },
+  { key: 'xm16_santaA_arm3', nameKo: '산타 옷', set: 'santaA', slot: 'armor', tone: 'costume', batch: 16,
+    concept: '산타 옷',
+    art: "a women's Santa costume on its own: a red fitted dress with a fluffy white fur collar, white fur cuffs and a wide white fur hem on the flared skirt, a black belt with a gold buckle at the waist, black tights and black boots with white fur tops, soft velvet sheen, finely crafted" },
+  { key: 'xm16_santaA_hat1', nameKo: '산타 모자', set: 'santaA', slot: 'accessory', tone: 'costume', batch: 16,
+    concept: '산타 모자',
+    art: "a classic red Santa hat with a thick fluffy white fur brim and a long floppy tip ending in a round white pompom drooping to the side, soft velvet sheen and plush fur texture, finely crafted" },
+  { key: 'xm16_santaA_hat2', nameKo: '산타 모자', set: 'santaA', slot: 'accessory', tone: 'costume', batch: 16,
+    concept: '산타 모자',
+    art: "a classic red Santa hat with a thick fluffy white fur brim and a long floppy tip ending in a round white pompom drooping to the side, soft velvet sheen and plush fur texture, finely crafted" },
+  { key: 'xm16_santaA_hat3', nameKo: '산타 모자', set: 'santaA', slot: 'accessory', tone: 'costume', batch: 16,
+    concept: '산타 모자',
+    art: "a classic red Santa hat with a thick fluffy white fur brim and a long floppy tip ending in a round white pompom drooping to the side, soft velvet sheen and plush fur texture, finely crafted" },
 ];
 
 export function promptOf(c: XmasCand): string {

@@ -69,6 +69,13 @@ export interface CatalogItem {
    * 미지정 시 wornDesc + MENS 규칙으로 폴백. 여성 아바타는 항상 wornDesc를 쓴다.
    */
   wornDescMale?: string;
+  /**
+   * 가끔 붙는 착용 외형(2026-12-21 산타 모자 수염) — 아바타를 만들 때마다 서버가 rate 확률로
+   * 성별에 맞는 기본 묘사 대신 desc를 쓴다. 장비 그림엔 없는 요소를 '가끔' 더하는 연출용.
+   * desc는 결과만 묘사하고(그림과 다르다는 말 금지), 얼굴을 덮는 요소면 '의상'임을 밝혀 검수 AI가
+   * 성별을 잘못 읽지 않게 한다.
+   */
+  wornDescChance?: { rate: number; desc: string };
 }
 
 // 카탈로그 단일 source — 3차 59종 + 2차 선정 44종 + 4차 확장 17종 = 120종(슬롯당 40).
