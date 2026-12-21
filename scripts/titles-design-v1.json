@@ -887,6 +887,40 @@
     },
     "xmas26_board": {
       "fx": "xmnight"
+    },
+    "set_xm_santa": {
+      "fx": "redsweep"
+    },
+    "set_xm_nut": {
+      "fx": "royalflow"
+    },
+    "set_xm_guard": {
+      "fx": "blazecrimson"
+    },
+    "set_xm_snowpost": {
+      "fx": "iceflow"
+    },
+    "set_xm_snowlady": {
+      "fx": "frostedge"
+    },
+    "set_xm_honor": {
+      "fx": "xgparade"
+    },
+    "set_xm_ball": {
+      "fx": "silk"
+    },
+    "solo_xm_hat": {
+      "color": "#3fcf63",
+      "prefix": {
+        "text": "산타",
+        "color": "#ff3b4b"
+      }
+    },
+    "peak300_xm_sack": {
+      "fx": "xggust"
+    },
+    "peak300_xm_hat": {
+      "fx": "xgsnow"
     }
   },
   "executor": "기존 ExecutorTag 유지(구역명=지역색+집행관 인디고)",

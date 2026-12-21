@@ -6073,5 +6073,95 @@
     "cond": "개구리 탈 망토를 +200 이상으로 장착",
     "hidden": false,
     "diff": "어려움"
+  },
+  {
+    "code": "set_xm_santa",
+    "cat": "아이템 발동",
+    "kind": "영구",
+    "label": "선물 배달부",
+    "cond": "산타의 선물 자루 + 털깃 산타 드레스 + 산타 모자를 +30 이상으로 장착",
+    "hidden": false,
+    "diff": "중간"
+  },
+  {
+    "code": "set_xm_nut",
+    "cat": "아이템 발동",
+    "kind": "영구",
+    "label": "호두까기 인형",
+    "cond": "호두 깨는 군도 + 금줄 장식 병정복 + 깃털 병정 군모를 +30 이상으로 장착",
+    "hidden": false,
+    "diff": "중간"
+  },
+  {
+    "code": "set_xm_guard",
+    "cat": "아이템 발동",
+    "kind": "영구",
+    "label": "칼 든 산타",
+    "cond": "호두 깨는 군도 + 털깃 산타 드레스 + 산타 모자를 +50 이상으로 장착",
+    "hidden": false,
+    "diff": "중간"
+  },
+  {
+    "code": "set_xm_snowpost",
+    "cat": "아이템 발동",
+    "kind": "영구",
+    "label": "설산 배달부",
+    "cond": "산타의 선물 자루 + 설야 예복 + 설백 목도리를 +50 이상으로 장착",
+    "hidden": false,
+    "diff": "중간"
+  },
+  {
+    "code": "set_xm_snowlady",
+    "cat": "아이템 발동",
+    "kind": "영구",
+    "label": "겨울 공주",
+    "cond": "눈꽃 대도 + 털깃 산타 드레스 + 설화의 관을 +50 이상으로 장착",
+    "hidden": false,
+    "diff": "중간"
+  },
+  {
+    "code": "set_xm_honor",
+    "cat": "아이템 발동",
+    "kind": "영구",
+    "label": "성탄 의장대",
+    "cond": "왕기의 창 + 금줄 장식 병정복 + 푸른 깃 견장을 +50 이상으로 장착",
+    "hidden": false,
+    "diff": "중간"
+  },
+  {
+    "code": "set_xm_ball",
+    "cat": "아이템 발동",
+    "kind": "영구",
+    "label": "무도회 기사",
+    "cond": "무도회의 한 수 + 이름 없는 드레스 + 깃털 병정 군모를 +50 이상으로 장착",
+    "hidden": false,
+    "diff": "중간"
+  },
+  {
+    "code": "solo_xm_hat",
+    "cat": "아이템 발동",
+    "kind": "영구",
+    "label": "산타 견습생",
+    "cond": "산타 모자를 +70 이상으로 장착",
+    "hidden": false,
+    "diff": "중간"
+  },
+  {
+    "code": "peak300_xm_sack",
+    "cat": "아이템 발동",
+    "kind": "영구",
+    "label": "신속배달",
+    "cond": "산타의 선물 자루를 +300 이상으로 장착",
+    "hidden": false,
+    "diff": "어려움"
+  },
+  {
+    "code": "peak300_xm_hat",
+    "cat": "아이템 발동",
+    "kind": "영구",
+    "label": "산타 할아버지",
+    "cond": "산타 모자를 +300 이상으로 장착",
+    "hidden": false,
+    "diff": "어려움"
   }
 ]

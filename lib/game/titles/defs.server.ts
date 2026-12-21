@@ -6578,6 +6578,140 @@ export const TITLE_SECRETS: TitleSecret[] = [
    ],
    min: 200
   }
+ },
+ {
+  code: "set_xm_santa",
+  cat: "아이템 발동",
+  cond: "산타의 선물 자루 + 털깃 산타 드레스 + 산타 모자를 +30 이상으로 장착",
+  diff: "중간",
+  req: {
+   items: [
+    "christmas_s1_weapon",
+    "christmas_s1_armor",
+    "christmas_s1_acc"
+   ],
+   min: 30
+  }
+ },
+ {
+  code: "set_xm_nut",
+  cat: "아이템 발동",
+  cond: "호두 깨는 군도 + 금줄 장식 병정복 + 깃털 병정 군모를 +30 이상으로 장착",
+  diff: "중간",
+  req: {
+   items: [
+    "christmas_s2_weapon",
+    "christmas_s2_armor",
+    "christmas_s2_acc"
+   ],
+   min: 30
+  }
+ },
+ {
+  code: "set_xm_guard",
+  cat: "아이템 발동",
+  cond: "호두 깨는 군도 + 털깃 산타 드레스 + 산타 모자를 +50 이상으로 장착",
+  diff: "중간",
+  req: {
+   items: [
+    "christmas_s2_weapon",
+    "christmas_s1_armor",
+    "christmas_s1_acc"
+   ],
+   min: 50
+  }
+ },
+ {
+  code: "set_xm_snowpost",
+  cat: "아이템 발동",
+  cond: "산타의 선물 자루 + 설야 예복 + 설백 목도리를 +50 이상으로 장착",
+  diff: "중간",
+  req: {
+   items: [
+    "christmas_s1_weapon",
+    "temple_breathwoven_vestment",
+    "temple_fur_stole"
+   ],
+   min: 50
+  }
+ },
+ {
+  code: "set_xm_snowlady",
+  cat: "아이템 발동",
+  cond: "눈꽃 대도 + 털깃 산타 드레스 + 설화의 관을 +50 이상으로 장착",
+  diff: "중간",
+  req: {
+   items: [
+    "temple_frost_odachi",
+    "christmas_s1_armor",
+    "temple_snowflake_crown"
+   ],
+   min: 50
+  }
+ },
+ {
+  code: "set_xm_honor",
+  cat: "아이템 발동",
+  cond: "왕기의 창 + 금줄 장식 병정복 + 푸른 깃 견장을 +50 이상으로 장착",
+  diff: "중간",
+  req: {
+   items: [
+    "kingdom_banner_spear",
+    "christmas_s2_armor",
+    "commander_feather_epaulets"
+   ],
+   min: 50
+  }
+ },
+ {
+  code: "set_xm_ball",
+  cat: "아이템 발동",
+  cond: "무도회의 한 수 + 이름 없는 드레스 + 깃털 병정 군모를 +50 이상으로 장착",
+  diff: "중간",
+  req: {
+   items: [
+    "kingdom_masque_saber",
+    "kingdom_masque_gown",
+    "christmas_s2_acc"
+   ],
+   min: 50
+  }
+ },
+ {
+  code: "solo_xm_hat",
+  cat: "아이템 발동",
+  cond: "산타 모자를 +70 이상으로 장착",
+  diff: "중간",
+  req: {
+   items: [
+    "christmas_s1_acc"
+   ],
+   min: 70
+  }
+ },
+ {
+  code: "peak300_xm_sack",
+  cat: "아이템 발동",
+  cond: "산타의 선물 자루를 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "christmas_s1_weapon"
+   ],
+   min: 300
+  }
+ },
+ {
+  code: "peak300_xm_hat",
+  cat: "아이템 발동",
+  cond: "산타 모자를 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "christmas_s1_acc"
+   ],
+   min: 300
+  }
  }
 ] as const;
 

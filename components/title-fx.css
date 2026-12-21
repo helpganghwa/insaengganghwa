@@ -635,4 +635,20 @@
 @media (prefers-reduced-motion: reduce){.ttag .fx-xmnight .sn{display:none}.ttag .fx-xmnight .lbx{animation:none}}
 @keyframes xmNightBulb{0%,100%{opacity:1}50%{opacity:.25}}
 @keyframes xmNightSnow{0%{transform:translate(0,0);opacity:0}8%{opacity:1}30%{transform:translate(.08em,.4em)}60%{transform:translate(-.06em,.8em)}90%{opacity:1}100%{transform:translate(.05em,1.35em);opacity:0}}
+/* ── 크리스마스 장비 칭호(2026-12-21 예시 페이지 확정) ── */
+.ttag [class*="fx-xg"]{position:relative;display:inline-block;white-space:nowrap}
+/* 성탄 의장대 — 제복처럼 빨강·금·초록 띠, 금빛이 스침 */
+.ttag .fx-xgparade{background:linear-gradient(180deg,#e8434f 0 40%,#f5d76e 40% 60%,#3fae5c 60%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ttag .fx-xgparade::after{content:attr(data-t);position:absolute;inset:0;color:transparent;background:linear-gradient(115deg,transparent 42%,#fff6cf 50%,transparent 58%) 0 0/260% 100% no-repeat;-webkit-background-clip:text;background-clip:text;animation:xgpolish 4.2s ease-in-out infinite}
+@keyframes xgpolish{0%,45%{background-position:130% 0}85%,100%{background-position:-130% 0}}
+/* 신속배달 — 기울어진 글자 뒤로 바람 잔상 */
+.ttag .fx-xggust{color:#e6fff9;transform:skewX(-12deg);animation:xggust 2s ease-out infinite}
+@keyframes xggust{0%,45%{text-shadow:none;transform:skewX(-12deg) translateX(0)}50%{text-shadow:-.18em 0 0 rgba(150,235,220,.75),-.36em 0 0 rgba(150,235,220,.5),-.54em 0 0 rgba(150,235,220,.28),-.72em 0 0 rgba(150,235,220,.12);transform:skewX(-16deg) translateX(.12em)}75%,100%{text-shadow:0 0 0 rgba(150,235,220,0);transform:skewX(-12deg) translateX(0)}}
+/* 산타 할아버지 — 위 빨강·아래 흰 털(모자 테), 그 위로 흰 눈이 내림 */
+.ttag .fx-xgsnow{background:linear-gradient(180deg,#ff2d40 0 46%,#ffffff 46%);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800}
+.ttag .fx-xgsnow::after{content:'';position:absolute;left:-8%;right:-8%;top:-40%;bottom:-20%;pointer-events:none;background-image:radial-gradient(circle,#fff 0 40%,transparent 45%),radial-gradient(circle,#fff 0 40%,transparent 45%),radial-gradient(circle,#eef4ff 0 40%,transparent 45%),radial-gradient(circle,#fff 0 40%,transparent 45%);background-repeat:no-repeat;background-size:.2em .2em,.15em .15em,.18em .18em,.13em .13em;animation:xgsnowf 3.2s linear infinite}
+@keyframes xgsnowf{0%{background-position:12% -10%,38% -30%,66% -5%,88% -25%;opacity:0}10%{opacity:1}85%{opacity:1}100%{background-position:18% 115%,32% 110%,72% 120%,82% 112%;opacity:0}}
+.ttag-still .fx-xgsnow::after{display:none}
+@media (prefers-reduced-motion: reduce){.ttag [class*="fx-xg"],.ttag [class*="fx-xg"]::after{animation:none !important}.ttag .fx-xgsnow::after,.ttag .fx-xgparade::after{display:none}}
+
 }

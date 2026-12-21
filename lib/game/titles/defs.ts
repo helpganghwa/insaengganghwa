@@ -7227,6 +7227,112 @@ export const TITLE_DEFS: TitleDef[] = [
    fx: "slimeflow",
    glow: true
   }
+ },
+ {
+  code: "set_xm_santa",
+  kind: "permanent",
+  label: "선물 배달부",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "redsweep"
+  }
+ },
+ {
+  code: "set_xm_nut",
+  kind: "permanent",
+  label: "호두까기 인형",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "royalflow"
+  }
+ },
+ {
+  code: "set_xm_guard",
+  kind: "permanent",
+  label: "칼 든 산타",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "blazecrimson"
+  }
+ },
+ {
+  code: "set_xm_snowpost",
+  kind: "permanent",
+  label: "설산 배달부",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "iceflow"
+  }
+ },
+ {
+  code: "set_xm_snowlady",
+  kind: "permanent",
+  label: "겨울 공주",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "frostedge"
+  }
+ },
+ {
+  code: "set_xm_honor",
+  kind: "permanent",
+  label: "성탄 의장대",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "xgparade"
+  }
+ },
+ {
+  code: "set_xm_ball",
+  kind: "permanent",
+  label: "무도회 기사",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "silk"
+  }
+ },
+ {
+  code: "solo_xm_hat",
+  kind: "permanent",
+  label: "산타 견습생",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   color: "#3fcf63",
+   prefix: {
+    text: "산타",
+    color: "#ff3b4b"
+   }
+  }
+ },
+ {
+  code: "peak300_xm_sack",
+  kind: "permanent",
+  label: "신속배달",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "xggust",
+   glow: true
+  }
+ },
+ {
+  code: "peak300_xm_hat",
+  kind: "permanent",
+  label: "산타 할아버지",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "xgsnow",
+   glow: true
+  }
  }
 ] as const;
 
