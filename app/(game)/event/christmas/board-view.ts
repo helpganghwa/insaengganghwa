@@ -89,6 +89,18 @@ export function tileInfo(t: BoardTile): { title: string; detail: string } {
 
 export const cardLabel = (c: BoardCard) => BOARD_CARDS.find((x) => x.card === c)?.label ?? '';
 
+/** 산타의 편지 본문 한 줄(12-21 확정 문구) — 카드 이름 아래 손글씨로 쓴다. */
+export const LETTER_LINE: Record<BoardCard, string> = {
+  double: '다음에 받는 선물은 두 배로 챙겨 줄게요.',
+  fwd3: '썰매를 세 칸 더 몰아 줄게요.',
+  back2: '앗, 썰매가 두 칸 뒤로 미끄러졌어요.',
+  start: '출발 칸까지 단숨에 데려다줄게요.',
+  dice: '주사위 하나를 더 넣어 두었어요.',
+  sock: '양말 칸에 뭐가 쌓였는지 보러 가요.',
+  gift: '선물 칸에서 상자를 골라 보세요.',
+  none: '이번 편지엔 안부만 담았어요. 메리 크리스마스!',
+};
+
 export type LogPart = { t: string; k: 'lap' | 'tax' | 'card' | 'move' | 'reward' | 'none' };
 
 /** 굴림 한 번 → 기록 한 줄의 조각들. */

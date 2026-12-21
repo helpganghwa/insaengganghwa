@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { penFont } from './letter-font';
 
 import { useDiamondActions } from '@/components/DiamondContext';
 import { useDiamondGate } from '@/components/DiamondGate';
@@ -30,6 +31,7 @@ import {
   boardLayout,
   boardPointPrice,
   nextBoardMilestone,
+  type BoardCard,
 } from '@/lib/game/christmas/board-config';
 import type { BoardTile } from '@/lib/game/christmas/board-config';
 import type { BoardEvent } from '@/lib/game/christmas/board-engine';
@@ -37,7 +39,7 @@ import type { BoardEvent } from '@/lib/game/christmas/board-engine';
 import { boardOverviewAction, buyBoardDiceAction, claimBoardDiceAction, rollBoardAction } from './actions';
 import s from './board.module.css';
 import type { OrnSig } from './orn-sync';
-import { BOARD_IMG, cardLabel, describeRoll, n, tileIcon, tileInfo, tileTag, type LogPart } from './board-view';
+import { BOARD_IMG, cardLabel, LETTER_LINE, describeRoll, n, tileIcon, tileInfo, tileTag, type LogPart } from './board-view';
 
 /**
  * 성탄 보드 탭(12-17 시안 H2 + G 확정). 결과는 서버가 한 번에 정하고(rollBoardAction), 이 화면은 이벤트 목록을 순서대로 재생만 한다.
@@ -142,6 +144,8 @@ export function BoardPanel({
   const [big, setBig] = useState<{ v: number; k: number } | null>(null);
   const [reward, setReward] = useState<Reward | null>(null);
   const [gift, setGift] = useState<(() => void) | null>(null);
+  // 산타의 편지 — sealed(두루마리)→open(편지지)→out(말려 닫힘). next는 지금 단계에서 누를 때 부를 함수(없으면 누름 무시).
+  const [letter, setLetter] = useState<{ card: BoardCard; phase: 'sealed' | 'open' | 'out'; next: (() => void) | null } | null>(null);
   // 길드 없이 세금 칸 도착 — 안내 팝업을 닫을 때까지 재생을 멈춘다(12-18).
   const [noGuild, setNoGuild] = useState<(() => void) | null>(null);
   const [hidePawn, setHidePawn] = useState(false);
@@ -241,6 +245,23 @@ export function BoardPanel({
     setReward(rw);
     await sleep(780);
     setReward(null);
+    setDim(false);
+    await sleep(160);
+  };
+
+  /** 편지 칸 — 눌러 펼치고, 다 읽은 뒤 다시 눌러 닫을 때까지 재생을 멈춘다(12-21). */
+  const openLetter = async (card: BoardCard) => {
+    setDim(true);
+    await new Promise<void>((res) => setLetter({ card, phase: 'sealed', next: res }));
+    if (!alive.current) return;
+    setLetter({ card, phase: 'open', next: null });
+    await sleep(reduced.current ? 0 : 650); // 펼쳐지는 동안의 누름은 닫기로 치지 않는다
+    if (!alive.current) return;
+    await new Promise<void>((res) => setLetter({ card, phase: 'open', next: res }));
+    if (!alive.current) return;
+    setLetter({ card, phase: 'out', next: null });
+    await sleep(reduced.current ? 0 : 280);
+    setLetter(null);
     setDim(false);
     await sleep(160);
   };
@@ -348,7 +369,7 @@ export function BoardPanel({
           break;
         case 'card':
           addPart(describeRoll([e]));
-          if (!fast) await showReward({ kind: 'card', img: 'letter', big: cardLabel(e.card), label: '산타의 편지' });
+          if (!fast) await openLetter(e.card);
           break;
         case 'tile':
           if (e.kind === 'nose') {
@@ -705,6 +726,43 @@ export function BoardPanel({
                 <b>{reward.big}</b>
                 <span>{reward.label}</span>
               </div>
+            )}
+            {letter && (
+              <button
+                type="button"
+                className={s.ltBtn}
+                aria-label={letter.phase === 'sealed' ? '산타의 편지 펼치기' : '산타의 편지 닫기'}
+                onClick={() => letter.next?.()}
+              >
+                {letter.phase === 'sealed' ? (
+                  <>
+                    <span className={s.ltScroll}>
+                      <Img k="letter" />
+                    </span>
+                    <span className={s.ltHint}>눌러서 편지 펼치기</span>
+                  </>
+                ) : (
+                  <span className={`${s.ltPaper} ${letter.phase === 'out' ? s.ltOut : ''}`}>
+                    <span className={s.ltRod} />
+                    <span className={s.ltSheet}>
+                      <span className={s.ltIn}>
+                        <span className={`${penFont.className} ${s.ltTo}`}>착한 아이에게</span>
+                        <b className={s.ltWhat}>{cardLabel(letter.card)}</b>
+                        <span className={`${penFont.className} ${s.ltBody}`}>{LETTER_LINE[letter.card]}</span>
+                        <span className={`${penFont.className} ${s.ltFrom}`}>산타 할아버지가</span>
+                        <span className={s.ltStamp} />
+                        <span className={s.ltHolly}>
+                          <i />
+                          <i />
+                          <b />
+                        </span>
+                      </span>
+                    </span>
+                    <span className={s.ltRod} />
+                    <span className={s.ltSeal} />
+                  </span>
+                )}
+              </button>
             )}
             {gift && (
               <div className={s.gifts}>

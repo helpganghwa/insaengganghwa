@@ -537,3 +537,240 @@
 @media (prefers-reduced-motion: reduce) {
   .shuf { animation: none; }
 }
+
+/* 산타의 편지(12-21) — 두루마리를 눌러 펼치면 편지지가 나오고, 다시 눌러야 닫힌다(읽을 시간). 카드는 서버가 이미 정했다. */
+.ltBtn {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.ltScroll {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  animation: rwin 0.32s ease-out, ltBob 1.6s 0.32s ease-in-out infinite;
+}
+.ltScroll img {
+  width: 100%;
+  height: 100%;
+}
+@keyframes ltBob {
+  50% {
+    transform: translateY(-5px);
+  }
+}
+.ltHint {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff2d6;
+  background: rgba(0, 0, 0, 0.55);
+  border-radius: 99px;
+  padding: 4px 12px;
+  animation: ltBlink 1.4s ease-in-out infinite;
+}
+@keyframes ltBlink {
+  50% {
+    opacity: 0.45;
+  }
+}
+.ltPaper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.ltOut {
+  animation: ltRollUp 0.28s ease-in forwards;
+}
+@keyframes ltRollUp {
+  to {
+    transform: scaleY(0.1);
+    opacity: 0;
+  }
+}
+.ltRod {
+  position: relative;
+  z-index: 2;
+  width: 226px;
+  height: 13px;
+  border-radius: 7px;
+  background: linear-gradient(#efd29a, #c08d4b 65%, #8a5a26);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+.ltRod::before,
+.ltRod::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #e0483c, #8f1a12);
+}
+.ltRod::before {
+  left: -6px;
+}
+.ltRod::after {
+  right: -6px;
+}
+.ltSheet {
+  position: relative;
+  width: 208px;
+  height: 0;
+  overflow: hidden;
+  color: #4a2a14;
+  text-align: left;
+  background:
+    repeating-linear-gradient(transparent 0 25px, rgba(150, 96, 48, 0.18) 25px 26px) 0 38px / 100% calc(100% - 52px) no-repeat,
+    radial-gradient(120% 90% at 50% 40%, #fff8e6, #f3dfb2 80%, #e7c98e);
+  box-shadow:
+    inset 0 0 0 1px rgba(122, 26, 18, 0.15),
+    inset 0 0 18px rgba(160, 110, 40, 0.35);
+  animation: ltUnroll 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) forwards;
+}
+@keyframes ltUnroll {
+  to {
+    height: 172px;
+  }
+}
+.ltIn {
+  position: absolute;
+  inset: 0;
+  padding: 12px 16px 10px;
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  animation: ltInk 0.35s 0.3s ease-out forwards;
+}
+@keyframes ltInk {
+  to {
+    opacity: 1;
+  }
+}
+.ltTo,
+.ltBody,
+.ltFrom {
+  font-size: 21px;
+  line-height: 26px;
+}
+.ltTo,
+.ltFrom {
+  color: #6b3a1c;
+}
+.ltBody {
+  margin-top: 2px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.ltWhat {
+  margin: 4px 0 2px;
+  font-size: 19px;
+  font-weight: 900;
+  color: #a5221a;
+}
+.ltFrom {
+  margin-top: auto;
+  align-self: flex-end;
+  font-size: 20px;
+  line-height: 24px;
+  padding-right: 26px;
+}
+.ltStamp {
+  position: absolute;
+  right: 10px;
+  bottom: 9px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #e0483c, #9c1c14 70%);
+  box-shadow:
+    0 0 0 2px #6e120c inset,
+    0 1px 0 rgba(0, 0, 0, 0.3);
+  transform: rotate(-12deg);
+}
+.ltStamp::after {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 220, 180, 0.6);
+}
+.ltHolly {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  width: 22px;
+  height: 14px;
+}
+.ltHolly i {
+  position: absolute;
+  top: 3px;
+  width: 12px;
+  height: 7px;
+  border-radius: 7px 0;
+  background: #2f7a3c;
+}
+.ltHolly i:first-child {
+  left: 0;
+  transform: rotate(-25deg);
+}
+.ltHolly i:nth-child(2) {
+  left: 9px;
+  transform: scaleX(-1) rotate(-25deg);
+}
+.ltHolly b {
+  position: absolute;
+  left: 8px;
+  top: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #c4281e;
+  box-shadow: 4px 2px 0 #c4281e;
+}
+.ltSeal {
+  position: absolute;
+  z-index: 3;
+  top: -6px;
+  left: 58%;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #e0483c, #9c1c14 70%);
+  box-shadow: 0 0 0 2px #6e120c inset;
+  animation: ltSealFly 0.38s ease-in forwards;
+}
+@keyframes ltSealFly {
+  to {
+    transform: translate(70px, -60px) rotate(220deg) scale(0.4);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ltScroll,
+  .ltHint,
+  .ltIn,
+  .ltOut {
+    animation: none;
+    opacity: 1;
+  }
+  .ltSheet {
+    animation: none;
+    height: 172px;
+  }
+  .ltSeal {
+    display: none;
+  }
+}
