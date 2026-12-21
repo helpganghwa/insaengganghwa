@@ -34,7 +34,7 @@ export type XmasCand = {
   tone: 'grand' | 'costume';
   concept: string;
   art: string;
-  batch: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16;
+  batch: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17;
 };
 
 const TAIL_GRAND: Record<Slot, string> = {
@@ -710,6 +710,16 @@ export const CANDIDATES: XmasCand[] = [
   { key: 'xm16_santaA_hat3', nameKo: '산타 모자', set: 'santaA', slot: 'accessory', tone: 'costume', batch: 16,
     concept: '산타 모자',
     art: "a classic red Santa hat with a thick fluffy white fur brim and a long floppy tip ending in a round white pompom drooping to the side, soft velvet sheen and plush fur texture, finely crafted" },
+  // 17차(12-21 사용자 메모): 10차 보따리 바탕 — 선물이 아주 조금 더 보이고, 보따리 천은 매끈하게. 착용 설명은 10차 그대로.
+  { key: 'xm17_santaA_sack1', nameKo: '선물 보따리', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 17,
+    concept: '선물 보따리',
+    art: "a big plump red cloth Santa gift sack held by its gathered neck, cinched with a white rope tied in a neat bow, a green-and-gold wrapped present with a gold ribbon peeking clearly out of the top, smooth sleek glossy red cloth with soft clean highlights and few wrinkles, simple and clean" },
+  { key: 'xm17_santaA_sack2', nameKo: '선물 보따리', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 17,
+    concept: '선물 보따리',
+    art: "a big rounded red Santa gift sack, smooth satin-like red cloth with a clean glossy sheen, gathered at the neck and tied with a white rope bow, a green present with a shiny gold bow sitting slightly higher out of the opening, simple and clean" },
+  { key: 'xm17_santaA_sack3', nameKo: '선물 보따리', set: 'santaA', slot: 'weapon', tone: 'costume', batch: 17,
+    concept: '선물 보따리',
+    art: "a plump smooth red Santa gift sack with a sleek polished cloth surface and gentle highlights, the neck cinched with a white rope tied in a bow, the top of a green-and-gold wrapped present and its gold ribbon bow visible above the opening, simple and clean" },
 ];
 
 export function promptOf(c: XmasCand): string {
