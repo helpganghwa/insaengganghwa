@@ -3,27 +3,38 @@ import 'server-only';
 import { and, eq, sql } from 'drizzle-orm';
 
 import { db } from '@/lib/db/client';
-import { walletAdd } from '@/lib/game/wallet';
 import { guilds, guildMembers, zones } from '@/lib/db/schema/guild';
+import { mailbox } from '@/lib/db/schema/mailbox';
+import { characters } from '@/lib/db/schema/server';
 
 import { GUILD_EXECUTOR_TAX_CUT, taxReadyAtMs } from './balance';
 import { taxCooldown48SinceMs, taxCooldownDoneSql } from './tax-cooldown';
 import { logGuildAudit } from './audit';
 import { GuildError } from './errors';
-import { hasGuildPerm } from './permissions';
+import { EXECUTOR_FEE_MAIL_TITLE, executorFeeMailBody } from './executor-fee-mail';
+import { hasGuildPerm, type GuildRole } from './permissions';
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 /** `db` 또는 그와 같은 모양의 실행기(테스트에서는 바깥 트랜잭션을 넘겨 세이브포인트로 돌린다). */
 type TxRunner = { transaction: <T>(fn: (tx: Tx) => Promise<T>) => Promise<T>; execute: Tx['execute'] };
 
+/**
+ * 집행관 수수료 우편 묶음(일괄 수금용) — 같은 집행관의 구역을 여러 곳 걷으면 우편 한 통에 합친다.
+ * 구역마다 별도 트랜잭션이라, 앞 구역이 만든 우편을 다음 구역 트랜잭션이 금액·본문을 키워 덮어쓴다
+ * (구역 수금과 우편 반영이 늘 같은 커밋 — 사이에 실패해도 몫이 사라지지 않는다).
+ */
+export type FeeMailCarry = { mailId: bigint; amount: bigint; zoneNames: string[] };
+
 export type CollectResult = {
   zoneId: number;
-  /** 집행관 몫(10%, floor) — 집행관 지갑으로. */
+  /** 집행관 몫(10%, floor) — 집행관에게 받기형 우편으로(2026-12-21, 지갑 직접 입금에서 변경). */
   executorGain: bigint;
   /** 길드 곳간 입금(잔여 90%+). */
   guildGain: bigint;
   /** 집행관 몫을 받은 사람 — 대리 수금이면 행위자와 다르다. */
   executorUserId: string;
+  /** 이번 수금 뒤의 집행관 수수료 우편 상태 — 일괄 수금이 같은 집행관의 다음 구역에 넘긴다. */
+  feeMail: FeeMailCarry;
 };
 
 /**
@@ -32,7 +43,9 @@ export type CollectResult = {
  * 수금 주체(2026-09-08 일괄 수금 도입):
  *  - 그 구역 **집행관 본인**(종전 그대로), 또는
  *  - 소유 길드의 **수금 권한자**(길드장 · taxCollect 부길드장, 2026-09-20 분배 권한에서 분리)의 **대리 수금** — 집행관 몫 10%는
- *    그래도 집행관 지갑으로 간다(집행관은 방어를 맡은 대가로 받는 것이지 버튼을 누른 대가가 아니다).
+ *    그래도 집행관에게 간다(집행관은 방어를 맡은 대가로 받는 것이지 버튼을 누른 대가가 아니다).
+ *  - 집행관 몫은 **받기형 우편**(💎 첨부)으로 준다(2026-12-21) — 지갑에 바로 넣으면 대리 수금 때 집행관이 받은 줄
+ *    몰랐다. 본인 수금도 같은 우편으로 통일. 금액은 그대로(10% floor), 만료 30일(우편 기본).
  *  - **집행관 공석 구역은 누구도 수금 불가**(💎 동결 유지 — 집행관 지정 유인).
  *
  * 단일 트랜잭션 안에서 실행되도록 tx를 받는다(일괄 수금·테스트 공용). 락 순서 characters → zones.
@@ -40,8 +53,11 @@ export type CollectResult = {
 export async function collectZoneTaxTx(
   tx: Tx,
   input: { userId: string; zoneId: number },
+  /** 같은 일괄 수금에서 이 집행관에게 이미 보낸 수수료 우편(있으면 합친다). */
+  prevFeeMail?: FeeMailCarry | null,
 ): Promise<CollectResult> {
-  // 소유·집행관을 먼저 읽는다(락 없이) — 잠글 characters 행이 **집행관**의 것이기 때문(지갑 입금 대상).
+  // 소유·집행관을 먼저 읽는다(락 없이) — 잠글 characters 행이 **집행관**의 것이기 때문. 집행관 몫이 우편으로 바뀐 뒤(12-21)에도
+  // 락 순서(characters → zones)는 그대로 둔다 — 지출 세금 훅과 같은 순서라 교착 걱정이 없는 검증된 경로.
   const [pre] = await tx
     .select({ executor: zones.executorUserId, owner: zones.ownerGuildId, serverId: zones.serverId })
     .from(zones)
@@ -64,6 +80,7 @@ export async function collectZoneTaxTx(
       tax: zones.taxDiamond,
       lastAt: zones.lastTaxCollectedAt,
       capturedAt: zones.capturedAt,
+      name: zones.name,
     })
     .from(zones)
     .where(eq(zones.id, input.zoneId))
@@ -75,6 +92,7 @@ export async function collectZoneTaxTx(
   }
 
   // 행위자 판정 — 집행관 본인이 아니면 소유 길드의 수금 권한자여야 한다(분배 권한과는 별개, 2026-09-20).
+  let proxyRole: GuildRole | null = null;
   if (z.executor !== input.userId) {
     const [actor] = await tx
       .select({ guildId: guildMembers.guildId, role: guildMembers.role, permissions: guildMembers.permissions })
@@ -82,6 +100,7 @@ export async function collectZoneTaxTx(
       .where(and(eq(guildMembers.userId, input.userId), eq(guildMembers.serverId, z.serverId)));
     if (!actor || actor.guildId !== z.owner) throw new GuildError('NOT_EXECUTOR');
     if (!hasGuildPerm(actor.role, actor.permissions, 'taxCollect')) throw new GuildError('NO_PERMISSION');
+    proxyRole = actor.role;
   }
   // 집행관이 여전히 소유 길드 소속인지 재검증 — 이탈 정리 누락 등에 대비한 방어선(비길드원 세수 탈취 차단).
   const [mem] = await tx
@@ -105,8 +124,15 @@ export async function collectZoneTaxTx(
   const executorGain = (tax * BigInt(Math.round(GUILD_EXECUTOR_TAX_CUT * 100))) / 100n;
   const guildGain = tax - executorGain;
 
-  // 집행관 몫은 존이 속한 서버의 **집행관** 지갑으로(활성 서버·행위자 무관).
-  await walletAdd(tx, z.executor, z.serverId, executorGain, 'guild_tax');
+  // 집행관 몫은 존이 속한 서버의 **집행관**에게 우편으로(활성 서버·행위자 무관).
+  const feeMail = await sendExecutorFeeMail(tx, {
+    executor: z.executor,
+    serverId: z.serverId,
+    zoneName: z.name,
+    amount: executorGain,
+    actor: proxyRole ? { userId: input.userId, role: proxyRole } : null,
+    prev: prevFeeMail ?? null,
+  });
   await tx
     .update(guilds)
     .set({ taxPoolDiamond: sql`${guilds.taxPoolDiamond} + ${guildGain}` })
@@ -125,7 +151,60 @@ export async function collectZoneTaxTx(
     detail: { amount: guildGain.toString(), zoneId: input.zoneId },
   });
 
-  return { zoneId: input.zoneId, executorGain, guildGain, executorUserId: z.executor };
+  return { zoneId: input.zoneId, executorGain, guildGain, executorUserId: z.executor, feeMail };
+}
+
+/**
+ * 집행관 수수료 우편 — 새로 보내거나(prev 없음), 같은 일괄 수금의 앞 우편에 합친다.
+ * 합칠 우편을 그 사이 집행관이 받아 버렸으면(claimed_at 있음) 합치지 않고 새로 보낸다(이미 받은 금액을 바꾸면 안 된다).
+ * 몫이 0(세금 1~9💎)이면 우편을 보내지 않는다 — 0💎 받기형 우편은 받을 것이 없다.
+ */
+async function sendExecutorFeeMail(
+  tx: Tx,
+  input: {
+    executor: string;
+    serverId: number;
+    zoneName: string;
+    amount: bigint;
+    actor: { userId: string; role: GuildRole } | null;
+    prev: FeeMailCarry | null;
+  },
+): Promise<FeeMailCarry> {
+  if (input.amount <= 0n && input.prev) return input.prev;
+  if (input.amount <= 0n) return { mailId: 0n, amount: 0n, zoneNames: [] };
+  let actor: { role: GuildRole; nick: string | null } | null = null;
+  if (input.actor) {
+    const [c] = await tx
+      .select({ nick: characters.nickname })
+      .from(characters)
+      .where(and(eq(characters.userId, input.actor.userId), eq(characters.serverId, input.serverId)));
+    actor = { role: input.actor.role, nick: c?.nick ?? null };
+  }
+  const prev = input.prev && input.prev.mailId > 0n ? input.prev : null;
+  if (prev) {
+    const amount = prev.amount + input.amount;
+    const zoneNames = [...prev.zoneNames, input.zoneName];
+    const updated = await tx
+      .update(mailbox)
+      .set({ body: executorFeeMailBody(zoneNames, amount, actor), payload: { diamond: Number(amount) } })
+      .where(and(eq(mailbox.id, prev.mailId), sql`${mailbox.claimedAt} is null`))
+      .returning({ id: mailbox.id });
+    if (updated.length > 0) return { mailId: prev.mailId, amount, zoneNames };
+  }
+  const zoneNames = [input.zoneName];
+  const [m] = await tx
+    .insert(mailbox)
+    .values({
+      userId: input.executor,
+      serverId: input.serverId,
+      type: 'reward' as const,
+      title: EXECUTOR_FEE_MAIL_TITLE,
+      body: executorFeeMailBody(zoneNames, input.amount, actor),
+      senderLabel: '길드',
+      payload: { diamond: Number(input.amount) },
+    })
+    .returning({ id: mailbox.id });
+  return { mailId: m!.id, amount: input.amount, zoneNames };
 }
 
 /** 구역 1곳 수금 — 단일 트랜잭션, 구역 행 for update. */
@@ -144,7 +223,7 @@ export type CollectAllResult = {
   guildGain: bigint;
   /** 집행관 몫 합계. */
   executorGain: bigint;
-  /** 그중 행위자 본인 지갑에 들어온 몫(행위자가 집행관인 구역이 있을 때만 > 0). */
+  /** 그중 행위자 본인에게 우편으로 간 몫(행위자가 집행관인 구역이 있을 때만 > 0). */
   myGain: bigint;
 };
 
@@ -173,9 +252,17 @@ export async function collectAllZoneTax(
 
   const collected: CollectResult[] = [];
   const failed: { zoneId: number; code: string }[] = [];
+  // 집행관별 수수료 우편 — 같은 집행관의 구역은 한 통에 합친다(커밋된 구역만 반영).
+  const feeMails = new Map<string, FeeMailCarry>();
   for (const zoneId of ids) {
     try {
-      collected.push(await runner.transaction((tx) => collectZoneTaxTx(tx, { userId: input.userId, zoneId })));
+      const r = await runner.transaction(async (tx) => {
+        // 집행관을 미리 알아야 그 사람의 앞 우편을 넘길 수 있다(락 없이 읽음 — 바뀌었으면 collectZoneTaxTx가 거부).
+        const [pre] = (await tx.execute(sql`select executor_user_id::text as e from zones where id = ${zoneId}`)) as unknown as { e: string | null }[];
+        return collectZoneTaxTx(tx, { userId: input.userId, zoneId }, pre?.e ? feeMails.get(pre.e) : null);
+      });
+      feeMails.set(r.executorUserId, r.feeMail);
+      collected.push(r);
     } catch (e) {
       // 구역 단위 커밋이라 여기서 던지면 앞서 걷힌 구역이 "실패"로 보고된다(검토 지적) — 어떤 오류든
       // 건너뛰고 계속, 비정상 오류만 로그.

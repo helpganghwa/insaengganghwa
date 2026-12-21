@@ -174,7 +174,7 @@ export default function Doc() {
           <Fn n={5} />
         </LI>
         <LI>
-          수금한 다이아 중 {bpPct(GUILD_EXECUTOR_TAX_CUT * 10_000)}는 집행관 몫으로 바로 지급되고,
+          수금한 다이아 중 {bpPct(GUILD_EXECUTOR_TAX_CUT * 10_000)}는 집행관 몫으로 집행관에게 우편으로 지급되고,
           나머지 {bpPct((1 - GUILD_EXECUTOR_TAX_CUT) * 10_000)}는 길드 세금으로 모인다.
         </LI>
         <LI>

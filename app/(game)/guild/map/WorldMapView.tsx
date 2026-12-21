@@ -8,7 +8,7 @@ import { Ticker } from '@/components/Ticker';
 
 import { profileHref } from '@/lib/game/profile/href';
 import { useResourceToast } from '@/components/ResourceToast';
-import { useDiamondActions } from '@/components/DiamondContext';
+import { josa } from 'josa';
 import { useDiamondGate } from '@/components/DiamondGate';
 import { ModalShell } from '@/components/ModalShell';
 import { WikiLink } from '@/components/WikiLink';
@@ -506,7 +506,6 @@ export function WorldMapView({
   embedded?: boolean;
 }) {
   const { showHeaderToast, showError } = useResourceToast();
-  const { optimisticAdjust } = useDiamondActions();
   const gate = useDiamondGate(); // 다이아 부족 → 충전 유도 팝업(2026-08-22)
   const router = useRouter();
   const [residence, setResidence] = useState<number | null>(residenceProp?.zoneId ?? null);
@@ -780,10 +779,13 @@ export function WorldMapView({
     start(async () => {
       const r = await collectTaxAction(zoneId);
       if (r.status !== 'success') return showError(guildErrMsg(r.code));
-      // 지갑은 실제 내 몫(집행관일 때만 10%)만 반영, 토스트는 총 수금액(집행관+길드 풀 90%)을 노출.
+      // 토스트는 총 수금액(집행관+길드 풀 90%). 집행관 몫은 우편으로 가므로(12-21) 헤더 💎는 올리지 않고 안내만 붙인다.
       const total = BigInt(r.executorGain) + BigInt(r.guildGain);
-      if (BigInt(r.myGain) > 0n) optimisticAdjust(BigInt(r.myGain));
-      showHeaderToast({ title: `세금 수금 완료 ${Number(total).toLocaleString('ko-KR')}💎` });
+      const mine = BigInt(r.myGain);
+      showHeaderToast({
+        title: `세금 수금 완료 ${Number(total).toLocaleString('ko-KR')}💎`,
+        detail: mine > 0n ? josa(`집행관 몫 💎${mine.toLocaleString('ko-KR')}#{은} 우편으로 보냈어요`) : undefined,
+      });
       setCollectOpen(null);
       // refresh 불필요(§11.7) — 액션 revalidate 재렌더가 수금 상태를 실어 온다(/guild/map 10+쿼리 2배 방지).
     });

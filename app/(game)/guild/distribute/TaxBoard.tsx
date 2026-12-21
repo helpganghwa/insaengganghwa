@@ -6,7 +6,6 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, useTransition } from 'react';
 
 import { useResourceToast } from '@/components/ResourceToast';
-import { useDiamondActions } from '@/components/DiamondContext';
 import { ModalShell } from '@/components/ModalShell';
 import { ModalLayout, ModalButton } from '@/components/ModalLayout';
 import { Ticker } from '@/components/Ticker';
@@ -63,6 +62,11 @@ function hms(ms: number) {
   const sec = s % 60;
   return `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
 }
+/** 수금한 사람이 집행관이라 몫이 본인에게 갔을 때의 안내 — 몫은 우편으로 간다(12-21). */
+function feeMailNote(mine: bigint): string | null {
+  return mine > 0n ? josa(`집행관 몫 💎${mine.toLocaleString('ko-KR')}#{은} 우편으로 보냈어요`) : null;
+}
+
 /** 집행관 몫 — 서버(collect.ts)와 같은 구역별 floor. 합산 뒤 나누면 1💎씩 어긋난다. */
 function executorCut(tax: bigint) {
   return (tax * BigInt(Math.round(GUILD_EXECUTOR_TAX_CUT * 100))) / 100n;
@@ -157,7 +161,6 @@ type Target = { kind: 'all' } | { kind: 'zone'; zone: TaxCollectZone };
 
 function CollectPanel({ myUserId, view }: { myUserId: string; view: CollectView }) {
   const { showHeaderToast, showError } = useResourceToast();
-  const { optimisticAdjust } = useDiamondActions();
   const router = useRouter();
   const [pending, start] = useTransition();
   const [ask, setAsk] = useState<Target | null>(null);
@@ -201,11 +204,14 @@ function CollectPanel({ myUserId, view }: { myUserId: string; view: CollectView 
           showError(r?.code ? guildErrMsg(r.code) : '전송에 실패했어요. 다시 시도해 주세요.');
           return;
         }
-        const mine = BigInt(r.myGain);
-        if (mine > 0n) optimisticAdjust(mine);
+        // 집행관 몫은 우편으로 간다(12-21) — 헤더 💎를 미리 올리지 않고, 내 몫이 있으면 우편으로 보냈다고 알린다.
+        const notes = [
+          feeMailNote(BigInt(r.myGain)),
+          r.failed > 0 ? `${r.failed}곳은 그 사이 수금할 수 없게 되어 건너뛰었습니다` : null,
+        ].filter(Boolean);
         showHeaderToast({
           title: `세금 수금 완료 ${r.zones}곳 · ${fmt(BigInt(r.total))}💎`,
-          detail: r.failed > 0 ? `${r.failed}곳은 그 사이 수금할 수 없게 되어 건너뛰었습니다` : undefined,
+          detail: notes.length > 0 ? notes.join(' · ') : undefined,
         });
       } else {
         const r = await collectTaxAction(target.zone.id).catch(() => null);
@@ -213,10 +219,8 @@ function CollectPanel({ myUserId, view }: { myUserId: string; view: CollectView 
           showError(r?.code ? guildErrMsg(r.code) : '전송에 실패했어요. 다시 시도해 주세요.');
           return;
         }
-        const mine = BigInt(r.myGain);
-        if (mine > 0n) optimisticAdjust(mine);
         const total = BigInt(r.executorGain) + BigInt(r.guildGain);
-        showHeaderToast({ title: `${target.zone.name} 수금 완료 ${fmt(total)}💎` });
+        showHeaderToast({ title: `${target.zone.name} 수금 완료 ${fmt(total)}💎`, detail: feeMailNote(BigInt(r.myGain)) ?? undefined });
       }
       // router.refresh() 불필요 — 액션의 revalidatePath('/guild/distribute') 재렌더가 새 목록을 실어 온다.
     });

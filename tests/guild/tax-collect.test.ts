@@ -68,15 +68,22 @@ async function setup(tx: Tx) {
     const [r] = (await tx.execute(sql`select tax_diamond::text as t, last_tax_collected_at as at from zones where id = ${id}`)) as unknown as { t: string; at: Date | null }[];
     return { tax: BigInt(r!.t), at: r!.at };
   };
+  /** 집행관 수수료 우편(12-21) — 이 테스트가 만든 것만(테스트 tx 안이라 created_at = 트랜잭션 시작 시각). */
+  const feeMails = async (uid: string) =>
+    (await tx.execute(sql`
+      select id::text as id, body, (payload->>'diamond')::bigint::text as d, claimed_at
+        from mailbox where user_id = ${uid}::uuid and server_id = ${SERVER_ID} and title = '집행관 수수료' and created_at >= now()
+       order by id
+    `)) as unknown as { id: string; body: string; d: string; claimed_at: Date | null }[];
   const setRole = (role: string, perms: number) =>
     tx.execute(sql`update guild_members set role = ${role}, permissions = ${perms} where user_id = ${USER}::uuid and server_id = ${SERVER_ID}`);
-  return { U2, gid: BigInt(gid), A: A!, B: B!, C: C!, diamond, pool, zone, set, setRole };
+  return { U2, gid: BigInt(gid), A: A!, B: B!, C: C!, diamond, pool, zone, set, setRole, feeMails };
 }
 
 describe.skipIf(!USER)('세금 수금 — 수금 권한자 대리 수금 · 일괄 수금', () => {
   afterAll(endTestDb);
 
-  it('길드장이 남의 구역을 대리 수금하면 10%는 집행관 지갑, 90%는 곳간', async () => {
+  it('길드장이 남의 구역을 대리 수금하면 10%는 집행관에게 우편, 90%는 곳간', async () => {
     await testDb
       .transaction(async (tx) => {
         const f = await setup(tx);
@@ -85,7 +92,12 @@ describe.skipIf(!USER)('세금 수금 — 수금 권한자 대리 수금 · 일�
         expect(r.executorGain).toBe(100n);
         expect(r.guildGain).toBe(900n);
         expect(r.executorUserId).toBe(f.U2);
-        expect(await f.diamond(f.U2)).toBe(before + 100n);
+        // 지갑은 그대로 — 집행관 몫은 받기형 우편으로(12-21).
+        expect(await f.diamond(f.U2)).toBe(before);
+        const mails = await f.feeMails(f.U2);
+        expect(mails).toHaveLength(1);
+        expect(mails[0]!.d).toBe('100');
+        expect(mails[0]!.body).toMatch(/^길드장 .+님이 .+ 세금을 수금했습니다\. 집행관 몫 💎100을 보내 드립니다\.$/);
         expect(await f.pool()).toBe(900n);
         const z = await f.zone(f.A);
         expect(z.tax).toBe(0n);
@@ -116,6 +128,11 @@ describe.skipIf(!USER)('세금 수금 — 수금 권한자 대리 수금 · 일�
         const mine = await collectZoneTaxTx(tx, { userId: USER, zoneId: f.C });
         expect(mine.executorGain).toBe(25n);
         expect(mine.executorUserId).toBe(USER);
+        // 본인 수금도 우편 — 누가 걷었는지는 적지 않는다.
+        const own = await f.feeMails(USER);
+        expect(own).toHaveLength(1);
+        expect(own[0]!.body).toMatch(/^.+ 세금을 수금했습니다\. 집행관 몫 💎25를 보내 드립니다\.$/);
+        expect(own[0]!.body).not.toMatch(/님이/);
 
         await f.setRole('vice', 0);
         expect(await code(collectZoneTaxTx(tx, { userId: USER, zoneId: f.A }))).toBe('NO_PERMISSION');
@@ -153,8 +170,11 @@ describe.skipIf(!USER)('세금 수금 — 수금 권한자 대리 수금 · 일�
         expect(r.executorGain).toBe(125n);
         expect(r.guildGain).toBe(1125n);
         expect(r.myGain).toBe(25n);
-        expect(await f.diamond(f.U2)).toBe(u2Before + 100n);
-        expect(await f.diamond(USER)).toBe(meBefore + 25n);
+        // 지갑은 그대로, 집행관마다 우편 한 통.
+        expect(await f.diamond(f.U2)).toBe(u2Before);
+        expect(await f.diamond(USER)).toBe(meBefore);
+        expect((await f.feeMails(f.U2)).map((m) => m.d)).toEqual(['100']);
+        expect((await f.feeMails(USER)).map((m) => m.d)).toEqual(['25']);
         expect(await f.pool()).toBe(1125n);
         expect((await f.zone(f.B)).tax).toBe(500n); // 공석 — 동결 유지
         expect((await f.zone(D)).tax).toBe(700n); // 쿨다운 — 유지
@@ -164,6 +184,49 @@ describe.skipIf(!USER)('세금 수금 — 수금 권한자 대리 수금 · 일�
         // 권한 없는 길드원은 거부.
         await f.setRole('member', 0);
         expect(await code(collectAllZoneTax({ userId: USER, serverId: SERVER_ID }, tx))).toBe('NO_PERMISSION');
+        throw ROLLBACK;
+      })
+      .catch((e) => {
+        if (e !== ROLLBACK) throw e;
+      });
+  });
+
+  it('일괄 수금 — 같은 집행관 구역 여러 곳은 우편 한 통으로 합치고, 그 사이 받은 우편은 건드리지 않는다', async () => {
+    await testDb
+      .transaction(async (tx) => {
+        const f = await setup(tx);
+        // U2가 집행관인 구역을 하나 더(A 1000 + D 700) — C(USER 250)는 그대로.
+        const [d] = (await tx.execute(sql`select id from zones where server_id = ${SERVER_ID} order by id offset 3 limit 1`)) as unknown as { id: number }[];
+        const D = Number(d!.id);
+        await f.set(D, f.U2, 700);
+        const r = await collectAllZoneTax({ userId: USER, serverId: SERVER_ID }, tx);
+        expect(r.executorGain).toBe(195n); // 100 + 70 + 25
+        const u2 = await f.feeMails(f.U2);
+        expect(u2).toHaveLength(1);
+        expect(u2[0]!.d).toBe('170');
+        expect(u2[0]!.body).toMatch(/^길드장 .+님이 .+ 외 1곳 세금을 수금했습니다\. 집행관 몫 💎170을 보내 드립니다\.$/);
+        // 행위자 본인 구역(C)은 '님이' 없이.
+        const me = await f.feeMails(USER);
+        expect(me.map((m) => m.d)).toEqual(['25']);
+        expect(me[0]!.body).not.toMatch(/님이/);
+        throw ROLLBACK;
+      })
+      .catch((e) => {
+        if (e !== ROLLBACK) throw e;
+      });
+  });
+
+  it('합칠 우편을 이미 받았으면 새 우편으로 보낸다(받은 금액은 그대로)', async () => {
+    await testDb
+      .transaction(async (tx) => {
+        const f = await setup(tx);
+        const first = await collectZoneTaxTx(tx, { userId: USER, zoneId: f.A });
+        await tx.execute(sql`update mailbox set claimed_at = now() where id = ${first.feeMail.mailId.toString()}::bigint`);
+        const [d] = (await tx.execute(sql`select id from zones where server_id = ${SERVER_ID} order by id offset 3 limit 1`)) as unknown as { id: number }[];
+        await f.set(Number(d!.id), f.U2, 700);
+        const second = await collectZoneTaxTx(tx, { userId: USER, zoneId: Number(d!.id) }, first.feeMail);
+        expect(second.feeMail.mailId).not.toBe(first.feeMail.mailId);
+        expect((await f.feeMails(f.U2)).map((m) => m.d)).toEqual(['100', '70']);
         throw ROLLBACK;
       })
       .catch((e) => {
