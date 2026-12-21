@@ -807,6 +807,8 @@ export function BoardPanel({
                 <button
                   type="button"
                   className={s.ltCatch}
+                  // 키보드·스크린리더도 바로 Enter/Space로 열고 닫게 나타나는 즉시 초점을 준다(12-21 검수).
+                  autoFocus
                   aria-label={letter.phase === 'sealed' ? '산타의 편지 펼치기' : '산타의 편지 닫기'}
                   onClick={() => letter.next?.()}
                 />,
@@ -857,7 +859,7 @@ export function BoardPanel({
               </div>
             )}
             {gift?.close &&
-              createPortal(<button type="button" className={s.ltCatch} aria-label="선물 닫기" onClick={() => gift.close?.()} />, document.body)}
+              createPortal(<button type="button" className={s.ltCatch} autoFocus aria-label="선물 닫기" onClick={() => gift.close?.()} />, document.body)}
           </div>
           {pawnBox && (
             <div
