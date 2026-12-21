@@ -70,8 +70,8 @@ export const CATALOG_V8: CatalogItem[] = [
     slot: 'armor',
     nameKo: '금줄 장식 병정복',
     region: '일반',
-    tone: '영웅담',
-    lore: '붉은 군복 가슴에 금줄 장식이 층층이 가로놓이고, 어깨에는 금 술 견장이 얹혔다. 흰 벨트와 흰 장갑, 흰 바지에 긴 검은 부츠까지 단추 하나 흐트러짐이 없다. 생쥐 왕과 싸운 밤에도 이 제복은 주름 하나 지지 않았다고 한다.',
+    tone: '장엄',
+    lore: '높은 깃을 세운 붉은 군복에 금줄 장식이 가슴을 가로질러 겹겹이 놓였다. 금 술 견장, 흰 벨트, 흰 장갑, 그리고 긴 검은 부츠. 성탄 밤 내내 트리 아래 선물 더미를 지키는 보초는 늘 이 제복 차림으로 서 있다.',
     art: 'a nutcracker soldier uniform — a bright red military jacket with gold braids, gold epaulettes and buttons, a white belt and white trousers, toy soldier style, smart',
     wornDesc:
       'a nutcracker soldier uniform: a red military tunic with gold braided frogging across the chest, gold fringed epaulettes and a high collar, a white belt with a gold buckle, white gloves, white trousers and tall black boots',
