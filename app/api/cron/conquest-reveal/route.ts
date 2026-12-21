@@ -14,6 +14,7 @@ import { revalidateTag } from 'next/cache';
 import { isCronAuthorized } from '@/lib/auth/cron-auth';
 import { revealConquest, markAbandonedZones } from '@/lib/game/guild/conquest/run';
 import { syncHistoryEras } from '@/lib/game/history/loaders';
+import { syncThroneTexts, THRONE_SERVER_IDS } from '@/lib/game/history/throne-store';
 import { recalcTaxBonus } from '@/lib/game/guild/tax';
 import { openServerIds } from '@/lib/game/server-list';
 import { kstDateString, msUntilNextKstMidnight } from '@/lib/kst';
@@ -101,6 +102,15 @@ export async function GET(req: Request) {
     }
     await syncHistoryEras(r.serverId).catch((e: unknown) => console.warn('[conquest-reveal] syncHistoryEras', r.serverId, e));
   }
+  // 왕좌의 계보 — 하루 한 번(앞 틱) 사실표가 바뀐 조각에 제안을 쌓는다. 정본은 운영자 적용 전까지 그대로.
+  if (isPrimaryTick)
+    for (const sid of THRONE_SERVER_IDS) {
+      if (deadline - Date.now() < ERA_RESERVE_MS) {
+        skipped.push(`thrones:s${sid}`);
+        continue;
+      }
+      await syncThroneTexts(sid).catch((e: unknown) => console.warn('[conquest-reveal] syncThroneTexts', sid, e));
+    }
   const ok = results.every((r) => !r.error);
   return Response.json(
     {

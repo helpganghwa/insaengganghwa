@@ -18,6 +18,9 @@ import { narratePiece } from './throne-narrative';
  *  - 동기화(크론·어드민): 사실표가 바뀐 조각에만 이야기꾼 **제안**을 쌓는다. 정본(body)은 운영자만 바꾼다.
  *  - 처음 보는 조각은 집계 문장을 정본으로 넣고, 지금 사실표에 없는 조각은 retired로 숨긴다.
  */
+/** 왕좌의 계보를 여는 서버(1서버만 — 2서버는 '준비 중', 2026-12-21 결정). */
+export const THRONE_SERVER_IDS = [1] as const;
+
 export type Holder = { userId: string; name: string; left: boolean; avatarUrl: string | null; faceBox: unknown };
 
 export type ThroneData = { book: ThroneBook; raw: RawReign[]; holders: Map<string, Holder>; pieces: Piece[] };
