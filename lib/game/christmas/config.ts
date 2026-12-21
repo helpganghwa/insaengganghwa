@@ -51,9 +51,9 @@ export const ORNAMENT_LADDER: readonly { step: number; at: number; diamond: numb
   { step: 4, at: 15_000, diamond: 1_500, boxes: 45 },
   { step: 5, at: 25_000, diamond: 2_500, boxes: 75 },
   { step: 6, at: 40_000, diamond: 4_000, boxes: 120 },
-  { step: 7, at: 60_000, diamond: 6_000, boxes: 180, title: 'xmas26_orn1' },
+  { step: 7, at: 60_000, diamond: 6_000, boxes: 180, title: 'xmas26_orn2' },
   { step: 8, at: 100_000, diamond: 10_000, boxes: 300 },
-  { step: 9, at: 150_000, diamond: 15_000, boxes: 450, title: 'xmas26_orn2' },
+  { step: 9, at: 150_000, diamond: 15_000, boxes: 450, title: 'xmas26_orn1' },
 ];
 
 /** 사다리 칭호 코드(지급 경로 = 도달 보상 수령). */

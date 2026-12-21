@@ -65,8 +65,8 @@ describe('오너먼트 규칙(순수)', () => {
     expect(ORNAMENT_LADDER.reduce((a, l) => a + l.boxes, 0)).toBe(1_203);
     // 칭호는 6만·15만 단계(2026-10-26 확정).
     expect(ORNAMENT_LADDER.filter((l) => l.title).map((l) => [l.at, l.title])).toEqual([
-      [60000, 'xmas26_orn1'],
-      [150000, 'xmas26_orn2'],
+      [60000, 'xmas26_orn2'],
+      [150000, 'xmas26_orn1'],
     ]);
     expect(ORNAMENT_EXCHANGE.box).toEqual({ ornament: 300, boxes: 3 });
     expect(ORNAMENT_EXCHANGE.diamond).toEqual({ ornament: 400, diamond: 100 });
@@ -140,7 +140,7 @@ describe.skipIf(skip)('오너먼트 통합(롤백 tx)', () => {
       await accrueOrnament({ userId: TEST_USER_ID, serverId: SERVER_ID, jobId: job, level: 60_000, at: IN }, tx);
       const before = await getWalletDiamond(tx, TEST_USER_ID, SERVER_ID);
       expect(await claimOrnamentStep(TEST_USER_ID, SERVER_ID, 6, IN, tx)).toEqual({ ok: true, step: 6, diamond: 4_000, boxes: 120, title: null });
-      expect(await claimOrnamentStep(TEST_USER_ID, SERVER_ID, 7, IN, tx)).toEqual({ ok: true, step: 7, diamond: 6_000, boxes: 180, title: 'xmas26_orn1' });
+      expect(await claimOrnamentStep(TEST_USER_ID, SERVER_ID, 7, IN, tx)).toEqual({ ok: true, step: 7, diamond: 6_000, boxes: 180, title: 'xmas26_orn2' });
       expect(await getWalletDiamond(tx, TEST_USER_ID, SERVER_ID)).toBe(before + 10_000n);
       expect(await claimOrnamentStep(TEST_USER_ID, SERVER_ID, 8, IN, tx)).toEqual({ ok: false, reason: 'NOT_REACHED' });
       const titles = async () =>
@@ -148,10 +148,10 @@ describe.skipIf(skip)('오너먼트 통합(롤백 tx)', () => {
           select title_code from user_titles
            where user_id = ${TEST_USER_ID}::uuid and server_id = ${SERVER_ID} and title_code like 'xmas26_%' order by title_code
         `)) as unknown as { title_code: string }[]).map((r) => r.title_code);
-      expect(await titles()).toEqual(['xmas26_orn1']);
+      expect(await titles()).toEqual(['xmas26_orn2']);
       await accrueOrnament({ userId: TEST_USER_ID, serverId: SERVER_ID, jobId: `${job}-b`, level: 90_000, at: IN }, tx);
       expect(await claimOrnamentStep(TEST_USER_ID, SERVER_ID, 8, IN, tx)).toEqual({ ok: true, step: 8, diamond: 10_000, boxes: 300, title: null });
-      expect(await claimOrnamentStep(TEST_USER_ID, SERVER_ID, 9, AFTER, tx)).toEqual({ ok: true, step: 9, diamond: 15_000, boxes: 450, title: 'xmas26_orn2' });
+      expect(await claimOrnamentStep(TEST_USER_ID, SERVER_ID, 9, AFTER, tx)).toEqual({ ok: true, step: 9, diamond: 15_000, boxes: 450, title: 'xmas26_orn1' });
       expect(await claimOrnamentStep(TEST_USER_ID, SERVER_ID, 9, AFTER, tx)).toEqual({ ok: false, reason: 'ALREADY' });
       expect(await titles()).toEqual(['xmas26_orn1', 'xmas26_orn2']);
     });

@@ -263,7 +263,7 @@ export function OrnamentPanel({ initial, ornSig, onOrnSpend }: { initial: Orname
                 <span className="truncate">
                   💎{n(l.diamond)} · 📦{l.boxes}
                 </span>
-                {/* 6만·15만 단계는 한정 칭호도 함께(산타클로스·SNOWMAN) — 순위 보상표처럼 실제 칭호로 미리보기(2026-10-27). */}
+                {/* 6만·15만 단계는 한정 칭호도 함께(SNOWMAN·산타클로스) — 순위 보상표처럼 실제 칭호로 미리보기(2026-10-27). */}
                 {l.title ? (
                   <span className="shrink-0 text-[11px]">
                     <TitleTag code={l.title} />
