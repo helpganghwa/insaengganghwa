@@ -189,6 +189,12 @@ export function BoardPanel({
   const place = useCallback(() => {
     const el = tileRefs.current[pos];
     if (!el) return;
+    // 숨은 탭에선 칸 크기가 0이라 말이 모서리에 놓였다가 탭이 보일 때 제자리로 미끄러져 갔다(12-21 검수).
+    // 숨은 동안엔 말을 빼 두고, 보이는 순간 새로 그려 이동 연출 없이 바로 제자리에 놓는다.
+    if (el.offsetWidth === 0) {
+      setPawnBox(null);
+      return;
+    }
     if (pos > 0 && pos < 6) dirRef.current = -1;
     else if (pos > 12 && pos < 18) dirRef.current = 1;
     const size = Math.round(el.offsetWidth * 1.12);
