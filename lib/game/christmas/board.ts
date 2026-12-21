@@ -22,7 +22,7 @@ import {
   boardSeed,
 } from './board-config';
 import { emptyTotals, rollOnce, type BoardEvent, type BoardState } from './board-engine';
-import { christmasPhase } from './config';
+import { CHRISTMAS_START_MS, christmasPhase } from './config';
 
 /**
  * 성탄 보드 — 조회·굴리기·주사위 받기/사기. 규칙은 board-config.ts, 엔진은 board-engine.ts(순수).
@@ -158,22 +158,30 @@ async function loadGuild(dbx: Dbx, userId: string, serverId: number): Promise<Bo
      where gm.user_id = ${userId}::uuid and gm.server_id = ${serverId} limit 1
   `)) as unknown as { id: string; name: string }[];
   if (!g) return null;
+  // 기여는 이 길드가 실제로 받은 몫(길드 기록 xmas_board_tax)으로 센다 — christmas_board.tax는 개인 누적이라
+  // 길드를 옮긴 사람의 이전 길드 몫까지 섞인다(12-21 검수). 떠난 길드원 몫도 길드 금고에 들어갔으니 합계에 넣는다.
   const rows = (await dbx.execute(sql`
-    select c.nickname, gm.user_id::text uid, coalesce(b.tax, 0)::int tax, coalesce(b.tax_box, 0)::int tax_box
-      from guild_members gm
-      join characters c on c.user_id = gm.user_id and c.server_id = gm.server_id
-      left join christmas_board b on b.user_id = gm.user_id and b.server_id = gm.server_id
-     where gm.guild_id = ${g.id}::bigint
-     order by coalesce(b.tax, 0) desc, coalesce(b.tax_box, 0) desc, c.nickname
-  `)) as unknown as { nickname: string; uid: string; tax: number; tax_box: number }[];
+    select c.nickname, a.uid, a.tax, a.tax_box
+      from (select actor_user_id::text uid, sum((detail->>'diamond')::int)::int tax, sum((detail->>'boxes')::int)::int tax_box
+              from guild_audit_log
+             where guild_id = ${g.id}::bigint and action = 'xmas_board_tax' and created_at >= ${new Date(CHRISTMAS_START_MS).toISOString()}
+             group by actor_user_id) a
+      left join characters c on c.user_id = a.uid::uuid and c.server_id = ${serverId}
+  `)) as unknown as { nickname: string | null; uid: string; tax: number; tax_box: number }[];
+  const [me] = (await dbx.execute(sql`
+    select nickname from characters where user_id = ${userId}::uuid and server_id = ${serverId} limit 1
+  `)) as unknown as { nickname: string }[];
+  const members = rows
+    .filter((r) => r.nickname && (r.tax > 0 || r.tax_box > 0))
+    .map((r) => ({ nickname: r.nickname as string, tax: Number(r.tax), taxBox: Number(r.tax_box), me: r.uid === userId }));
+  if (me && !members.some((m) => m.me)) members.push({ nickname: me.nickname, tax: 0, taxBox: 0, me: true });
+  members.sort((x, y) => y.tax - x.tax || y.taxBox - x.taxBox || x.nickname.localeCompare(y.nickname));
   return {
     id: g.id,
     name: g.name,
-    total: rows.reduce((a, r) => a + Number(r.tax), 0),
-    totalBox: rows.reduce((a, r) => a + Number(r.tax_box), 0),
-    members: rows
-      .filter((r) => r.tax > 0 || r.tax_box > 0 || r.uid === userId)
-      .map((r) => ({ nickname: r.nickname, tax: Number(r.tax), taxBox: Number(r.tax_box), me: r.uid === userId })),
+    total: rows.reduce((t, r) => t + Number(r.tax), 0),
+    totalBox: rows.reduce((t, r) => t + Number(r.tax_box), 0),
+    members,
   };
 }
 
@@ -442,9 +450,9 @@ export async function rollBoard(userId: string, serverId: number, times: number,
           `);
         }
         const [t] = (await tx.execute(sql`
-          select coalesce(sum(b.tax), 0)::int t, coalesce(sum(b.tax_box), 0)::int tb
-            from guild_members m join christmas_board b on b.user_id = m.user_id and b.server_id = m.server_id
-           where m.guild_id = ${gm.gid}::bigint
+          select coalesce(sum((detail->>'diamond')::int), 0)::int t, coalesce(sum((detail->>'boxes')::int), 0)::int tb
+            from guild_audit_log
+           where guild_id = ${gm.gid}::bigint and action = 'xmas_board_tax' and created_at >= ${new Date(CHRISTMAS_START_MS).toISOString()}
         `)) as unknown as { t: number; tb: number }[];
         guildTotal = { gem: Number(t?.t ?? 0), box: Number(t?.tb ?? 0) };
       }
