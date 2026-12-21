@@ -36,15 +36,15 @@
 
 | code | 이름 | 그림 후보 |
 |---|---|---|
-| `christmas_s1_weapon` | 밤새 안 비는 자루 | xm10_santaA_wpn1 |
+| `christmas_s1_weapon` | 산타의 선물 자루 | xm10_santaA_wpn1 |
 | `christmas_s1_armor` | 털깃 산타 드레스 | xm16_santaA_arm3 |
-| `christmas_s1_acc` | 솜방울 고깔모자 | xm16_santaA_hat3 |
+| `christmas_s1_acc` | 산타 모자 | xm16_santaA_hat3 |
 | `christmas_s2_weapon` | 호두 깨는 군도 | xm7_nut1_wpn |
-| `christmas_s2_armor` | 행진하는 붉은 제복 | xm7_nut1_arm |
-| `christmas_s2_acc` | 높다란 깃털 군모 | xm7_nut1_acc |
+| `christmas_s2_armor` | 금줄 장식 병정복 | xm7_nut1_arm |
+| `christmas_s2_acc` | 깃털 병정 군모 | xm7_nut1_acc |
 
 - 그림 후보와 아바타 시험은 `scripts/gen-xmas-cand.ts`·`scripts/test-xmas-avatars.ts`.
-- 아바타 착용 묘사: 드레스는 남자 아바타용 `wornDescMale`(재킷+긴바지), 군도는 `weapon-kind`에 saber, 고깔모자는 `wornDescChance`로 아바타를 만들 때마다 1/3 확률로 의상 산타 수염을 더한다(서버 RNG, 그림엔 수염 없음).
+- 아바타 착용 묘사: 드레스는 남자 아바타용 `wornDescMale`(재킷+긴바지), 군도는 `weapon-kind`에 saber, 산타 모자는 `wornDescChance`로 아바타를 만들 때마다 1/3 확률로 의상 산타 수염을 더한다(서버 RNG, 그림엔 수염 없음).
 
 ## 5. 칭호 6종 — 이름·칸 배정·이펙트 확정(12-21)
 

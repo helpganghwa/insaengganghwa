@@ -3,7 +3,7 @@ import type { CatalogItem } from './catalog';
 /**
  * 8차 편성(2026-12) — 크리스마스 6종(docs/CHRISTMAS.md). 슬롯당 2종을 더해 44 → 46.
  *
- * 2026-12-21 확정 — 산타클로스(선물 자루·드레스·고깔모자) · 호두까기 병정(군도·제복·군모).
+ * 2026-12-21 확정 — 산타클로스(선물 자루·드레스·모자) · 호두까기 병정(군도·제복·군모).
  *   그림은 scripts/gen-xmas-cand.ts 후보(xm10_santaA_wpn1 · xm16_santaA_arm3 · xm16_santaA_hat3 · xm7_nut1_wpn/arm/acc)에서 왔다.
  *   code는 뼈대 때의 christmas_s1_*(산타)·christmas_s2_*(호두까기)를 그대로 쓴다 — 스테이징 장착 행이 이 code를 가리킨다.
  * wornDesc는 아바타 시험(scripts/test-xmas-avatars.ts 1~4차)에서 사용자가 고른 묘사 그대로다(그림만 다시 만든 부위도 묘사는 유지).
@@ -16,7 +16,7 @@ export const CATALOG_V8: CatalogItem[] = [
   {
     key: 'christmas_s1_weapon',
     slot: 'weapon',
-    nameKo: '밤새 안 비는 자루',
+    nameKo: '산타의 선물 자루',
     region: '일반',
     tone: '위트',
     lore: '매끈한 빨간 천 자루의 목을 흰 끈으로 묶어 리본을 지었다. 입구 위로 초록 포장에 금 리본을 맨 선물 하나가 고개를 내민다. 하나를 꺼내면 어느새 다른 하나가 그 자리에 올라와 있어, 굴뚝을 다 돌 때까지 자루는 가벼워지지 않는다.',
@@ -40,7 +40,7 @@ export const CATALOG_V8: CatalogItem[] = [
   {
     key: 'christmas_s1_acc',
     slot: 'accessory',
-    nameKo: '솜방울 고깔모자',
+    nameKo: '산타 모자',
     region: '일반',
     tone: '위트',
     lore: '도톰한 흰 털 챙 위로 빨간 벨벳 고깔이 길게 늘어진다. 끝에 달린 솜방울은 걸을 때마다 어깨 옆에서 통통 튄다. 이상하게도 이 모자를 쓰고 거울 앞에 서면, 가끔 턱 아래로 하얀 수염이 함께 비친다.',
@@ -68,7 +68,7 @@ export const CATALOG_V8: CatalogItem[] = [
   {
     key: 'christmas_s2_armor',
     slot: 'armor',
-    nameKo: '행진하는 붉은 제복',
+    nameKo: '금줄 장식 병정복',
     region: '일반',
     tone: '영웅담',
     lore: '붉은 군복 가슴에 금줄 장식이 층층이 가로놓이고, 어깨에는 금 술 견장이 얹혔다. 흰 벨트와 흰 장갑, 흰 바지에 긴 검은 부츠까지 단추 하나 흐트러짐이 없다. 생쥐 왕과 싸운 밤에도 이 제복은 주름 하나 지지 않았다고 한다.',
@@ -79,7 +79,7 @@ export const CATALOG_V8: CatalogItem[] = [
   {
     key: 'christmas_s2_acc',
     slot: 'accessory',
-    nameKo: '높다란 깃털 군모',
+    nameKo: '깃털 병정 군모',
     region: '일반',
     tone: '장엄',
     lore: '높다란 검은 군모를 금 끈과 금 사슬이 두르고, 앞면에는 붉은 보석을 박은 금빛 햇살 문장이 빛난다. 꼭대기에는 흰 깃털이 곧게 솟았다. 키가 한 뼘쯤 커 보이는 덕분에, 쓰는 순간 누구든 대열의 맨 앞에 서고 싶어진다.',
