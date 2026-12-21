@@ -331,6 +331,6 @@ export const ASSET_VERSIONS: Record<string, string> = {
   "/og/raid/dragon_west.png": "bde7ad86",
   "/og/og-3.png": "f9e55cce",
   "/og/og-2.png": "cf937c31",
-  "/sprites/atlas.webp": "f6cd367e",
-  "/sprites/atlas-128.webp": "98fe9b6c"
+  "/sprites/atlas.webp": "52ed0f9d",
+  "/sprites/atlas-128.webp": "57a52c22"
 };
