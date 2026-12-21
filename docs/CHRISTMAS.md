@@ -44,6 +44,7 @@
 | `christmas_s2_acc` | 깃털 병정 군모 | xm7_nut1_acc |
 
 - 그림 후보와 아바타 시험은 `scripts/gen-xmas-cand.ts`·`scripts/test-xmas-avatars.ts`.
+- 해방 애니: 후보 객체(`scripts/obj-map-cand.json`)로 `gen-anim3` 생성, 문구는 `anim3-prompts.json`(본체 고정·은은한 광택·가벼운 흔들림), 수동 정렬 `scripts/xmas-align-1.json`(`build-align-xmas.ts` 화면 → `apply-align`) → `build-item-anim`으로 code에 연결.
 - 아바타 착용 묘사: 드레스는 남자 아바타용 `wornDescMale`(재킷+긴바지), 군도는 `weapon-kind`에 saber, 산타 모자는 `wornDescChance`로 아바타를 만들 때마다 1/3 확률로 의상 산타 수염을 더한다(서버 RNG, 그림엔 수염 없음).
 
 ## 5. 칭호 6종 — 이름·칸 배정·이펙트 확정(12-21)
