@@ -36,7 +36,7 @@ create table if not exists christmas_board_daily (
   user_id uuid not null references profiles(id) on delete cascade,
   server_id smallint not null,
   kst_day date not null,
-  -- 받은 오늘의 할 일(login·raid·expedition·melee·tower).
+  -- 받은 오늘의 할 일(login·raid·expedition·enhance·tower).
   tasks text[] not null default '{}',
   buy_point smallint not null default 0,
   buy_orn smallint not null default 0,

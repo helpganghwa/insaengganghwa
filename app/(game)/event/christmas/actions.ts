@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { getSessionUserId } from '@/lib/auth/session';
 import { actionBlock } from '@/lib/game/action-gate';
 import { makeErr, type ActionResult, type ErrorResult } from '@/lib/game/action-result';
-import { ORNAMENT_EXCHANGE, type OrnamentExchangeKind } from '@/lib/game/christmas/config';
+import { ORNAMENT_EXCHANGE, christmasPhase, type OrnamentExchangeKind } from '@/lib/game/christmas/config';
 import { claimOrnamentStep, exchangeOrnament, exchangeOrnamentForItem, type OrnamentItemState } from '@/lib/game/christmas/ornament';
 import {
   BoardError,
@@ -26,6 +26,7 @@ const MSG: Record<string, string> = {
   BLOCKED: '지금은 이용할 수 없어요.',
   RATE: '잠시 후 다시 시도해 주세요.',
   CLOSED: '이벤트 기간이 끝났어요.',
+  NOT_STARTED: '아직 이벤트가 시작되지 않았어요.',
   UNKNOWN_STEP: '없는 단계예요.',
   NOT_REACHED: '아직 도달하지 않은 단계예요.',
   ALREADY: '이미 받은 보상이에요.',
@@ -34,7 +35,9 @@ const MSG: Record<string, string> = {
   BAD_ITEM: '교환할 수 없는 장비예요.',
   CAP: '내 최고 초월 단계까지만 교환할 수 있어요.',
 };
-const err = makeErr(MSG);
+const baseErr = makeErr(MSG);
+// 기간 밖 거절은 모두 CLOSED로 오므로, 시작 전에 열어 둔 탭에서 누른 경우는 문구만 갈라 준다(12-21 검수).
+const err = (code: string): ErrorResult => baseErr(code === 'CLOSED' && christmasPhase() === 'before' ? 'NOT_STARTED' : code);
 
 /** 도달 보상 수령 — 서버 권위 재검증 + 멱등(PK). */
 export async function claimOrnamentStepAction(
