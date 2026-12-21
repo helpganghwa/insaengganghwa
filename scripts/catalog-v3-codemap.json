@@ -282,5 +282,29 @@
   "hw7_vamp_tophat": {
     "code": "halloween_vamp_tophat",
     "slot": "accessory"
+  },
+  "xm10_santaA_wpn1": {
+    "code": "christmas_s1_weapon",
+    "slot": "weapon"
+  },
+  "xm16_santaA_arm3": {
+    "code": "christmas_s1_armor",
+    "slot": "armor"
+  },
+  "xm16_santaA_hat3": {
+    "code": "christmas_s1_acc",
+    "slot": "accessory"
+  },
+  "xm7_nut1_wpn": {
+    "code": "christmas_s2_weapon",
+    "slot": "weapon"
+  },
+  "xm7_nut1_arm": {
+    "code": "christmas_s2_armor",
+    "slot": "armor"
+  },
+  "xm7_nut1_acc": {
+    "code": "christmas_s2_acc",
+    "slot": "accessory"
   }
 }
