@@ -354,7 +354,8 @@ export type BoardRollResult = {
   dice: number;
   gained: { gem: number; box: number; dice: number; tax: number; taxBox: number; titles: string[] };
   totals: BoardOverview['totals'];
-  guildTotal: { gem: number; box: number } | null;
+  /** 이 길드가 받은 세금 합과 그중 내 몫(길드 기록 기준 — 길드를 옮기기 전 몫은 들어가지 않는다). */
+  guildTotal: { gem: number; box: number; mineGem: number; mineBox: number } | null;
 };
 
 /**
@@ -450,11 +451,13 @@ export async function rollBoard(userId: string, serverId: number, times: number,
           `);
         }
         const [t] = (await tx.execute(sql`
-          select coalesce(sum((detail->>'diamond')::int), 0)::int t, coalesce(sum((detail->>'boxes')::int), 0)::int tb
+          select coalesce(sum((detail->>'diamond')::int), 0)::int t, coalesce(sum((detail->>'boxes')::int), 0)::int tb,
+                 coalesce(sum((detail->>'diamond')::int) filter (where actor_user_id = ${userId}::uuid), 0)::int mt,
+                 coalesce(sum((detail->>'boxes')::int) filter (where actor_user_id = ${userId}::uuid), 0)::int mb
             from guild_audit_log
            where guild_id = ${gm.gid}::bigint and action = 'xmas_board_tax' and created_at >= ${new Date(CHRISTMAS_START_MS).toISOString()}
-        `)) as unknown as { t: number; tb: number }[];
-        guildTotal = { gem: Number(t?.t ?? 0), box: Number(t?.tb ?? 0) };
+        `)) as unknown as { t: number; tb: number; mt: number; mb: number }[];
+        guildTotal = { gem: Number(t?.t ?? 0), box: Number(t?.tb ?? 0), mineGem: Number(t?.mt ?? 0), mineBox: Number(t?.mb ?? 0) };
       }
     }
     for (const code of sum.titles) {

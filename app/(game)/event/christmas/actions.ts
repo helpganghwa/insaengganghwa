@@ -123,6 +123,18 @@ function boardFail(e: unknown) {
   throw e;
 }
 
+/** 보드 화면 다시 맞추기(읽기 전용) — 자정이 지나거나 앱에 돌아왔을 때 오늘 할 일·구매 횟수를 새로 받는다(12-21 검수). */
+export async function boardOverviewAction(): Promise<ActionResult<{ overview: BoardOverview }>> {
+  const userId = await getSessionUserId();
+  if (!userId) return boardErr('AUTH');
+  try {
+    const overview = await getBoardOverview(userId, await getActiveServerId());
+    return { status: 'success', overview };
+  } catch (e) {
+    return boardFail(e);
+  }
+}
+
 /** 굴리기 — 1·5·10번. 결과(이벤트 목록)는 서버가 정하고 화면은 재생만 한다. */
 export async function rollBoardAction(times: number): Promise<ActionResult<{ r: BoardRollResult }>> {
   const g = await boardGate();

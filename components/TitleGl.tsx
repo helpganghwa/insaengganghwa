@@ -44,6 +44,8 @@ type Tag = {
   n: number;
   vis: boolean;
   drawnStill: boolean;
+  /** 첫 그림을 올렸는지 — 그 뒤에만 DOM 글자를 투명(.glon)으로 바꾼다(그 전엔 대체 색으로 보인다, 12-21 검수). */
+  on: boolean;
 };
 
 type Prog = { pr: WebGLProgram; U: Record<string, WebGLUniformLocation | null>; al: number };
@@ -136,6 +138,7 @@ class Renderer {
     cancelAnimationFrame(this.raf);
     this.raf = 0;
     for (const t of this.tags) {
+      t.el.classList.remove('glon');
       t.el.classList.add('nogl');
       t.cv.remove();
     }
@@ -291,6 +294,10 @@ class Renderer {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     t.ctx.clearRect(0, 0, t.W, t.H);
     t.ctx.drawImage(this.canvas!, 0, GLH - t.H, t.W, t.H, 0, 0, t.W, t.H);
+    if (!t.on) {
+      t.on = true;
+      t.el.classList.add('glon');
+    }
   }
 
   private frame = (now: number) => {
@@ -348,6 +355,7 @@ class Renderer {
       n: 0,
       vis: !this.io,
       drawnStill: false,
+      on: false,
     };
     this.build(t);
     if (!this.prog(t.mode)) {
@@ -397,7 +405,7 @@ export function TitleGl({ fx, label, still }: { fx: XmasGlFx; label: string; sti
     return () => {
       gone = true;
       if (tag) r.remove(tag);
-      el.classList.remove('nogl');
+      el.classList.remove('nogl', 'glon');
       el.style.width = '';
       el.style.letterSpacing = '';
     };

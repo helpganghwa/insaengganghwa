@@ -23,6 +23,11 @@ type DiamondActions = {
       서버 판정에 맡긴다. ⚠ 같은 핸들러에서 optimisticAdjust 직후 get()은 배칭 전 값일 수
       있음 — ensure를 차감보다 먼저 부를 것(현 호출부 전부 준수). */
   get: () => bigint | null;
+  /** 서버엔 이미 들어갔지만 화면엔 아직 안 보일 보상(성탄 보드 재생 중 💎) — 표시는 그대로 두고 맡아 둔다.
+      그 사이 setBase(복귀 재동기화·레이아웃 재렌더)가 와도 맡은 몫을 빼고 맞춰 두 번 더해지지 않는다(12-21 검수). */
+  holdCredit: (n: bigint) => void;
+  /** 맡아 둔 보상을 화면에 더한다. */
+  releaseCredit: (n: bigint) => void;
 };
 
 const DiamondValueContext = createContext<bigint | null>(null);
@@ -39,6 +44,7 @@ export function DiamondProvider({
   // get()용 미러 — updater 안에서 동기 갱신(StrictMode 중복 호출에도 결정론이라 안전).
   // init=false 동안 get()은 null(서버 잔액 미주입 — setBase가 처음 켠다).
   const ref = useRef<{ v: bigint; init: boolean }>({ v: initial, init: false });
+  const held = useRef(0n);
   // 함수형 업데이트만 사용 — state를 캡처하지 않아 마운트 후 영구 안정.
   const actions = useMemo<DiamondActions>(
     () => ({
@@ -49,9 +55,22 @@ export function DiamondProvider({
         }),
       setBase: (next) =>
         setDiamond(() => {
-          ref.current = { v: next, init: true };
-          return next;
+          const shown = next - held.current;
+          ref.current = { v: shown, init: true };
+          return shown;
         }),
+      holdCredit: (n) => {
+        held.current += n;
+      },
+      releaseCredit: (n) => {
+        const r = n > held.current ? held.current : n;
+        if (r <= 0n) return;
+        held.current -= r;
+        setDiamond((d) => {
+          ref.current = { v: d + r, init: ref.current.init };
+          return d + r;
+        });
+      },
       get: () => (ref.current.init ? ref.current.v : null),
     }),
     [],
@@ -69,7 +88,7 @@ export function useDiamondValue(): bigint {
 }
 
 /** 액션만 — 영구 안정 참조(다이아 변동에 리렌더 안 됨). 컨텍스트 밖에선 no-op 폴백. */
-const NOOP_ACTIONS: DiamondActions = { optimisticAdjust: () => {}, setBase: () => {}, get: () => null };
+const NOOP_ACTIONS: DiamondActions = { optimisticAdjust: () => {}, setBase: () => {}, get: () => null, holdCredit: () => {}, releaseCredit: () => {} };
 export function useDiamondActions(): DiamondActions {
   return useContext(DiamondActionsContext) ?? NOOP_ACTIONS;
 }

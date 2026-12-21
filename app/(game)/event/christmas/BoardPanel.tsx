@@ -11,6 +11,7 @@ import { ModalButton, ModalLayout } from '@/components/ModalLayout';
 import { XMAS } from './xmas-theme';
 import { useResourceToast } from '@/components/ResourceToast';
 import { assetUrl } from '@/lib/asset-versions';
+import { serverNow } from '@/lib/client/server-clock';
 import { MILEAGE_PER_MELEE_POINT } from '@/lib/game/balance';
 import type { BoardOverview, BoardRollResult, BoardRollRow } from '@/lib/game/christmas/board';
 import {
@@ -33,7 +34,7 @@ import {
 import type { BoardTile } from '@/lib/game/christmas/board-config';
 import type { BoardEvent } from '@/lib/game/christmas/board-engine';
 
-import { buyBoardDiceAction, claimBoardDiceAction, rollBoardAction } from './actions';
+import { boardOverviewAction, buyBoardDiceAction, claimBoardDiceAction, rollBoardAction } from './actions';
 import s from './board.module.css';
 import type { OrnSig } from './orn-sync';
 import { BOARD_IMG, cardLabel, describeRoll, n, tileIcon, tileInfo, tileTag, type LogPart } from './board-view';
@@ -100,15 +101,18 @@ export function BoardPanel({
   onDiceChange,
   ornSig,
   onOrnSpend,
+  over = false,
 }: {
   initial: BoardOverview;
+  /** 화면을 연 채 적립 마감(12/31 23:59)이 지났는지 — 서버 국면은 처음 받은 값이라 클라 시계로 막는다(12-21 검수). */
+  over?: boolean;
   onDiceChange?: (dice: number, claimable: number) => void;
   /** 오너먼트 탭에서 쓴 오너먼트 신호 — 보드의 '오너먼트로 사기' 남은 수를 맞춘다(12-21 검수). */
   ornSig?: OrnSig | null;
   onOrnSpend?: (delta: number) => void;
 }) {
   const { showError, showHeaderToast } = useResourceToast();
-  const { optimisticAdjust } = useDiamondActions();
+  const { optimisticAdjust, holdCredit, releaseCredit } = useDiamondActions();
   const gemGate = useDiamondGate();
 
   const [ov, setOv] = useState(initial);
@@ -156,10 +160,12 @@ export function BoardPanel({
   const dirRef = useRef(-1);
   const alive = useRef(true);
   const pendingGem = useRef(0);
-  const optimisticAdjustRef = useRef(optimisticAdjust);
+  /** 굴리기·받기·사기를 할 때마다 올린다 — 다시 맞추기 응답이 그 뒤 상태를 덮지 않게. */
+  const opSeq = useRef(0);
+  const releaseCreditRef = useRef(releaseCredit);
   useEffect(() => {
-    optimisticAdjustRef.current = optimisticAdjust;
-  }, [optimisticAdjust]);
+    releaseCreditRef.current = releaseCredit;
+  }, [releaseCredit]);
   const reduced = useRef(false);
 
   useEffect(() => {
@@ -168,12 +174,12 @@ export function BoardPanel({
     return () => {
       alive.current = false;
       // 재생 도중 화면을 떠나면 헤더 💎에 못 더한 보상을 여기서 더한다(12-21 검수).
-      if (pendingGem.current > 0) optimisticAdjustRef.current(BigInt(pendingGem.current));
+      if (pendingGem.current > 0) releaseCreditRef.current(BigInt(pendingGem.current));
       pendingGem.current = 0;
     };
   }, []);
 
-  const live = ov.phase === 'accrue';
+  const live = ov.phase === 'accrue' && !over;
   const claimable = ov.tasks.filter((t) => t.done && !t.claimed).length;
   useEffect(() => {
     onDiceChange?.(dice, live ? claimable : 0);
@@ -394,6 +400,7 @@ export function BoardPanel({
   const roll = async () => {
     if (busy || dice < 1 || !live || pendingReq.current > 0) return;
     const times = Math.min(mult, dice);
+    opSeq.current += 1;
     setBusy(true);
     // 낙관: 굴릴 주사위를 바로 뺀다(눈·이동·보상은 서버 난수라 응답 뒤 재생). 실패하면 되돌린다.
     setDice((d) => d - times);
@@ -407,13 +414,14 @@ export function BoardPanel({
     }
     const res = r.r;
     pendingGem.current = res.gained.gem;
+    if (res.gained.gem > 0) holdCredit(BigInt(res.gained.gem));
     const fast = res.rolls.length > 1 || reduced.current;
     for (const row of res.rolls) {
       if (!alive.current) return;
       await playRoll(row, fast);
     }
     if (!alive.current) return;
-    if (pendingGem.current > 0) optimisticAdjust(BigInt(pendingGem.current));
+    if (pendingGem.current > 0) releaseCredit(BigInt(pendingGem.current));
     pendingGem.current = 0;
     // 재생이 끝나면 서버 값으로 맞춘다(재생 중 어긋남이 있어도 여기서 정본으로).
     posRef.current = res.state.pos;
@@ -428,7 +436,7 @@ export function BoardPanel({
       totals: res.totals,
       guild:
         o.guild && res.guildTotal !== null
-          ? { ...o.guild, total: res.guildTotal.gem, totalBox: res.guildTotal.box, members: bumpMe(o.guild.members, res.totals.tax, res.totals.taxBox) }
+          ? { ...o.guild, total: res.guildTotal.gem, totalBox: res.guildTotal.box, members: bumpMe(o.guild.members, res.guildTotal.mineGem, res.guildTotal.mineBox) }
           : o.guild,
     }));
     setRows((rs) => {
@@ -455,6 +463,7 @@ export function BoardPanel({
       dice: o.dice + (claimed ? gain : -gain),
       tasks: o.tasks.map((t) => (targets.includes(t.task) ? { ...t, claimed } : t)),
     });
+    opSeq.current += 1;
     setOv(mark(true));
     setDice((d) => d + gain);
     showHeaderToast({ title: `주사위 ${gain}개 받음`, detail: `남은 주사위 ${dice + gain}개` });
@@ -496,6 +505,7 @@ export function BoardPanel({
             };
     // 같은 종류를 연달아 누를 때 다음 가격이 응답과 어긋나지 않게, 응답까지 사기 버튼만 잠깐 잠근다(화면 값은 이미 바뀜).
     setGetBusy(true);
+    opSeq.current += 1;
     if (kind === 'orn') onOrnSpend?.(b.ornPrice);
     setOv((o) => ({ ...o, buy: next, dice: o.dice + 1 }));
     setDice((d) => d + 1);
@@ -521,6 +531,54 @@ export function BoardPanel({
       .catch(() => rollback('지금은 살 수 없어요. 잠시 후 다시 시도해 주세요.'))
       .finally(() => setGetBusy(false));
   };
+
+  // ─── 다시 맞추기 ───────────────────────────────────
+  // 화면을 연 채 KST 자정이 지나거나 앱에 돌아오면 오늘 할 일·구매 횟수가 어제 값에 머문다(12-21 검수).
+  // 읽기 전용으로 새로 받아, 그 사이 굴리기·받기·사기가 없었을 때만 덮어쓴다.
+  const getBusyRef = useRef(getBusy);
+  useEffect(() => {
+    getBusyRef.current = getBusy;
+  }, [getBusy]);
+  /** 시작했으면 true — 굴리는 중이면 건너뛰고 다음 확인 때 다시 시도한다. */
+  const resync = useCallback((): boolean => {
+    if (busyRef.current || getBusyRef.current || pendingReq.current > 0) return false;
+    const seq = opSeq.current;
+    boardOverviewAction()
+      .then((r) => {
+        if (r.status !== 'success' || !alive.current) return;
+        if (seq !== opSeq.current || busyRef.current || getBusyRef.current || pendingReq.current > 0) return;
+        const o = r.overview;
+        setOv(o);
+        setDice(o.dice);
+        posRef.current = o.state.pos;
+        setPos(o.state.pos);
+        setLap(o.state.lap);
+        setSock(o.state.sock);
+        setRows(o.recent.map(toRow));
+      })
+      .catch(() => {}); // 조용히 넘긴다 — 다음 복귀·자정에 다시 맞춘다.
+    return true;
+  }, []);
+  useEffect(() => {
+    if (initial.phase !== 'accrue') return;
+    let hiddenAt = 0;
+    const onVis = () => {
+      if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+      else if (hiddenAt && Date.now() - hiddenAt > 30_000) resync();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    // KST 날짜가 바뀌면(서버 시계 기준, 30초마다 확인) 다시 맞춘다 — 며칠 열어 둬도 매일 맞는다.
+    const kstDay = () => Math.floor((serverNow() + 9 * 3600_000) / 86_400_000);
+    let day = kstDay();
+    const t = setInterval(() => {
+      const d = kstDay();
+      if (d !== day && resync()) day = d;
+    }, 30_000);
+    return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      clearInterval(t);
+    };
+  }, [initial.phase, resync]);
 
   // 칸을 누르면 모든 칸 종류 안내 팝업(12-21: 토스트 대신), 누른 칸 종류를 강조.
   const tapTile = (i: number) => {
@@ -926,7 +984,7 @@ function GetPopup({
               닫기
             </ModalButton>
             <ModalButton tone="xmas" onClick={() => onClaim()} disabled={!live || busy || claimable === 0}>
-              {claimable > 0 ? `모두 받기 (${claimable})` : '모두 받음'}
+              {claimable > 0 ? `모두 받기 (${claimable})` : doneCount === ov.tasks.length ? '모두 받음' : '모두 받기'}
             </ModalButton>
           </>
         }

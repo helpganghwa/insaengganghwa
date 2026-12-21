@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 
 import { PageHeader } from '@/components/ui/PageHeader';
@@ -60,6 +61,14 @@ export function ChristmasEventClient({
   }, [live]);
   // 페이지를 연 채 마감이 지나면 서버 국면(prop)은 그대로라 '00:00:00 남음'에 멈춘다 — 클라 시계로 0 이하면 확정 표기로 넘긴다(2026-10-27 최종 검수).
   const over = live && now !== null && CHRISTMAS_ACCRUE_END_MS - now <= 0;
+  // 마감이 지나면 한 번만 서버 값을 다시 받는다(타이머 경로라 §11.7 허용) — 패널은 국면을 key로 써서 새 값으로 다시 그린다.
+  // 그 사이(응답 전) 보드는 over로 바로 막는다(12-21 검수: 마감 뒤에도 굴리기·사기 버튼이 살아 있던 문제).
+  const router = useRouter();
+  useEffect(() => {
+    if (!over) return;
+    const t = setTimeout(() => router.refresh(), 1500);
+    return () => clearTimeout(t);
+  }, [over, router]);
   const rightText =
     board.phase === 'before' ? `${CHRISTMAS_START_LABEL} 시작` : live && !over ? (now === null ? ' ' : `${fmtLeft(CHRISTMAS_ACCRUE_END_MS - now)} 남음`) : `${CHRISTMAS_ACCRUE_END_LABEL} 확정`;
   // 남은 시간 칩 — 대회 중엔 주황 유리, 결과 기간엔 보라(2026-10-27 UI 시안 9).
@@ -92,14 +101,14 @@ export function ChristmasEventClient({
       </div>
       <div className="px-4">
         <div hidden={tab !== 'rank'}>
-          <RankPanel board={board} />
+          <RankPanel key={board.phase} board={board} />
         </div>
         <div hidden={tab !== 'ornament'}>
-          <OrnamentPanel initial={ornament} ornSig={ornSig} onOrnSpend={spendFromOrn} />
+          <OrnamentPanel key={ornament.phase} initial={ornament} ornSig={ornSig} onOrnSpend={spendFromOrn} />
         </div>
         <div hidden={tab !== 'board'}>
           {dice ? (
-            <BoardPanel initial={dice} onDiceChange={onDiceChange} ornSig={ornSig} onOrnSpend={spendFromBoard} />
+            <BoardPanel key={dice.phase} initial={dice} over={over} onDiceChange={onDiceChange} ornSig={ornSig} onOrnSpend={spendFromBoard} />
           ) : (
             <p className="py-10 text-center text-sm text-zinc-500">잠시 후 다시 시도해 주세요.</p>
           )}
