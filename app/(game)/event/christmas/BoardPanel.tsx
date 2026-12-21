@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { penFont } from './letter-font';
 
 import { useDiamondActions } from '@/components/DiamondContext';
@@ -60,6 +61,26 @@ const PIPS: Record<number, number[]> = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0,
 const FACE: Record<number, [number, number]> = { 1: [0, 0], 6: [0, 180], 3: [0, -90], 4: [0, 90], 2: [-90, 0], 5: [90, 0] };
 
 type LogRow = { no: number; die: number; parts: LogPart[] };
+type GiftItem = { kind: 'gem' | 'box' | 'dice'; amount: number };
+type GiftView = {
+  phase: 'pick' | 'shake' | 'mine' | 'all';
+  chosen: number;
+  items: GiftItem[];
+  x2: boolean;
+  pick: ((i: number) => void) | null;
+  close: (() => void) | null;
+};
+/** 고르지 않은 두 상자에 보여 줄 남은 선물의 순서 — 결과와 무관한 보여 주기용이라 화면에서 섞는다. */
+const shuffled = <T,>(a: readonly T[]): T[] => {
+  const r = a.slice();
+  for (let i = r.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [r[i], r[j]] = [r[j]!, r[i]!];
+  }
+  return r;
+};
+const GIFT_W = [37, 38, 39]; // 상자 그림 너비(px, 원본) — 화면에선 1.75배
+
 type Reward = { kind: '' | 'tax' | 'card'; img?: string; emoji?: string; big: string; label: string };
 type Popup = 'tot' | 'get' | 'log' | 'guide' | 'mile' | null;
 
@@ -143,7 +164,8 @@ export function BoardPanel({
   const [cubeT, setCubeT] = useState({ t: 'rotateX(0deg) rotateY(0deg)', d: '.9s' });
   const [big, setBig] = useState<{ v: number; k: number } | null>(null);
   const [reward, setReward] = useState<Reward | null>(null);
-  const [gift, setGift] = useState<(() => void) | null>(null);
+  // 선물 고르기(12-21 개편) — pick(고르기)→shake(흔들림)→mine(고른 상자 열림)→all(나머지 둘도 열림). close가 생기면 화면 어디든 눌러 닫는다.
+  const [gift, setGift] = useState<GiftView | null>(null);
   // 산타의 편지 — sealed(두루마리)→open(편지지)→out(말려 닫힘). next는 지금 단계에서 누를 때 부를 함수(없으면 누름 무시).
   const [letter, setLetter] = useState<{ card: BoardCard; phase: 'sealed' | 'open' | 'out'; next: (() => void) | null } | null>(null);
   // 길드 없이 세금 칸 도착 — 안내 팝업을 닫을 때까지 재생을 멈춘다(12-18).
@@ -390,10 +412,25 @@ export function BoardPanel({
           if (e.src === 'sock') setSock(0);
           if (e.kind === 'dice') setDice((d) => d + e.amount);
           if (fast) break;
-          if (e.src === 'gift') {
+          if (e.src === 'gift' && (e.kind === 'gem' || e.kind === 'box' || e.kind === 'dice')) {
+            // 고른 상자 = 서버가 이미 정한 선물. 나머지 두 상자 = 남은 두 선물(선물은 세 가지라 그대로 보여 줄 수 있다).
             setDim(true);
-            await new Promise<void>((res) => setGift(() => res));
+            const chosen = await new Promise<number>((res) => setGift({ phase: 'pick', chosen: -1, items: [], x2: e.x2, pick: res, close: null }));
+            if (!alive.current) return;
+            const rest = shuffled(BOARD_GIFTS.filter((g) => g.kind !== e.kind));
+            const items = [0, 1, 2].map((i) => (i === chosen ? { kind: e.kind as GiftItem['kind'], amount: e.amount } : rest.shift()!));
+            setGift({ phase: 'shake', chosen, items, x2: e.x2, pick: null, close: null });
+            await sleep(reduced.current ? 0 : 420);
+            setGift((g) => g && { ...g, phase: 'mine' });
+            await sleep(reduced.current ? 300 : 900);
+            setGift((g) => g && { ...g, phase: 'all' });
+            await sleep(500);
+            if (!alive.current) return;
+            await new Promise<void>((res) => setGift((g) => g && { ...g, close: res }));
             setGift(null);
+            setDim(false);
+            if (e.kind !== 'dice') await fly({ emoji: e.kind === 'gem' ? '💎' : '📦' });
+            break;
           }
           if (e.kind === 'tax' || e.kind === 'taxBox') {
             await showReward({ kind: 'tax', img: 'tax', big: `${e.kind === 'tax' ? '💎' : '📦'} +${n(e.amount)}${e.x2 ? ' (2배)' : ''}`, label: '길드 세금으로' });
@@ -727,13 +764,11 @@ export function BoardPanel({
                 <span>{reward.label}</span>
               </div>
             )}
+            <span aria-hidden className={`${penFont.className} ${s.ltWarm}`}>
+              착한 아이에게 산타 할아버지가 {Object.values(LETTER_LINE).join(' ')}
+            </span>
             {letter && (
-              <button
-                type="button"
-                className={s.ltBtn}
-                aria-label={letter.phase === 'sealed' ? '산타의 편지 펼치기' : '산타의 편지 닫기'}
-                onClick={() => letter.next?.()}
-              >
+              <div className={s.ltBtn}>
                 {letter.phase === 'sealed' ? (
                   <>
                     <span className={s.ltScroll}>
@@ -750,7 +785,9 @@ export function BoardPanel({
                         <b className={s.ltWhat}>{cardLabel(letter.card)}</b>
                         <span className={`${penFont.className} ${s.ltBody}`}>{LETTER_LINE[letter.card]}</span>
                         <span className={`${penFont.className} ${s.ltFrom}`}>산타 할아버지가</span>
-                        <span className={s.ltStamp} />
+                        <span className={s.ltStamp}>
+                          <Img k="santa-face" />
+                        </span>
                         <span className={s.ltHolly}>
                           <i />
                           <i />
@@ -762,18 +799,65 @@ export function BoardPanel({
                     <span className={s.ltSeal} />
                   </span>
                 )}
-              </button>
+              </div>
             )}
+            {/* 편지는 화면 어디를 눌러도 열리고 닫힌다(12-21 검수) — 화면 전체를 덮는 투명 버튼을 body에 띄운다. */}
+            {letter &&
+              createPortal(
+                <button
+                  type="button"
+                  className={s.ltCatch}
+                  aria-label={letter.phase === 'sealed' ? '산타의 편지 펼치기' : '산타의 편지 닫기'}
+                  onClick={() => letter.next?.()}
+                />,
+                document.body,
+              )}
             {gift && (
               <div className={s.gifts}>
-                <p className="text-[13px] font-extrabold text-[#fff2d6] drop-shadow-[0_1px_1px_#000]">선물 상자를 골라 주세요</p>
-                <div className="flex gap-3">
-                  {['#b3261e', '#1f6b34', '#2a5d8f'].map((bg, i) => (
-                    <button key={i} type="button" aria-label={`${i + 1}번 상자`} onClick={() => gift()} className={s.gbox} style={{ background: bg }} />
-                  ))}
+                <p className={`${s.gfTitle} ${gift.phase === 'pick' ? '' : s.gfHide}`}>선물 상자를 골라 주세요</p>
+                <div className={s.gfRow}>
+                  {[0, 1, 2].map((i) => {
+                    const item = gift.items[i];
+                    const mine = i === gift.chosen;
+                    const opened = gift.phase === 'all' || (gift.phase === 'mine' && mine);
+                    const cls = [
+                      s.gfSlot,
+                      gift.phase === 'pick' ? s.gfWait : '',
+                      opened ? s.gfOpen : '',
+                      item && !mine ? s.gfOther : '',
+                      (gift.phase === 'shake' || gift.phase === 'mine') && !mine ? s.gfDim : '',
+                    ].join(' ');
+                    return (
+                      <div key={i} className={cls}>
+                        <span className={s.gfGlow} />
+                        <button
+                          type="button"
+                          aria-label={`${i + 1}번 상자`}
+                          disabled={gift.phase !== 'pick'}
+                          onClick={() => gift.pick?.(i)}
+                          className={`${s.gfPick} ${gift.phase === 'shake' && mine ? s.gfShake : ''}`}
+                          style={{ width: GIFT_W[i]! * 1.75 }}
+                        >
+                          <Img k={`gift-lid${i}`} className={s.gfLid} />
+                          <Img k={`gift-body${i}`} />
+                        </button>
+                        {item && (
+                          <span className={s.gfPrize}>
+                            <span className={s.gfIc}>{item.kind === 'dice' ? <Img k="dice" /> : item.kind === 'gem' ? '💎' : '📦'}</span>
+                            <b>
+                              {item.kind === 'dice' ? `주사위 +${n(item.amount)}` : `+${n(item.amount)}`}
+                              {mine && gift.x2 ? ' (2배)' : ''}
+                            </b>
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
+            {gift?.close &&
+              createPortal(<button type="button" className={s.ltCatch} aria-label="선물 닫기" onClick={() => gift.close?.()} />, document.body)}
           </div>
           {pawnBox && (
             <div

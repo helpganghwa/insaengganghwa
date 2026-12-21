@@ -425,33 +425,181 @@
   justify-content: center;
   gap: 10px;
 }
-.gbox {
-  width: 56px;
-  height: 56px;
-  border-radius: 10px;
-  position: relative;
-  border: 0;
-  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35);
+/* 선물 상자(12-21) — 보드 선물 칸 그림을 뚜껑·몸통으로 나눠 크게. 고르면 흔들리다 뚜껑이 날아가고, 나머지 둘도 열린다. */
+.gfTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+  color: #fff2d6;
+  text-shadow: 0 1px 2px #000, 0 0 8px rgba(0, 0, 0, 0.9);
+  transition: opacity 0.2s;
 }
-.gbox::before {
-  content: '';
+.gfHide {
+  opacity: 0;
+}
+.gfRow {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  margin-top: 46px;
+}
+.gfSlot {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  transition: opacity 0.25s;
+}
+.gfPick {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.gfPick:disabled {
+  cursor: default;
+}
+.gfPick img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.gfWait .gfPick {
+  animation: gfBob 1.5s ease-in-out infinite;
+}
+.gfWait:nth-child(2) .gfPick {
+  animation-delay: 0.18s;
+}
+.gfWait:nth-child(3) .gfPick {
+  animation-delay: 0.36s;
+}
+@keyframes gfBob {
+  0%,
+  55%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-6px);
+  }
+}
+.gfDim {
+  opacity: 0.55;
+}
+.gfShake {
+  animation: gfShake 0.4s ease-in-out;
+}
+@keyframes gfShake {
+  20% {
+    transform: rotate(-8deg);
+  }
+  40% {
+    transform: rotate(7deg);
+  }
+  60% {
+    transform: rotate(-5deg);
+  }
+  80% {
+    transform: rotate(3deg);
+  }
+}
+.gfLid {
+  position: relative;
+  z-index: 2;
+  transition:
+    transform 0.45s cubic-bezier(0.2, 0.8, 0.3, 1),
+    opacity 0.45s;
+}
+.gfOpen .gfLid {
+  transform: translate(14px, -34px) rotate(24deg);
+  opacity: 0;
+}
+.gfGlow {
   position: absolute;
   left: 50%;
-  top: 0;
-  bottom: 0;
-  width: 9px;
-  margin-left: -4.5px;
-  background: #fde68a;
+  bottom: 30px;
+  width: 70px;
+  height: 70px;
+  margin-left: -35px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 225, 130, 0.85), rgba(255, 200, 80, 0) 70%);
+  opacity: 0;
+  transform: scale(0.4);
+  transition:
+    opacity 0.3s,
+    transform 0.4s;
+  pointer-events: none;
 }
-.gbox::after {
-  content: '';
+.gfOpen .gfGlow {
+  opacity: 1;
+  transform: scale(1);
+}
+.gfOther.gfOpen .gfGlow {
+  opacity: 0.35;
+}
+.gfPrize {
   position: absolute;
-  top: 50%;
-  left: 0;
-  right: 0;
-  height: 9px;
-  margin-top: -4.5px;
-  background: #fde68a;
+  left: 50%;
+  bottom: calc(100% - 10px);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translate(-50%, 10px) scale(0.4);
+  opacity: 0;
+  transition:
+    transform 0.45s cubic-bezier(0.2, 1.4, 0.4, 1),
+    opacity 0.3s;
+  pointer-events: none;
+}
+.gfOpen .gfPrize {
+  transform: translate(-50%, 0) scale(1);
+  opacity: 1;
+}
+.gfIc {
+  display: flex;
+  align-items: center;
+  height: 34px;
+  font-size: 30px;
+  line-height: 34px;
+}
+.gfIc img {
+  width: 34px;
+  height: 34px;
+}
+.gfPrize b {
+  font-size: 15px;
+  font-weight: 900;
+  color: #ffd75e;
+  white-space: nowrap;
+  text-shadow: 0 2px 0 #5a2a06, 0 0 8px rgba(0, 0, 0, 0.7);
+}
+.gfOther .gfIc {
+  height: 26px;
+  font-size: 22px;
+  line-height: 26px;
+}
+.gfOther .gfIc img {
+  width: 26px;
+  height: 26px;
+}
+.gfOther .gfPrize b {
+  font-size: 12px;
+  color: #e9e2d2;
+  text-shadow: 0 1px 0 #000;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gfWait .gfPick,
+  .gfShake {
+    animation: none;
+  }
+  .gfLid,
+  .gfPrize,
+  .gfGlow {
+    transition: none;
+  }
 }
 
 /* 기록·버튼 */
@@ -549,13 +697,37 @@
   border: 0;
   padding: 0;
   background: transparent;
+  pointer-events: none;
+}
+.ltCatch {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  border: 0;
+  padding: 0;
+  background: transparent;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
 .ltScroll {
   position: relative;
   width: 96px;
   height: 96px;
-  animation: rwin 0.32s ease-out, ltBob 1.6s 0.32s ease-in-out infinite;
+  animation: ltPop 0.32s ease-out, ltBob 1.6s 0.32s ease-in-out infinite;
+}
+/* .rw의 rwin은 translate(-50%,-50%)가 섞여 있어 여기 쓰면 왼쪽 위에서 튀어나온다(12-21 검수) — 크기만 키운다. */
+@keyframes ltPop {
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 .ltScroll img {
   width: 100%;
@@ -685,27 +857,20 @@
   align-self: flex-end;
   font-size: 20px;
   line-height: 24px;
-  padding-right: 26px;
+  padding-right: 30px;
 }
 .ltStamp {
+  /* 서명 옆 산타 얼굴(12-21 확정) — 썰매 그림에서 잘라 온 얼굴, 서명 쪽을 보게 좌우 반전·테두리 없음. */
   position: absolute;
-  right: 10px;
-  bottom: 9px;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 40% 35%, #e0483c, #9c1c14 70%);
-  box-shadow:
-    0 0 0 2px #6e120c inset,
-    0 1px 0 rgba(0, 0, 0, 0.3);
-  transform: rotate(-12deg);
+  right: 6px;
+  bottom: 6px;
+  width: 30px;
+  height: 27px;
+  transform: scaleX(-1);
 }
-.ltStamp::after {
-  content: '';
-  position: absolute;
-  inset: 7px;
-  border-radius: 50%;
-  border: 1.5px solid rgba(255, 220, 180, 0.6);
+.ltStamp img {
+  width: 100%;
+  height: 100%;
 }
 .ltHolly {
   position: absolute;
@@ -773,4 +938,15 @@
   .ltSeal {
     display: none;
   }
+}
+
+/* 손글씨 미리 받기 — 보이지 않게 편지 글자를 깔아 두어, 편지가 열리기 전에 글꼴이 내려와 있게 한다. */
+.ltWarm {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
 }
