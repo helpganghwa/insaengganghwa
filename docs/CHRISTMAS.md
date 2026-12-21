@@ -71,6 +71,8 @@
 
 - 2026-12-17 0264 적용(성탄 보드 표 4개 + 오너먼트 지갑 `bonus` 열 + 원장 kind `board`).
 
+**프로덕션 배포 기록(2026-12-21)**: 0263·0264 적용(schema_migrations 기록) → 시드(6종 active=false, 활성 44/44/44, 기존 이름 변경 0) → master push(9921775d→f49ba0d4, dpl_Dd42mzaud78mdrz3y9vJ78u1CgiS) → 공시 스냅샷 id=13 → 보급 우편 예약 #271~273(12/24·25·26 20:00, 주사위 5). 확인: `/probability` 보급 44종(2.27%)·성탄 보드 공시 노출, 새 보드 그림 200, `/event/christmas` 미로그인 307, Production env `CHRISTMAS_START_ISO` 없음(Preview만).
+
 ## 8. 성탄 보드
 
 > 코드 정본: `lib/game/christmas/board-config.ts`(칸·카드·보상·가격), `board-engine.ts`(한 번 굴리기, 순수), `board.ts`(조회·굴리기·받기·사기), 화면 `app/(game)/event/christmas/BoardPanel.tsx`, 마이그레이션 `0264_christmas_board.sql`.
