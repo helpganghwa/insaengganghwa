@@ -30,11 +30,21 @@
 
 할로윈과 같다(아이템별·서버별, 1등 💎30,000·📦600 … 6~10등 💎3,000·📦60). 순위 칭호 3종(`xmas26_rank1~3`)을 아이템마다 다른 순서로 건다(`CHRISTMAS_CONTEST_ITEMS[].titles`), 누적 규칙도 같다.
 
-## 4. 아이템 6종 — 미정
+## 4. 아이템 6종
 
-`lib/game/equipment/catalog-v8.ts`. 뼈대 단계라 임시 code `christmas_s1_{weapon,armor,acc}` · `christmas_s2_*`, 이름 '(임시)', 그림은 할로윈 6종을 복사해 두었다. 세트가 확정되면 code·이름·로어·그림을 바꾸고 `CHRISTMAS_CONTEST_ITEMS`의 code도 함께 바꾼다. 슬롯당 44 → 46종(아틀라스 138/144칸).
+`lib/game/equipment/catalog-v8.ts`. 두 세트, 슬롯당 44 → 46종(아틀라스 138/144칸). code는 세트 번호(`christmas_s1_*` 산타클로스 · `christmas_s2_*` 호두까기 병정).
 
-컨셉 후보(12-15 제안, 실제 생성으로 비교 예정): 산타의 장난감 공방 · 꼬마 루돌프 · 진저브레드 쿠키 · 호두까기 병정 · 눈사람 · 산타 견습생.
+| code | 이름 | 그림 후보 |
+|---|---|---|
+| `christmas_s1_weapon` | 밤새 안 비는 자루 | xm10_santaA_wpn1 |
+| `christmas_s1_armor` | 털깃 산타 드레스 | xm16_santaA_arm3 |
+| `christmas_s1_acc` | 솜방울 고깔모자 | xm16_santaA_hat3 |
+| `christmas_s2_weapon` | 호두 깨는 군도 | xm7_nut1_wpn |
+| `christmas_s2_armor` | 행진하는 붉은 제복 | xm7_nut1_arm |
+| `christmas_s2_acc` | 높다란 깃털 군모 | xm7_nut1_acc |
+
+- 그림 후보와 아바타 시험은 `scripts/gen-xmas-cand.ts`·`scripts/test-xmas-avatars.ts`.
+- 아바타 착용 묘사: 드레스는 남자 아바타용 `wornDescMale`(재킷+긴바지), 군도는 `weapon-kind`에 saber, 고깔모자는 `wornDescChance`로 아바타를 만들 때마다 1/3 확률로 의상 산타 수염을 더한다(서버 RNG, 그림엔 수염 없음).
 
 ## 5. 칭호 6종 — 이름·칸 배정·이펙트 확정(12-21)
 
@@ -56,7 +66,7 @@
 
 ## 7. 스테이징 DB 상태
 
-- 2026-12-15 0263 적용(새 표 4개), seed-catalog로 임시 6종 active=false 시드. 세트 확정으로 code가 바뀌면 스테이징의 임시 행을 정리(참조 0건 확인 뒤 삭제)하거나 code를 고친다.
+- 2026-12-15 0263 적용(새 표 4개), seed-catalog로 6종 active=false 시드. 이름·로어를 바꾼 뒤엔 seed-catalog를 다시 돌려 DB 행을 맞춘다.
 
 - 2026-12-17 0264 적용(성탄 보드 표 4개 + 오너먼트 지갑 `bonus` 열 + 원장 kind `board`).
 

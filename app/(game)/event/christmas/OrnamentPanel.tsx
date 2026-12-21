@@ -340,8 +340,8 @@ export function OrnamentPanel({ initial, ornSig, onOrnSpend }: { initial: Orname
       </p>
       {(
         [
-          { key: 's1', label: '(임시) 세트 1', dot: 'bg-red-400', text: 'text-red-300', ring: 'border-red-500/25' },
-          { key: 's2', label: '(임시) 세트 2', dot: 'bg-emerald-400', text: 'text-emerald-300', ring: 'border-emerald-500/25' },
+          { key: 's1', label: '산타클로스', dot: 'bg-red-400', text: 'text-red-300', ring: 'border-red-500/25' },
+          { key: 's2', label: '호두까기 병정', dot: 'bg-emerald-400', text: 'text-emerald-300', ring: 'border-emerald-500/25' },
         ] as const
       ).map((g) => (
         <div key={g.key}>

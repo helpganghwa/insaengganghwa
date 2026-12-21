@@ -84,7 +84,7 @@ const R2 = 'xmas26_rank2';
 const R3 = 'xmas26_rank3';
 
 /**
- * 대회 대상 6종(카탈로그 v8 — 뼈대는 임시 code christmas_s{1,2}_{weapon,armor,acc}, 세트 확정 때 code만 바꾼다). 순위는 아이템별·서버별로 따로 매긴다.
+ * 대회 대상 6종(카탈로그 v8 — christmas_s1_* 산타클로스 · christmas_s2_* 호두까기 병정). 순위는 아이템별·서버별로 따로 매긴다.
  */
 export const CHRISTMAS_CONTEST_ITEMS: readonly { code: string; titles: readonly [string, string, string] }[] = [
   // titles = [1등, 2등, 3등] 칭호 — 3종의 여섯 가지 순서를 아이템마다 하나씩(2026-10-27 확정). 각 칭호가 1·2·3등에 두 번씩.
