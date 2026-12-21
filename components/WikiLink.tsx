@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 
 /**
  * 위키 외부 열기 링크 — PWA(standalone)에서만 cross-origin 주소로 연다(2026-08-21 버그 수정).
@@ -15,6 +15,13 @@ import { useEffect, useState, type ReactNode } from 'react';
 // (이전 insaengganghwa.vercel.app은 스테이징을 가리켜 사고 — 프로젝트 기본 .vercel.app 주소는 쓰지 않는다)
 const PWA_WIKI_ORIGIN = 'https://wiki.ganghwa.app';
 
+const noop = () => () => {};
+function isStandalone(): boolean {
+  return (
+    window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
+  );
+}
+
 export function WikiLink({
   className,
   children,
@@ -28,13 +35,9 @@ export function WikiLink({
   /** 뒤에 붙일 쿼리스트링('?s=2' 등) — 역사 위키는 서버를 이 값으로만 구분한다(2026-09-21 ⑦). */
   query?: string;
 }) {
-  const [href, setHref] = useState<string>(`${path}${query}`);
-  useEffect(() => {
-    const standalone =
-      window.matchMedia?.('(display-mode: standalone)').matches ||
-      (navigator as { standalone?: boolean }).standalone === true;
-    if (standalone) setHref(`${PWA_WIKI_ORIGIN}${path}${query}`);
-  }, [path, query]);
+  // 주소는 매 렌더 props에서 만든다 — 상태에 한 번 담아 두면 path·query가 바뀌어도(랭킹 탭 전환) 옛 주소로 열렸다(2026-12-21).
+  const standalone = useSyncExternalStore(noop, isStandalone, () => false);
+  const href = `${standalone ? PWA_WIKI_ORIGIN : ''}${path}${query}`;
   return (
     <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
       {children}
