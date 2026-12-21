@@ -1,5 +1,7 @@
 'use client';
 
+import type { ReactNode } from 'react';
+
 /**
  * 공용 세그먼트 탭 — 화면마다 따로 만들던 탭 컨트롤의 단일 출처(2026-07-31).
  *
@@ -42,6 +44,7 @@ export function Tabs<K extends string>({
   size = 'md',
   cols,
   className = '',
+  trailing,
 }: {
   items: readonly TabItem<K>[];
   value: K;
@@ -51,6 +54,8 @@ export function Tabs<K extends string>({
   /** 한 줄 칸 수 — 주면 여러 줄 격자(항목이 많아 한 줄이 빽빽할 때, 예: 랭킹 6지표 = 3칸 2줄). 없으면 한 줄 균등 분할. */
   cols?: 2 | 3 | 4;
   className?: string;
+  /** 격자 끝에 붙는 탭 아닌 칸(예: 랭킹 빈 8번째 칸의 역사 위키 링크). 탭과 같은 칸 크기를 쓴다. */
+  trailing?: ReactNode;
 }) {
   const s = SIZE[size];
   return (
@@ -87,6 +92,7 @@ export function Tabs<K extends string>({
           </button>
         );
       })}
+      {trailing}
     </div>
   );
 }

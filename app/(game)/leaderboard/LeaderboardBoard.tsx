@@ -150,7 +150,7 @@ export function LeaderboardBoard({
     <>
       <BoardHeader metric={metric} mine={mine} />
       <div className="space-y-4 px-4 pb-4">
-      <LeaderboardTabs active={metric} onChange={switchMetric} />
+      <LeaderboardTabs active={metric} onChange={switchMetric} serverId={serverId} />
 
       {top.length === 0 ? (
         <section className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-10 text-center text-sm text-zinc-400">

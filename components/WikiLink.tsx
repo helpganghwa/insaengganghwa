@@ -24,7 +24,7 @@ export function WikiLink({
   className?: string;
   children: ReactNode;
   /** 열 경로 — 역사 위키(/history)도 위키처럼 device-width viewport라 같은 새 창 규칙을 쓴다(2026-09-18). */
-  path?: '/wiki' | '/history';
+  path?: '/wiki' | '/history' | `/history/${string}`;
   /** 뒤에 붙일 쿼리스트링('?s=2' 등) — 역사 위키는 서버를 이 값으로만 구분한다(2026-09-21 ⑦). */
   query?: string;
 }) {
