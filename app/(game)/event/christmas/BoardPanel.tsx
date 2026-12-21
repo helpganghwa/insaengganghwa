@@ -277,7 +277,7 @@ export function BoardPanel({
     await new Promise<void>((res) => setLetter({ card, phase: 'sealed', next: res }));
     if (!alive.current) return;
     setLetter({ card, phase: 'open', next: null });
-    await sleep(reduced.current ? 0 : 650); // 펼쳐지는 동안의 누름은 닫기로 치지 않는다
+    await sleep(reduced.current ? 300 : 650); // 펼쳐지는 동안(움직임 없어도 잠깐)의 누름은 닫기로 치지 않는다
     if (!alive.current) return;
     await new Promise<void>((res) => setLetter({ card, phase: 'open', next: res }));
     if (!alive.current) return;
@@ -337,8 +337,12 @@ export function BoardPanel({
     pawnRef.current?.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-12px)' }, { transform: 'translateY(0)' }], { duration: fast ? 90 : 170 });
   };
 
-  /** 굴림 하나의 이벤트 재생. fast = 연속 굴리기(카드·날아가기 생략). */
-  const playRoll = async (row: BoardRollRow, fast: boolean) => {
+  /**
+   * 굴림 하나의 이벤트 재생. fast = 연속 굴리기 또는 '동작 줄이기'(연출 생략).
+   * single = 한 번 굴리기 — 편지 열기·선물 고르기·길드 없음 안내는 움직임이 아니라 읽고 고르는 내용이라
+   * '동작 줄이기'를 켠 유저에게도 보여 준다(12-21 확정, 움직임 없이 바로 나타남). 연속 굴리기만 건너뛴다.
+   */
+  const playRoll = async (row: BoardRollRow, fast: boolean, single: boolean) => {
     const ev = row.events;
     await throwDie(row.die, fast);
     if (!alive.current) return;
@@ -391,7 +395,7 @@ export function BoardPanel({
           break;
         case 'card':
           addPart(describeRoll([e]));
-          if (!fast) await openLetter(e.card);
+          if (single) await openLetter(e.card);
           break;
         case 'tile':
           if (e.kind === 'nose') {
@@ -401,7 +405,7 @@ export function BoardPanel({
           break;
         case 'noGuild':
           addPart(describeRoll([e]));
-          if (fast) break; // 연속 굴리기는 결과 팝업에 같은 안내를 붙인다
+          if (!single) break; // 연속 굴리기는 결과 팝업에 같은 안내를 붙인다
           setDim(true);
           await new Promise<void>((res) => setNoGuild(() => res));
           setNoGuild(null);
@@ -411,8 +415,7 @@ export function BoardPanel({
           addPart(describeRoll([e]));
           if (e.src === 'sock') setSock(0);
           if (e.kind === 'dice') setDice((d) => d + e.amount);
-          if (fast) break;
-          if (e.src === 'gift' && (e.kind === 'gem' || e.kind === 'box' || e.kind === 'dice')) {
+          if (single && e.src === 'gift' && (e.kind === 'gem' || e.kind === 'box' || e.kind === 'dice')) {
             // 고른 상자 = 서버가 이미 정한 선물. 나머지 두 상자 = 남은 두 선물(선물은 세 가지라 그대로 보여 줄 수 있다).
             setDim(true);
             const chosen = await new Promise<number>((res) => setGift({ phase: 'pick', chosen: -1, items: [], x2: e.x2, pick: res, close: null }));
@@ -429,9 +432,10 @@ export function BoardPanel({
             await new Promise<void>((res) => setGift((g) => g && { ...g, close: res }));
             setGift(null);
             setDim(false);
-            if (e.kind !== 'dice') await fly({ emoji: e.kind === 'gem' ? '💎' : '📦' });
+            if (e.kind !== 'dice' && !fast) await fly({ emoji: e.kind === 'gem' ? '💎' : '📦' });
             break;
           }
+          if (fast) break;
           if (e.kind === 'tax' || e.kind === 'taxBox') {
             await showReward({ kind: 'tax', img: 'tax', big: `${e.kind === 'tax' ? '💎' : '📦'} +${n(e.amount)}${e.x2 ? ' (2배)' : ''}`, label: '길드 세금으로' });
             await fly({ img: 'tax' });
@@ -482,7 +486,7 @@ export function BoardPanel({
     const fast = res.rolls.length > 1 || reduced.current;
     for (const row of res.rolls) {
       if (!alive.current) return;
-      await playRoll(row, fast);
+      await playRoll(row, fast, res.rolls.length === 1);
     }
     if (!alive.current) return;
     if (pendingGem.current > 0) releaseCredit(BigInt(pendingGem.current));
