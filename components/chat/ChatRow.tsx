@@ -1,6 +1,7 @@
 'use client';
 
 import { memo, useRef, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { MeleeTrophy, meleeNameClass } from './MeleeTrophy';
 
 import { TitleTag } from '@/components/TitleTag';
 import type { ChatMessageDto, ChatReplyRef } from '@/lib/game/chat/service';
@@ -295,9 +296,9 @@ export const ChatRow = memo(function ChatRow({
           <button
             type="button"
             onClick={() => onProfile(m.userId)}
-            className="truncate text-[11px] font-semibold text-zinc-500 dark:text-zinc-400"
+            className={`truncate text-[11px] font-semibold ${meleeNameClass(m.meleeRank, 'text-zinc-500 dark:text-zinc-400')}`}
           >
-            {m.isMeleeChampion ? '🏆' : ''}
+            <MeleeTrophy rank={m.meleeRank} />
             {m.nickname}
           </button>
           {m.guildEmblemUrl ? (

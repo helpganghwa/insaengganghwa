@@ -68,7 +68,7 @@ export type WhisperDisplay = {
   executorZone: string | null;
   executorZoneRegion: string | null;
   repTitle: string | null;
-  isMeleeChampion: boolean;
+  meleeRank: number | null;
 };
 
 /** displayFields 한 칸 → 표시 묶음. 그 서버에 캐릭터가 없으면(서버 이전·탈퇴) 닉만 폴백. */
@@ -84,7 +84,7 @@ export function whisperDisplay(f: WhisperDisplay | undefined): WhisperDisplay {
     executorZone: f?.executorZone ?? null,
     executorZoneRegion: f?.executorZoneRegion ?? null,
     repTitle: f?.repTitle ?? null,
-    isMeleeChampion: f?.isMeleeChampion ?? false,
+    meleeRank: f?.meleeRank ?? null,
   };
 }
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { MeleeTrophy, meleeNameClass } from './MeleeTrophy';
 import { ModalShell } from '@/components/ModalShell';
 import { modalHistory } from '@/lib/ui/modal-history';
 import { ModalLayout, ModalButton } from '@/components/ModalLayout';
@@ -26,7 +27,7 @@ const EMPTY_CHAT_USER_META: ChatUserMeta = {
   executorZone: null,
   executorZoneRegion: null,
   repTitle: null,
-  isMeleeChampion: false,
+  meleeRank: null,
 };
 import type { WorldEventEntry } from '@/lib/game/world/event';
 import { sendRequestAction } from '@/app/(game)/friends/actions';
@@ -154,7 +155,7 @@ type MiniProfile = {
   executorZone: string | null;
   executorZoneRegion: string | null;
   repTitle: string | null;
-  isMeleeChampion: boolean;
+  meleeRank: number | null;
   combat: number;
   maxEnhance: number;
   sumEnhance: number;
@@ -193,7 +194,7 @@ function sysToMsg(e: WorldEventEntry): ChatMessageDto {
     executorZone: null,
     executorZoneRegion: null,
     repTitle: null,
-    isMeleeChampion: false,
+    meleeRank: null,
     mentions: null,
     sys: e,
     body: '',
@@ -1436,7 +1437,7 @@ export function ChatDock() {
       executorZone: mine?.executorZone ?? null,
       executorZoneRegion: mine?.executorZoneRegion ?? null,
       repTitle: mine?.repTitle ?? null,
-      isMeleeChampion: mine?.isMeleeChampion ?? false,
+      meleeRank: mine?.meleeRank ?? null,
       mentions: null,
       body,
       createdAt: new Date().toISOString(),
@@ -1726,8 +1727,8 @@ export function ChatDock() {
                       key={visibleLatest.id}
                       className="animate-chat-swap min-w-0 flex-1 truncate text-[11px] text-zinc-500 dark:text-zinc-400"
                     >
-                      <b className="font-semibold text-zinc-700 dark:text-zinc-200">
-                        {visibleLatest.isMeleeChampion ? '🏆' : ''}
+                      <b className={`font-semibold ${meleeNameClass(visibleLatest.meleeRank, 'text-zinc-700 dark:text-zinc-200')}`}>
+                        <MeleeTrophy rank={visibleLatest.meleeRank} />
                         {visibleLatest.nickname}
                       </b>
                       <span className="mx-1 opacity-60">·</span>
@@ -1970,8 +1971,8 @@ export function ChatDock() {
           <ModalLayout
             bare
             title={
-              <span className="block max-w-full truncate">
-                {profile.data.isMeleeChampion ? '🏆 ' : ''}
+              <span className={`block max-w-full truncate ${meleeNameClass(profile.data.meleeRank, '')}`}>
+                <MeleeTrophy rank={profile.data.meleeRank} gap />
                 {profile.data.nickname}
               </span>
             }

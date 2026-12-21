@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { MeleeTrophy, meleeNameClass } from './MeleeTrophy';
 
 import { ModalShell } from '@/components/ModalShell';
 import { ModalLayout, ModalButton } from '@/components/ModalLayout';
@@ -57,7 +58,7 @@ export type WhisperDisplay = {
   executorZone: string | null;
   executorZoneRegion: string | null;
   repTitle: string | null;
-  isMeleeChampion: boolean;
+  meleeRank: number | null;
 };
 
 export type WhisperPeer = WhisperDisplay & { userId: string };
@@ -89,7 +90,7 @@ const UNKNOWN: WhisperDisplay = {
   executorZone: null,
   executorZoneRegion: null,
   repTitle: null,
-  isMeleeChampion: false,
+  meleeRank: null,
 };
 
 /** 표시 필드만 추려낸다 — 목록 행·상대 정보·낙관 삽입이 같은 묶음을 돌려쓰게. */
@@ -105,7 +106,7 @@ function pickDisplay(d: WhisperDisplay): WhisperDisplay {
     executorZone: d.executorZone,
     executorZoneRegion: d.executorZoneRegion,
     repTitle: d.repTitle,
-    isMeleeChampion: d.isMeleeChampion,
+    meleeRank: d.meleeRank ?? null,
   };
 }
 
@@ -682,8 +683,8 @@ export function WhisperPane({
                     <span className="min-w-0 flex-1">
                       {/* 표기 순서는 채팅 행과 동일: 닉네임 → 길드 문양 → 길드명 → 칭호. */}
                       <span className="flex items-baseline gap-1.5">
-                        <b className="truncate text-[12.5px]">
-                          {t.isMeleeChampion ? '🏆' : ''}
+                        <b className={`truncate text-[12.5px] ${meleeNameClass(t.meleeRank, '')}`}>
+                          <MeleeTrophy rank={t.meleeRank} />
                           {t.nickname}
                         </b>
                         {t.guildEmblemUrl ? (
@@ -809,8 +810,8 @@ export function WhisperPane({
           >
             {avatarBox(active, 'block h-7 w-7')}
             <span className="flex min-w-0 items-baseline gap-1.5">
-              <b className="truncate text-[12.5px]">
-                {active.isMeleeChampion ? '🏆' : ''}
+              <b className={`truncate text-[12.5px] ${meleeNameClass(active.meleeRank, '')}`}>
+                <MeleeTrophy rank={active.meleeRank} />
                 {active.nickname}
               </b>
               {active.guildEmblemUrl ? (

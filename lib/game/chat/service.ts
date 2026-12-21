@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { and, desc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, lte, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
 import { replyExcerpt } from './reply-excerpt';
@@ -11,7 +11,7 @@ import { friendLinks } from '@/lib/db/schema/friends';
 import { profiles } from '@/lib/db/schema/profiles';
 import { characters } from '@/lib/db/schema/server';
 import { userProfiles } from '@/lib/db/schema/avatar';
-import { meleeBattles } from '@/lib/db/schema/melee';
+import { meleeBattles, meleeParticipants } from '@/lib/db/schema/melee';
 import { systemMode } from '@/lib/db/schema/ops';
 import { resolveRepTitlesBatch } from '@/lib/game/titles/display';
 import { getGuildBriefsByUsers } from '@/lib/game/guild/badge';
@@ -75,7 +75,7 @@ export type ChatUserMeta = Pick<
   | 'executorZone'
   | 'executorZoneRegion'
   | 'repTitle'
-  | 'isMeleeChampion'
+  | 'meleeRank'
 >;
 
 export type ChatMessageDto = {
@@ -96,8 +96,8 @@ export type ChatMessageDto = {
   executorZoneRegion: string | null;
   /** 표시용 대표 칭호 code(2026-08-05) — 서버에서 활성 재검증 완료본. null=미표시. */
   repTitle: string | null;
-  /** 현재(가장 최근) 대난투 우승자 — 닉네임 앞 🏆 표시. */
-  isMeleeChampion: boolean;
+  /** 가장 최근 발표된 대난투 1~3등(다음 발표 전까지) — 닉네임 앞 금·은·동 🏆와 닉네임 색. 그 밖=null. */
+  meleeRank: number | null;
   /** 유효 멘션(0128) — 닉+공개코드. 표시 시 @ 제거·강조·프로필 링크. (구 string[] 호환) */
   mentions: ChatMention[] | null;
   /** 시스템 라인(월드 이벤트) — 있으면 유저 필드는 빈 값, 렌더는 worldEventMessage. */
@@ -128,7 +128,7 @@ export function guildLogToChatDto(entry: GuildLogEntry): ChatMessageDto {
     executorZone: null,
     executorZoneRegion: null,
     repTitle: null,
-    isMeleeChampion: false,
+    meleeRank: null,
     mentions: null,
     sysGuild: entry,
     body: '',
@@ -157,7 +157,7 @@ export function sysToChatDto(entry: WorldEventEntry): ChatMessageDto {
     executorZone: null,
     executorZoneRegion: null,
     repTitle: null,
-    isMeleeChampion: false,
+    meleeRank: null,
     mentions: null,
     sys: entry,
     body: '',
@@ -165,31 +165,42 @@ export function sysToChatDto(entry: WorldEventEntry): ChatMessageDto {
   };
 }
 
-/** 가장 최근 대난투 우승자(다음 대난투 확정 전까지 '현재 1등').
- * 하루 1회(9시) 바뀌는 값 — 인스턴스 60초 캐시로 전송·조회마다의 DB 왕복 제거. */
-const champCache = new Map<number, { uid: string | null; at: number }>();
-const CHAMP_TTL_MS = 60_000;
+/** 가장 최근 발표된 대난투의 1~3등(다음 발표 전까지 유지) — userId → 등수.
+ * 하루 1회(발표 때) 바뀌는 값 — 인스턴스 60초 캐시로 전송·조회마다의 DB 왕복 제거. */
+const podiumCache = new Map<number, { podium: Map<string, number>; at: number }>();
+const PODIUM_TTL_MS = 60_000;
 
-export async function currentMeleeChampion(serverId: number): Promise<string | null> {
-  const cached = champCache.get(serverId);
-  if (cached && Date.now() - cached.at < CHAMP_TTL_MS) return cached.uid;
-  const [row] = await db
-    .select({ uid: meleeBattles.championUserId })
-    .from(meleeBattles)
-    // status='revealed' 필수(2026-07-22 제보) — run(9:00)이 champion을 먼저 기록하므로
-    // 발표(9:30) 전에 새 우승자 트로피가 채팅에 미리 노출되던 버그.
+export async function currentMeleePodium(serverId: number): Promise<Map<string, number>> {
+  const cached = podiumCache.get(serverId);
+  if (cached && Date.now() - cached.at < PODIUM_TTL_MS) return cached.podium;
+  // status='revealed' 필수(2026-07-22 제보) — run(9:00)이 결과를 먼저 기록하므로
+  // 발표 전에 새 순위 트로피가 채팅에 미리 노출되던 버그.
+  const rows = await db
+    .select({ uid: meleeParticipants.userId, rank: meleeParticipants.finalRank })
+    .from(meleeParticipants)
     .where(
       and(
-        eq(meleeBattles.serverId, serverId),
-        eq(meleeBattles.status, 'revealed'),
-        sql`${meleeBattles.championUserId} is not null`,
+        eq(
+          meleeParticipants.battleId,
+          db
+            .select({ id: meleeBattles.id })
+            .from(meleeBattles)
+            .where(
+              and(
+                eq(meleeBattles.serverId, serverId),
+                eq(meleeBattles.status, 'revealed'),
+                sql`${meleeBattles.championUserId} is not null`,
+              ),
+            )
+            .orderBy(desc(meleeBattles.battleDate))
+            .limit(1),
+        ),
+        lte(meleeParticipants.finalRank, 3),
       ),
-    )
-    .orderBy(desc(meleeBattles.battleDate))
-    .limit(1);
-  const uid = row?.uid ?? null;
-  champCache.set(serverId, { uid, at: Date.now() });
-  return uid;
+    );
+  const podium = new Map(rows.map((r) => [r.uid, r.rank]));
+  podiumCache.set(serverId, { podium, at: Date.now() });
+  return podium;
 }
 
 /** 내 길드 채널 정보(0130) — 채팅 길드 탭·전송 검증용. 미가입=null. */
@@ -232,10 +243,10 @@ export async function isChatEnabled(): Promise<boolean> {
 export async function displayFields(
   userIds: string[],
   serverId: number,
-): Promise<Map<string, { nickname: string; publicCode: string | null; avatar: string | null; faceThumb: string | null; faceBox: { cx: number; cy: number; h: number } | null; guildName: string | null; guildEmblemUrl: string | null; executorZone: string | null; executorZoneRegion: string | null; repTitle: string | null; isMeleeChampion: boolean }>> {
+): Promise<Map<string, { nickname: string; publicCode: string | null; avatar: string | null; faceThumb: string | null; faceBox: { cx: number; cy: number; h: number } | null; guildName: string | null; guildEmblemUrl: string | null; executorZone: string | null; executorZoneRegion: string | null; repTitle: string | null; meleeRank: number | null }>> {
   if (userIds.length === 0) return new Map();
   const uniq = [...new Set(userIds)];
-  const [rows, guilds, champion] = await Promise.all([
+  const [rows, guilds, podium] = await Promise.all([
     db
       .select({
         userId: characters.userId,
@@ -250,7 +261,7 @@ export async function displayFields(
       .leftJoin(userProfiles, eq(userProfiles.id, characters.activeProfileId))
       .where(and(eq(characters.serverId, serverId), inArray(characters.userId, uniq))),
     getGuildBriefsByUsers(uniq, serverId).catch(() => new Map()),
-    currentMeleeChampion(serverId).catch(() => null),
+    currentMeleePodium(serverId).catch(() => new Map<string, number>()),
   ]);
   // 대표 칭호 배치 재검증 — 장비/해방형은 배치 2쿼리, heavy 조건부는 60초 캐시 경유(display.ts).
   // 실패해도 채팅은 살린다(전원 미표시 폴백).
@@ -282,7 +293,7 @@ export async function displayFields(
       executorZoneRegion:
         (guilds.get(r.userId) as { executorZoneRegion?: string | null } | undefined)?.executorZoneRegion ?? null,
       repTitle: repMap.get(r.userId) ?? null,
-      isMeleeChampion: r.userId === champion,
+      meleeRank: podium.get(r.userId) ?? null,
     });
   }
   return m;
@@ -376,7 +387,7 @@ export async function getRecentChat(
         executorZone: f?.executorZone ?? null,
         executorZoneRegion: f?.executorZoneRegion ?? null,
         repTitle: f?.repTitle ?? null,
-        isMeleeChampion: f?.isMeleeChampion ?? false,
+        meleeRank: f?.meleeRank ?? null,
         // 삭제분(0177) — 원문·멘션은 내려보내지 않는다(자리표시만).
         mentions: r.deletedAt ? null : normMentions(r.mentions),
         body: r.deletedAt ? CHAT_DELETED_BODY : r.body,
@@ -451,7 +462,7 @@ export async function persistAndBroadcast(
     executorZone: f?.executorZone ?? null,
     executorZoneRegion: f?.executorZoneRegion ?? null,
     repTitle: f?.repTitle ?? null,
-    isMeleeChampion: f?.isMeleeChampion ?? false,
+    meleeRank: f?.meleeRank ?? null,
     mentions: mentions.length ? mentions : null,
     body,
     createdAt: row!.createdAt.toISOString(),
