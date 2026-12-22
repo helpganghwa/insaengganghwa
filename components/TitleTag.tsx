@@ -182,7 +182,7 @@ function HalloweenRankLabel({ fx, label }: { fx: string; label: string }) {
 }
 
 /**
- * 크리스마스 2026 '첫눈 오는 밤'(성탄 보드 40바퀴, 2026-12-21 확정 시안 WIN2) — 밤하늘 창 안에 눈 덮인 마을·트리,
+ * 크리스마스 2026 '첫눈 오는 밤'(성탄 보드 30바퀴, 2026-12-21 확정 시안 WIN2) — 밤하늘 창 안에 눈 덮인 마을·트리,
  * 눈송이가 내린다. CSS만 쓴다(title-fx.css .fx-xmnight). 눈송이 위치·박자는 시안 값에서 14개→9개로 솎았다(12-21 사용자 요청: 조금 적게).
  */
 const NIGHT_SNOW: [left: number, delay: number, dur: number, big: boolean][] = [

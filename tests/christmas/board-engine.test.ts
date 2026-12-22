@@ -50,10 +50,12 @@ describe('성탄 보드 규칙 상수', () => {
     expect(Array.from({ length: 10 }, (_, i) => boardPointPrice(i))).toEqual(Array(10).fill(3));
     expect(boardPointPrice(10)).toBeNull();
   });
-  it('칭호는 마지막 이정표 하나', () => {
+  it('칭호는 30바퀴 이정표 하나(12-22 40→30), 35·40바퀴는 보상만', () => {
     const t = BOARD_MILESTONES.filter((m) => m.title);
     expect(t).toHaveLength(1);
-    expect(t[0]).toBe(BOARD_MILESTONES[BOARD_MILESTONES.length - 1]);
+    expect(t[0]!.lap).toBe(30);
+    expect(t[0]!.diamond).toBe(5_000);
+    expect(BOARD_MILESTONES.find((m) => m.lap === 40)).toEqual({ lap: 40, diamond: 8_000 });
   });
 });
 

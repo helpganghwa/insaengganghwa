@@ -162,15 +162,16 @@ export function boardLapGem(lap: number): number {
 
 /** 바퀴 이정표 — 도달 즉시 자동 지급. 칭호는 마지막 이정표(12-17 확정). */
 export const BOARD_MILESTONES: readonly { lap: number; diamond?: number; boxes?: number; title?: string }[] = [
-  // 12-21 사용자 확정: 5바퀴 간격 8단계, 칭호는 40바퀴(과금 이용자 위주로 닿는 선 — 주사위 약 212개).
+  // 5바퀴 간격 8단계(12-21). 칭호는 30바퀴(12-22 40→30 하향 — 모든 재화를 다 써도 40바퀴는 운에 따라 못 닿는 경우가 있어서.
+  // 시뮬 2만 회: 주사위 165개(무료+다이아+오너먼트 전부) 30바퀴 54%·190개 93%·215개 99.6%). 35·40바퀴 보상은 더 도는 사람 몫으로 유지.
   { lap: 5, boxes: 30 },
   { lap: 10, diamond: 2_000 },
   { lap: 15, boxes: 60 },
   { lap: 20, diamond: 3_000 },
   { lap: 25, boxes: 120 },
-  { lap: 30, diamond: 5_000 },
+  { lap: 30, diamond: 5_000, title: 'xmas26_board' },
   { lap: 35, boxes: 240 },
-  { lap: 40, diamond: 8_000, title: 'xmas26_board' },
+  { lap: 40, diamond: 8_000 },
 ];
 
 /** 오늘의 할 일 — 각 하루 1개. 판정은 오늘(KST) 기록에서 파생한다(board.ts). */
