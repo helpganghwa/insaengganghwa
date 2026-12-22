@@ -15,6 +15,9 @@ function subscribeNarrow(cb: () => void) {
   return () => mq.removeEventListener('change', cb);
 }
 
+/** 글씨를 줄이는 하한 — 이보다 작으면 읽기 어렵다. */
+const MIN_FIT = 0.7;
+
 /**
  * 왕좌의 계보 책(2026-12-22, 확정 시안 site11) — 책장을 끌어 넘기는 StPageFlip.
  *
@@ -64,8 +67,24 @@ export function ThroneBook({ pages, startPage }: { pages: BookPage[]; startPage:
       pf.flip(Number(b.dataset.go) - 1, 'top');
     };
     el.addEventListener('click', onClick, true);
-    import('page-flip/dist/js/page-flip.module.js').then(({ PageFlip: PF }) => {
+    // 쪽 안 스크롤 없이 — 이 책 크기에서 가장 많이 넘치는 쪽에 맞춘 한 비율로 모든 쪽 글씨를 똑같이 줄인다
+    // (쪽마다 글씨 크기가 달라지지 않게). 글꼴이 다 받아진 뒤 잰다.
+    const fitPages = () => {
+      el.style.cssText = 'position:absolute;left:-99999px;top:0;visibility:hidden';
+      el.style.removeProperty('--s');
+      let over = 1;
+      for (const pg of el.querySelectorAll<HTMLElement>(':scope > .page')) {
+        pg.style.cssText = `position:relative;width:${w}px;height:${h}px`;
+        const fit = pg.querySelector<HTMLElement>('.fit');
+        if (fit) over = Math.max(over, fit.scrollHeight / Math.max(1, fit.clientHeight));
+        pg.style.cssText = '';
+      }
+      el.style.cssText = '';
+      if (over > 1.001) el.style.setProperty('--s', String(Math.max(MIN_FIT, Math.floor((0.99 / over) * 1000) / 1000)));
+    };
+    Promise.all([document.fonts.ready, import('page-flip/dist/js/page-flip.module.js')]).then(([, { PageFlip: PF }]) => {
       if (dead) return;
+      fitPages();
       setSize({ w: narrow ? w : w * 2, h });
       pf = new PF(el, {
         width: w,
@@ -117,7 +136,9 @@ export function ThroneBook({ pages, startPage }: { pages: BookPage[]; startPage:
           <div key={i} className="page">
             <div className="pgwrap">
               <div className="run">{p.run}</div>
-              <div className="inner">{p.body}</div>
+              <div className="inner">
+                <div className="fit">{p.body}</div>
+              </div>
               <div className="folio">{i + 1}</div>
             </div>
           </div>

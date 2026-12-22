@@ -9,7 +9,9 @@
 .tb .page.--right::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(to right,rgba(70,45,20,.20),transparent 11%)}
 .tb .pgwrap{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;padding:34px 40px 22px}
 .tb.narrow .pgwrap{padding:26px 22px 16px}
-.tb .inner{flex:1;min-height:0;overflow:auto}
+.tb .inner{flex:1;min-height:0;overflow:hidden}
+.tb .fit{height:100%;transform-origin:0 0}
+.tb .book[style*="--s"] .fit{transform:scale(var(--s));width:calc(100% / var(--s));height:calc(100% / var(--s))}
 .tb .run{font-size:10.5px;letter-spacing:.2em;height:16px;margin-bottom:14px}
 .tb .folio{font-size:11px;text-align:center;padding-top:10px}
 .tb .muted,.tb .cap,.tb .run,.tb .folio,.tb .sub,.tb .colo{color:var(--ink2)}
