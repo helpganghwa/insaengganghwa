@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom';
 import { penFont } from './letter-font';
 
-import { useDiamondActions } from '@/components/DiamondContext';
+import { useDiamondActions, useDiamondValue } from '@/components/DiamondContext';
 import { useDiamondGate } from '@/components/DiamondGate';
 import { ModalShell } from '@/components/ModalShell';
 import { TitleTag } from '@/components/TitleTag';
@@ -1115,12 +1115,12 @@ function BuyConfirm({ kind, b, disabled, onConfirm, onClose }: { kind: BuyKind; 
     : kind === 'mileage' ? (pt === null ? null : `마일리지 ${n(pt * MILEAGE_PER_MELEE_POINT)}`)
     : kind === 'gem' ? (b.nextGemPrice === null ? null : `💎${n(b.nextGemPrice)}`)
     : `오너먼트 ${n(b.ornPrice)}`;
-  // 💎 보유는 헤더에 있으므로 여기선 포인트·마일리지·오너먼트만 보여 준다.
+  const gems = Number(useDiamondValue());
   const have =
     kind === 'melee' ? (pt === null ? null : [b.melee, b.melee - pt])
     : kind === 'mileage' ? (pt === null ? null : [b.mileage, b.mileage - pt * MILEAGE_PER_MELEE_POINT])
     : kind === 'orn' ? [b.ornAvailable, b.ornAvailable - b.ornPrice]
-    : null;
+    : b.nextGemPrice === null ? null : [gems, gems - b.nextGemPrice];
   return (
     <ModalShell onClose={onClose} label="주사위 구매" stacked>
       <ModalLayout
@@ -1146,9 +1146,16 @@ function BuyConfirm({ kind, b, disabled, onConfirm, onClose }: { kind: BuyKind; 
             {have && (
               <div className="mt-1 flex justify-between">
                 <span className="text-zinc-400">보유</span>
-                <span className="tabular-nums">
-                  {n(have[0]!)} → {n(Math.max(0, have[1]!))}
-                </span>
+                {/* 💎만 모자란 채로 누를 수 있다(구매를 누르면 충전 유도 팝업) — 음수 대신 부족으로. */}
+                {have[1]! < 0 ? (
+                  <span className="tabular-nums">
+                    {n(have[0]!)} <span className="text-red-400">(부족)</span>
+                  </span>
+                ) : (
+                  <span className="tabular-nums">
+                    {n(have[0]!)} → {n(have[1]!)}
+                  </span>
+                )}
               </div>
             )}
           </div>
