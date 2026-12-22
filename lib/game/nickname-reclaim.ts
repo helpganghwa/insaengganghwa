@@ -19,6 +19,7 @@ import { suggestNickname } from '@/lib/game/server-select';
  *
  * - 판정: 그 계정 **모든 캐릭터**의 max(coalesce(last_seen_at, created_at)) < now() - 90일
  * - 이미 전부 기본형(^대장장이[0-9a-z]{4}$)이면 스킵 — 불필요한 변경 방지
+ * - 연대기·왕좌에 이름이 남은 계정은 회수하지 않는다(12-22) — 역사 기록이 그 이름으로 그 사람을 가리킨다
  * - 회수 시 그 계정의 **전 서버 캐릭터를 같은 새 이름으로** 통일(0207이 허용)
  * - nickname_changed_count = 0 리셋 — 본인 의사가 아닌 변경이므로 복귀 시 첫 닉변 무료 유지
  * - 통지 우편 1통(마지막 접속 서버 우편함, 기존 닉네임 명시) — 복귀 시 어리둥절하지 않게
@@ -37,7 +38,15 @@ type Target = { userId: string; nicknames: string; mailServerId: number };
 export async function reclaimInactiveNicknames(): Promise<{ reclaimed: number; failed: number }> {
   // 계정 단위 후보 — 전 서버 통틀어 마지막 활동이 기준보다 오래됐고, 기본형이 아닌 이름이 하나라도 있는 계정.
   // 우편함은 마지막 접속 서버로(그 서버에 캐릭터가 없으면 가장 낮은 서버). 닫힌 서버는 우편을 받을 수 없어 운영 중인 서버를 먼저 고른다.
+  //
+  // 역사에 이름이 남은 사람은 회수하지 않는다(2026-12-22 사용자 결정) — 점령전 연대기 본문·제목에 인물 표식
+  // {u|닉네임|공개코드}로 나온 적이 있거나, 왕좌에 앉은 기록(throne_reigns)이 있는 계정. 이름이 기본형으로 바뀌면
+  // 역사 위키와 연대기가 그 사람을 알아볼 수 없게 된다(12-22 슷파 회수로 왕좌의 계보 본문과 표가 어긋남).
   const targets = (await db.execute(sql`
+    with chronicled as (
+      select distinct (regexp_matches(w.today_text || ' ' || w.headline, '\{u\|[^|}]+\|([A-Za-z0-9_-]+)\}', 'g'))[1] as code
+        from world_chronicle w
+    )
     select c.user_id::text as "userId",
            string_agg(distinct c.nickname, ', ' order by c.nickname) as nicknames,
            coalesce(
@@ -48,6 +57,8 @@ export async function reclaimInactiveNicknames(): Promise<{ reclaimed: number; f
       from characters c
       join profiles p on p.id = c.user_id
       join servers s on s.id = c.server_id
+     where p.public_code not in (select code from chronicled where code is not null)
+       and not exists (select 1 from throne_reigns tr where tr.user_id = c.user_id)
      group by c.user_id
     having max(coalesce(c.last_seen_at, c.created_at)) < now() - interval '${sql.raw(String(INACTIVE_DAYS))} days'
        and bool_or(c.nickname !~ ${sql.raw(DEFAULT_NICK_RE)})
