@@ -41,13 +41,29 @@ export async function loadThroneData(serverId: number, now = new Date()): Promis
         .where(and(eq(characters.serverId, serverId), inArray(characters.userId, ids)))
         .catch(() => [])
     : [];
+  // 미접속 회수로 기본형이 된 이름은 회수 전 이름으로(0267) — 책은 그 사람이 왕좌에 있던 때의 이름을 적는다.
+  // 본인이 돌아와 새 이름을 정하면(지금 이름 ≠ 회수 때 새 이름) 지금 이름을 따른다.
+  const reclaimed = ids.length
+    ? ((await db
+        .execute(
+          sql`select distinct on (user_id) user_id::text as user_id, old_name, new_name from nickname_reclaims
+              where server_id = ${serverId} and user_id in (${sql.join(
+                ids.map((i) => sql`${i}::uuid`),
+                sql`, `,
+              )})
+              order by user_id, created_at desc`,
+        )
+        .catch(() => [])) as unknown as { user_id: string; old_name: string | null; new_name: string | null }[])
+    : [];
   const holders = new Map<string, Holder>();
   for (const id of ids) {
     const c = chars.find((x) => x.userId === id);
     const rot = (c?.rotations ?? null) as Record<string, string> | null;
+    const rc = reclaimed.find((r) => r.user_id === id);
+    const name = c && rc?.old_name && rc.new_name === c.nickname ? rc.old_name : c?.nickname;
     holders.set(id, {
       userId: id,
-      name: c?.nickname ?? LEFT_NAME,
+      name: name ?? LEFT_NAME,
       left: !c,
       avatarUrl: rot?.south ?? null,
       faceBox: (c?.options as Record<string, unknown> | null)?.faceBox ?? null,
