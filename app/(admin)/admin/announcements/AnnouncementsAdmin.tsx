@@ -226,7 +226,7 @@ export function AnnouncementsAdmin({ items, serverIds }: { items: AnnouncementVi
           ref={bodyRef}
           value={draft.body}
           onChange={(e) => setDraft((d) => ({ ...d, body: e.target.value }))}
-          placeholder="내용 (마크다운: ## 제목, - 목록, **굵게**, | 표 |, ![](이미지))"
+          placeholder="내용 (마크다운: ## 제목, - 목록, **굵게**, | 표 |, ![](이미지), [글자](https://ganghwa.app/…))"
           rows={8}
           className={`${input} w-full resize-y font-mono text-base`}
         />
