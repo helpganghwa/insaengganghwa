@@ -42,9 +42,10 @@ export async function reclaimInactiveNicknames(): Promise<{ reclaimed: number; f
   // 역사에 이름이 남은 사람은 회수하지 않는다(2026-12-22 사용자 결정) — 점령전 연대기 본문·제목에 인물 표식
   // {u|닉네임|공개코드}로 나온 적이 있거나, 왕좌에 앉은 기록(throne_reigns)이 있는 계정. 이름이 기본형으로 바뀌면
   // 역사 위키와 연대기가 그 사람을 알아볼 수 없게 된다(12-22 슷파 회수로 왕좌의 계보 본문과 표가 어긋남).
+  // ⚠ sql`` 태그는 가공된 문자열을 쓰므로 정규식 역슬래시는 두 번 써야 Postgres에 \{ 로 간다.
   const targets = (await db.execute(sql`
     with chronicled as (
-      select distinct (regexp_matches(w.today_text || ' ' || w.headline, '\{u\|[^|}]+\|([A-Za-z0-9_-]+)\}', 'g'))[1] as code
+      select distinct (regexp_matches(w.today_text || ' ' || w.headline, '\\{u\\|[^|}]+\\|([A-Za-z0-9_-]+)\\}', 'g'))[1] as code
         from world_chronicle w
     )
     select c.user_id::text as "userId",

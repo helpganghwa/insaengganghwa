@@ -187,7 +187,8 @@ async function sendExecutorFeeMail(
     const updated = await tx
       .update(mailbox)
       .set({ body: executorFeeMailBody(zoneNames, amount, actor), payload: { diamond: Number(amount) } })
-      .where(and(eq(mailbox.id, prev.mailId), sql`${mailbox.claimedAt} is null`))
+      // 받는 사람까지 확인 — 일괄 수금 도중 집행관이 바뀌면 앞 사람 우편에 새 집행관 몫이 섞이지 않고 새로 보낸다.
+      .where(and(eq(mailbox.id, prev.mailId), eq(mailbox.userId, input.executor), sql`${mailbox.claimedAt} is null`))
       .returning({ id: mailbox.id });
     if (updated.length > 0) return { mailId: prev.mailId, amount, zoneNames };
   }
