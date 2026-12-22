@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 
+import { parseMailBody } from '@/lib/ui/mail-links';
+
 // 신뢰된 내부 문자열(법적 고지 등) 전용 미니 마크다운 렌더러.
 // ⚠ 사용자 입력엔 쓰지 말 것(XSS 미고려). 지원: ## / ###, 단락, - 목록, 1. 순서목록,
-// | 표 |, > 인용, ---, **굵게**, ![alt](url) 이미지.
+// | 표 |, > 인용, ---, **굵게**, ![alt](url) 이미지, [글자](주소) 링크(허용 주소만, 우편과 같은 목록).
 //
 // 이미지는 **블록 전용**(한 줄 전체가 이미지 문법일 때만) — 문장 중간 인라인 이미지는
 // 지원하지 않는다(공지 첨부는 항상 한 줄 삽입이라 인라인 파서를 늘릴 이유가 없다).
@@ -38,12 +40,31 @@ function parseImage(line: string): { alt: string; url: string } | null {
   return { alt: m[1]!, url: m[2]! };
 }
 
+/** 굵게 안쪽 글자 — 허용 주소의 `[글자](주소)`만 링크(우편과 같은 목록, lib/ui/mail-links.ts), 새 창. */
+function linked(text: string, key: string): ReactNode {
+  return parseMailBody(text).map((p, i) =>
+    p.kind === 'link' ? (
+      <a
+        key={`${key}-${i}`}
+        href={p.href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="font-semibold text-sky-600 underline underline-offset-2 dark:text-sky-400"
+      >
+        {p.label}
+      </a>
+    ) : (
+      <span key={`${key}-${i}`}>{p.text}</span>
+    ),
+  );
+}
+
 function inline(text: string, key: string): ReactNode {
   return text.split(/(\*\*[^*]+\*\*)/g).map((p, i) =>
     p.startsWith('**') && p.endsWith('**') ? (
-      <strong key={`${key}-${i}`}>{p.slice(2, -2)}</strong>
+      <strong key={`${key}-${i}`}>{linked(p.slice(2, -2), `${key}-${i}`)}</strong>
     ) : (
-      <span key={`${key}-${i}`}>{p}</span>
+      <span key={`${key}-${i}`}>{linked(p, `${key}-${i}`)}</span>
     ),
   );
 }
