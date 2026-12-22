@@ -83,7 +83,13 @@ export async function countPendingThroneProposals(): Promise<number> {
 export type ThroneSyncResult = { proposed: number; skipped: number; failed: number; retired: number };
 
 /** 사실표가 바뀐 조각에만 제안을 만든다. force면 모든 조각에 새 제안, only면 그 조각만. */
-export async function syncThroneTexts(serverId: number, opts: { force?: boolean; only?: string } = {}): Promise<ThroneSyncResult> {
+/** 조각 하나에 드는 최대 시간 — narratePiece 40초 × 2회 + 여유. 크론 마감이 이만큼 안 남으면 다음 날로 넘긴다. */
+const NARRATE_BUDGET_MS = 90_000;
+
+export async function syncThroneTexts(
+  serverId: number,
+  opts: { force?: boolean; only?: string; deadline?: number } = {},
+): Promise<ThroneSyncResult> {
   const { pieces } = await loadThroneData(serverId);
   const stored = await readThroneTexts(serverId);
   const out: ThroneSyncResult = { proposed: 0, skipped: 0, failed: 0, retired: 0 };
@@ -102,6 +108,11 @@ export async function syncThroneTexts(serverId: number, opts: { force?: boolean;
     const hash = pieceHash(p);
     const seen = row && (row.factsHash === hash || row.proposedFactsHash === hash);
     if (seen && !opts.force) {
+      out.skipped += 1;
+      continue;
+    }
+    // 처음 보는 조각이 한꺼번에 몰리는 날(백필 직후 등) 크론이 함수 제한 시간에 잘리지 않게 — 남은 조각은 다음 날 크론이 이어 받는다.
+    if (opts.deadline && opts.deadline - Date.now() < NARRATE_BUDGET_MS) {
       out.skipped += 1;
       continue;
     }

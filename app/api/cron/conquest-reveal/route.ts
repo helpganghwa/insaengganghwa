@@ -109,7 +109,7 @@ export async function GET(req: Request) {
         skipped.push(`thrones:s${sid}`);
         continue;
       }
-      await syncThroneTexts(sid).catch((e: unknown) => console.warn('[conquest-reveal] syncThroneTexts', sid, e));
+      await syncThroneTexts(sid, { deadline }).catch((e: unknown) => console.warn('[conquest-reveal] syncThroneTexts', sid, e));
     }
   const ok = results.every((r) => !r.error);
   return Response.json(
