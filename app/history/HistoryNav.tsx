@@ -6,7 +6,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { PAPER } from '@/app/wiki/theme';
 
 /**
- * 역사 위키 상단 메뉴(2026-09-18) — 연대기(재생) · 길드 · 인물 | 게임하기(위키 링크는 09-18 삭제).
+ * 역사 위키 상단 메뉴(2026-09-18) — 연대기(재생) · 길드 · 인물 · 왕좌(12-22) | 게임하기(위키 링크는 09-18 삭제).
  * 길드·인물은 자리만 먼저 만들고 '준비 중' 화면(사용자 결정). 지금 보고 있는 메뉴는 진한 글자로.
  *
  * 서버는 **쿼리스트링으로만** 구분한다(2026-09-21 ⑦) — 선택 UI는 두지 않되, `?s=`를 달고 들어온
@@ -16,6 +16,7 @@ const SECTIONS = [
   { href: '/history', label: '연대기' },
   { href: '/history/guilds', label: '길드' },
   { href: '/history/people', label: '인물' },
+  { href: '/history/thrones', label: '왕좌' },
 ] as const;
 
 export function HistoryNav({ siteOrigin }: { siteOrigin: string }) {
