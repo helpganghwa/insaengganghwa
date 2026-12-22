@@ -1098,6 +1098,67 @@ function Pips({ on, total }: { on: number; total: number }) {
   );
 }
 
+type BuyKind = 'melee' | 'mileage' | 'orn' | 'gem';
+
+const BUY_ASK: Record<BuyKind, string> = {
+  melee: '대난투 포인트로 주사위 1개를 살까요?',
+  mileage: '마일리지로 주사위 1개를 살까요?',
+  gem: '다이아로 주사위 1개를 살까요?',
+  orn: '오너먼트로 주사위 1개를 살까요?',
+};
+
+/** 주사위 구매 확인 — 가격과 보유량 변화를 한 번 더 보여 주고, 구매를 눌러야 산다. */
+function BuyConfirm({ kind, b, disabled, onConfirm, onClose }: { kind: BuyKind; b: BoardOverview['buy']; disabled: boolean; onConfirm: () => void; onClose: () => void }) {
+  const pt = b.nextPointPrice;
+  const price =
+    kind === 'melee' ? (pt === null ? null : `${pt}pt`)
+    : kind === 'mileage' ? (pt === null ? null : `마일리지 ${n(pt * MILEAGE_PER_MELEE_POINT)}`)
+    : kind === 'gem' ? (b.nextGemPrice === null ? null : `💎${n(b.nextGemPrice)}`)
+    : `오너먼트 ${n(b.ornPrice)}`;
+  // 💎 보유는 헤더에 있으므로 여기선 포인트·마일리지·오너먼트만 보여 준다.
+  const have =
+    kind === 'melee' ? (pt === null ? null : [b.melee, b.melee - pt])
+    : kind === 'mileage' ? (pt === null ? null : [b.mileage, b.mileage - pt * MILEAGE_PER_MELEE_POINT])
+    : kind === 'orn' ? [b.ornAvailable, b.ornAvailable - b.ornPrice]
+    : null;
+  return (
+    <ModalShell onClose={onClose} label="주사위 구매" stacked>
+      <ModalLayout
+        bodyClass={XMAS.modalBody}
+        title="주사위 구매"
+        footer={
+          <>
+            <ModalButton onClick={onClose}>취소</ModalButton>
+            <ModalButton tone="xmas" onClick={onConfirm} disabled={disabled || price === null}>
+              구매
+            </ModalButton>
+          </>
+        }
+      >
+        <div className="flex flex-col items-center gap-2 text-center">
+          <Img k="dice" className="h-12 w-12" />
+          <p className="text-[14px] font-bold">{BUY_ASK[kind]}</p>
+          <div className="w-full rounded-xl bg-black/25 px-3 py-2 text-[12px]">
+            <div className="flex justify-between">
+              <span className="text-zinc-400">가격</span>
+              <b className="tabular-nums text-[#f3d98b]">{price ?? '-'}</b>
+            </div>
+            {have && (
+              <div className="mt-1 flex justify-between">
+                <span className="text-zinc-400">보유</span>
+                <span className="tabular-nums">
+                  {n(have[0]!)} → {n(Math.max(0, have[1]!))}
+                </span>
+              </div>
+            )}
+          </div>
+          <p className="text-[11px] text-zinc-400 break-keep">구매한 주사위는 되돌릴 수 없어요.</p>
+        </div>
+      </ModalLayout>
+    </ModalShell>
+  );
+}
+
 /** 주사위 얻기 — 오늘 할 일 다섯 칸 + 구매 네 칸(포인트·마일리지는 한 테두리·점 한 줄, 12-21 시안 6차). */
 function GetPopup({
   ov,
@@ -1126,6 +1187,8 @@ function GetPopup({
   const subCls = 'whitespace-nowrap text-center text-[9px] text-zinc-500';
   const cell = 'flex min-w-0 flex-col items-center gap-1 rounded-xl bg-black/25 px-1 py-2 ring-1 ring-white/[.06]';
   const ornOut = b.ornBought >= b.ornDaily;
+  // 구매는 확인 팝업을 거친다(12-22 핫픽스, 보리 #661cxqjm — 할 일 받기를 연달아 누르다 바로 아래 구매까지 눌려 주사위가 사졌다).
+  const [ask, setAsk] = useState<BuyKind | null>(null);
   return (
     <ModalShell onClose={onClose} label="주사위 얻기">
       <ModalLayout
@@ -1210,10 +1273,10 @@ function GetPopup({
             </div>
             <span className={subCls}>보유 {n(b.melee)}</span>
             <span className={subCls}>보유 {n(b.mileage)}</span>
-            <button type="button" disabled={!live || busy || pt === null || b.melee < (pt ?? 0)} onClick={() => onBuy('melee')} className={buyBtn}>
+            <button type="button" disabled={!live || busy || pt === null || b.melee < (pt ?? 0)} onClick={() => setAsk('melee')} className={buyBtn}>
               {pt === null ? '내일 다시' : '구매'}
             </button>
-            <button type="button" disabled={!live || busy || pt === null || b.mileage < (pt ?? 0) * MILEAGE_PER_MELEE_POINT} onClick={() => onBuy('mileage')} className={buyBtn}>
+            <button type="button" disabled={!live || busy || pt === null || b.mileage < (pt ?? 0) * MILEAGE_PER_MELEE_POINT} onClick={() => setAsk('mileage')} className={buyBtn}>
               {pt === null ? '내일 다시' : '구매'}
             </button>
           </div>
@@ -1224,7 +1287,7 @@ function GetPopup({
             <span className={subCls}>
               오늘 {b.gemBought}/{gemMax}
             </span>
-            <button type="button" disabled={!live || busy || b.nextGemPrice === null} onClick={() => onBuy('gem')} className={buyBtn}>
+            <button type="button" disabled={!live || busy || b.nextGemPrice === null} onClick={() => setAsk('gem')} className={buyBtn}>
               {b.nextGemPrice === null ? '내일 다시' : '구매'}
             </button>
           </div>
@@ -1237,12 +1300,28 @@ function GetPopup({
             </b>
             <Pips on={b.ornBought} total={b.ornDaily} />
             <span className={subCls}>보유 {n(b.ornAvailable)}</span>
-            <button type="button" disabled={!live || busy || ornOut || b.ornAvailable < b.ornPrice} onClick={() => onBuy('orn')} className={buyBtn}>
+            <button type="button" disabled={!live || busy || ornOut || b.ornAvailable < b.ornPrice} onClick={() => setAsk('orn')} className={buyBtn}>
               {ornOut ? '내일 다시' : '구매'}
             </button>
           </div>
         </div>
       </ModalLayout>
+      {ask && (
+        <BuyConfirm
+          kind={ask}
+          b={b}
+          disabled={
+            !live ||
+            busy ||
+            (ask === 'gem' ? b.nextGemPrice === null : ask === 'orn' ? ornOut || b.ornAvailable < b.ornPrice : ask === 'melee' ? pt === null || b.melee < pt : pt === null || b.mileage < pt * MILEAGE_PER_MELEE_POINT)
+          }
+          onConfirm={() => {
+            setAsk(null);
+            onBuy(ask);
+          }}
+          onClose={() => setAsk(null)}
+        />
+      )}
     </ModalShell>
   );
 }
