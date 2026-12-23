@@ -169,7 +169,8 @@ function score(el: HTMLElement, api: FxApi) {
     for (let i = 0; i < k; i++) if (ev[i]![0]) a++; else b++;
     if (A) A.textContent = String(a);
     if (B) B.textContent = String(b);
-    if (bar) bar.style.width = `${a + b ? (a / (a + b)) * 100 : 50}%`;
+    // data-start: 첫 점이 나기 전 막대 위치(%). 첫 득점 쪽으로 미리 차 있으면 시작 순간 막대가 튀지 않는다.
+    if (bar) bar.style.width = `${a + b ? (a / (a + b)) * 100 : Number(el.dataset.start ?? '50')}%`;
     if (L) L.textContent = k ? ev[k - 1]![1] : '';
     if (log) log.querySelectorAll<HTMLElement>('i').forEach((d, i) => d.classList.toggle('on', i < k));
   };
