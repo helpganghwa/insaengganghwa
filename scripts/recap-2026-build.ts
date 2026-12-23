@@ -18,7 +18,7 @@ const EXCLUDE_NICKS = ['므무', '강화의신', '대장장이3fvs', '소울강'
 const args = process.argv.slice(2);
 const WRITE = args.includes('--write');
 const NICK = args.includes('--nick') ? args[args.indexOf('--nick') + 1] : null;
-if (!WRITE && !NICK) {
+if (!WRITE && !NICK && !args.includes('--world')) {
   console.error('사용법: --nick <닉네임> | --write');
   process.exit(1);
 }
@@ -181,6 +181,43 @@ const D = await sql.begin('read only', async (t) => {
   await q('candy', t`select user_id, sum(delta)::int n from halloween_candy_ledger where server_id = ${SERVER} and delta > 0 group by 1`);
   await q('orn', t`select user_id, sum(delta)::int n from christmas_ornament_ledger where server_id = ${SERVER} and delta > 0 and created_at < ${CUT} group by 1`);
 
+  // ── 대륙(1부·2부) ── 제외 계정은 순위·분포에서 뺀다.
+  const EX = t`(select user_id from characters where server_id = ${SERVER} and nickname in ${t(EXCLUDE_NICKS)} union select id from auth.users where email ilike '%@ganghwa.app')`;
+  await q('wTotals', t`
+    select (select count(*) from enhancement_logs where server_id = ${SERVER} and created_at < ${CUT})::int enh,
+      (select count(*) from enhancement_logs where server_id = ${SERVER} and created_at < ${CUT} and result::text = 'success')::int s,
+      (select count(*) from enhancement_logs where server_id = ${SERVER} and created_at < ${CUT} and result::text = 'mega')::int m,
+      (select count(*) from enhancement_logs where server_id = ${SERVER} and created_at < ${CUT} and result::text = 'hold')::int h,
+      (select count(*) from enhancement_logs where server_id = ${SERVER} and created_at < ${CUT} and result::text = 'down')::int d,
+      (select count(*) from supply_open_logs where server_id = ${SERVER} and created_at < ${CUT})::int boxes,
+      (select count(*) from transcend_logs where server_id = ${SERVER} and created_at < ${CUT})::int transcend,
+      (select coalesce(sum(delta), 0) from chuseok_songpyeon_ledger where server_id = ${SERVER} and delta > 0)::bigint song,
+      (select coalesce(sum(delta), 0) from halloween_candy_ledger where server_id = ${SERVER} and delta > 0)::bigint candy,
+      (select coalesce(sum(delta), 0) from christmas_ornament_ledger where server_id = ${SERVER} and delta > 0 and created_at < ${CUT})::bigint orn`);
+  await q('wHours', t`select extract(hour from created_at at time zone 'Asia/Seoul')::int h, count(*)::int n from enhancement_logs where server_id = ${SERVER} and created_at < ${CUT} group by 1`);
+  await q('wMonths', t`select to_char(created_at at time zone 'Asia/Seoul', 'FMMM') m, count(*)::int n from enhancement_logs where server_id = ${SERVER} and created_at < ${CUT} group by 1`);
+  await q('wPyramid', t`
+    select count(*) filter (where m >= 50)::int p50, count(*) filter (where m >= 100)::int p100, count(*) filter (where m >= 200)::int p200,
+      count(*) filter (where m >= 300)::int p300, count(*) filter (where m >= 400)::int p400, count(*) filter (where m >= 500)::int p500
+    from (select user_id, max(max_enhance_level) m from user_equipment where server_id = ${SERVER} and user_id not in ${EX} group by 1) x`);
+  await q('wMaxEnh', t`select user_id, catalog_item_id, max_enhance_level lv, max_transcend_level tl from user_equipment where server_id = ${SERVER} and user_id not in ${EX} order by max_enhance_level desc, max_enhance_reached_at limit 1`);
+  await q('wMaxT', t`select user_id, max_transcend_level tl from user_equipment where server_id = ${SERVER} and user_id not in ${EX} order by max_transcend_level desc, max_transcend_reached_at limit 1`);
+  await q('wItemTop', t`select catalog_item_id, count(*)::int n from enhancement_logs where server_id = ${SERVER} and created_at < ${CUT} and user_id not in ${EX} group by 1 order by 2 desc limit 2`);
+  await q('wRaidBoss', t`select boss_code::text code, count(*)::int n from raids where server_id = ${SERVER} and opened_at < ${CUT} group by 1 order by 2 desc`);
+  await q('wTower', t`select user_id, best_floor f from tower_progress where server_id = ${SERVER} and user_id not in ${EX} order by best_floor desc, best_at limit 3`);
+  await q('wTowerStuck', t`select floor f, count(*) filter (where not win)::int n from tower_battles where server_id = ${SERVER} and created_at < ${CUT} group by 1 order by 2 desc limit 1`);
+  await q('wWb', t`select (select count(*) from world_bosses where server_id = ${SERVER} and created_at < ${CUT})::int n,
+      (select user_id from world_boss_solo_records where server_id = ${SERVER} order by best desc limit 1) top_user,
+      (select best::text from world_boss_solo_records where server_id = ${SERVER} order by best desc limit 1) top_best`);
+  await q('wMelee', t`select count(*)::int n, max(participant_count)::int biggest from melee_battles where server_id = ${SERVER} and created_at < ${CUT} and champion_user_id is not null`);
+  await q('wMeleeWins', t`select champion_user_id user_id, count(*)::int n from melee_battles where server_id = ${SERVER} and created_at < ${CUT} and champion_user_id is not null group by 1 order by 2 desc`);
+  await q('wConqRival', t`
+    with x as (select winner_guild_id wi, lag(winner_guild_id) over (partition by zone_id order by battle_kst_day, created_at) pi
+      from conquest_battles where server_id = ${SERVER} and created_at < ${CUT})
+    select (select name from guilds where id = x.wi) taker, (select name from guilds where id = x.pi) loser, count(*)::int n
+    from x where pi is not null and pi <> wi group by wi, pi order by 3 desc limit 2`);
+  await q('wConqDay', t`select battle_kst_day::text d, count(*)::int n from conquest_battles where server_id = ${SERVER} and created_at < ${CUT} group by 1 order by 2 desc limit 1`);
+  await q('wLib', t`select count(distinct catalog_item_id)::int items from codex_champions where server_id = ${SERVER}`);
   await q('items', t`select id, code, slot::text slot, name from catalog_items`);
   await q('excl', t`select user_id from characters where server_id = ${SERVER} and nickname in ${t(EXCLUDE_NICKS)}
     union select id from auth.users where email ilike '%@ganghwa.app'`);
@@ -257,6 +294,32 @@ function build(u: Row) {
   };
 }
 
+const W1 = D.wTotals[0]!;
+const hrW = new Array(24).fill(0);
+for (const r of D.wHours) hrW[r.h] = r.n;
+const world = {
+  v: 1,
+  enh: { n: W1.enh, s: W1.s, m: W1.m, h: W1.h, d: W1.d },
+  boxes: W1.boxes,
+  transcend: W1.transcend,
+  events: { song: Number(W1.song), candy: Number(W1.candy), orn: Number(W1.orn) },
+  hours: hrW,
+  months: Object.fromEntries(D.wMonths.map((r) => [r.m, r.n])),
+  pyramid: D.wPyramid[0],
+  maxEnh: D.wMaxEnh[0] ? { nick: nickOf.get(D.wMaxEnh[0].user_id) ?? null, item: it(D.wMaxEnh[0].catalog_item_id), lv: D.wMaxEnh[0].lv } : null,
+  maxT: D.wMaxT[0] ? { nick: nickOf.get(D.wMaxT[0].user_id) ?? null, lv: D.wMaxT[0].tl } : null,
+  itemTop: D.wItemTop.map((r) => ({ item: it(r.catalog_item_id), n: r.n })),
+  raidBosses: D.wRaidBoss,
+  tower: D.wTower.map((r) => ({ nick: nickOf.get(r.user_id) ?? null, floor: r.f })),
+  towerStuck: D.wTowerStuck[0] ?? null,
+  wb: { n: D.wWb[0]!.n, top: D.wWb[0]!.top_user ? { nick: nickOf.get(D.wWb[0]!.top_user) ?? null, best: D.wWb[0]!.top_best } : null },
+  melee: { n: D.wMelee[0]!.n, biggest: D.wMelee[0]!.biggest, wins: D.wMeleeWins.map((r) => ({ nick: nickOf.get(r.user_id) ?? null, n: r.n })) },
+  conq: { rival: D.wConqRival, busiest: D.wConqDay[0] ?? null },
+  lib: D.wLib[0],
+};
+
+if (args.includes('--world')) console.log(JSON.stringify(world, null, 1));
+
 if (NICK) {
   const u = D.chars.find((r) => r.nickname === NICK);
   if (!u) throw new Error(`없는 닉네임: ${NICK}`);
@@ -273,5 +336,8 @@ if (WRITE) {
     }
   });
   log(`저장 ${rows.length}행`);
+  await sql`insert into recap_2026_world (server_id, payload) values (${SERVER}, ${sql.json(world as never)})
+    on conflict (server_id) do update set payload = excluded.payload, created_at = now()`;
+  log('대륙 저장');
 }
 await sql.end();
