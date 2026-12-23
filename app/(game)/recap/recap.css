@@ -367,3 +367,17 @@
 .rc .el .nm-c.win{transform:scale(1.12)}
 .rc .el .nm-c.win .el-v{opacity:1}
 .rc .el .nm-c.win .nm-crown{opacity:1;transform:none;transition:opacity .3s .2s,transform .5s .2s cubic-bezier(.2,1.6,.4,1)}
+
+/* ── 이야기 발표 ── */
+.rc .tl{cursor:pointer}
+.rc .tl-l{opacity:0;transform:translateY(6px);transition:opacity .7s,transform .7s}
+.rc .tl-l.in{opacity:1;transform:none}
+.rc .tl img.av{filter:brightness(0) drop-shadow(0 0 1px rgba(255,255,255,.35));transition:filter 1s}
+.rc .tl.done img.av{filter:none}
+.rc .tl.done .tl-c:not(.w){opacity:.35;transition:opacity .8s}
+.rc .tl-who{opacity:0;transform:translateY(6px);transition:opacity .7s .35s,transform .7s .35s}
+.rc .tl.done .tl-who{opacity:1;transform:none}
+.rc .tl-tap{opacity:0;transition:opacity .5s}
+.rc .tl.told .tl-tap{opacity:1;animation:tl-blink 1.6s ease-in-out infinite}
+.rc .tl.done .tl-tap{display:none}
+@keyframes tl-blink{50%{opacity:.35}}

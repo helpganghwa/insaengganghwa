@@ -453,7 +453,24 @@ function elimGo(el: HTMLElement, api: FxApi) {
   else { cs[order[i]!]?.classList.add('gone'); api.sfx('ng'); }
 }
 
+
+// ── 이야기 발표 — 문장이 차례로 나오고, 누르면 실루엣이 정체를 드러낸다 ──
+function tale(el: HTMLElement, api: FxApi) {
+  el.classList.remove('done', 'told');
+  const ls = [...el.querySelectorAll<HTMLElement>('.tl-l')];
+  ls.forEach((l) => l.classList.remove('in'));
+  if (el.dataset.tale === 'tap') return;
+  ls.forEach((l, i) => api.later(() => { l.classList.add('in'); if (i === ls.length - 1) el.classList.add('told'); }, api.RM ? 0 : 500 + i * 1500));
+}
+function taleGo(el: HTMLElement, api: FxApi) {
+  const ls = [...el.querySelectorAll<HTMLElement>('.tl-l')];
+  const next = ls.find((l) => !l.classList.contains('in'));
+  if (next) { next.classList.add('in'); if (next === ls[ls.length - 1]) el.classList.add('told'); api.sfx('page'); return; }
+  el.classList.add('done'); api.sfx('jackpot'); api.confetti(90);
+}
+
 const ENTER: [string, (el: HTMLElement, api: FxApi) => void][] = [
+  ['[data-tale]', tale],
   ['[data-sq]', sq],
   ['[data-hint]', hint],
   ['[data-shadow]', shadow],
@@ -596,6 +613,8 @@ export function fxClick(t: HTMLElement, api: FxApi): boolean {
     }
     return true;
   }
+  const tlx = t.closest<HTMLElement>('[data-tale]');
+  if (tlx) { if (tlx.classList.contains('done')) return false; taleGo(tlx, api); return true; }
   const sqx = t.closest<HTMLElement>('[data-sq]');
   if (sqx) { if (sqx.classList.contains('done')) return false; const tile = t.closest<HTMLElement>('.nm-c'); if (tile) sqGo(sqx, tile, api); return true; }
   const hn = t.closest<HTMLElement>('[data-hint]');
