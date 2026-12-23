@@ -171,3 +171,32 @@
 .rc .mq-in{display:flex;gap:4px;width:max-content}
 .rc .card.on .mq-in.l{animation:mq-l 22s linear infinite}
 .rc .card.on .mq-in.r{animation:mq-l 22s linear infinite reverse}
+/* 20차: 기록 순서대로 점수 오르기(data-score) · 점령전 한 판 다시 보기(data-fight) · 세로로 흐르는 명단 */
+.rc .sc-a,.rc .sc-b{display:inline-block}
+.rc .sc-a.pop,.rc .sc-b.pop{animation:sc-pop .35s ease-out}
+@keyframes sc-pop{0%{transform:scale(1.6)}100%{transform:none}}
+.rc .sc-bar{transition:width .45s cubic-bezier(.3,.9,.3,1)}
+.rc .sc-log{display:flex;flex-wrap:wrap;gap:3px}
+.rc .sc-log i{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.08);transition:background .2s}
+.rc .sc-log i.a.on{background:#fcd34d}.rc .sc-log i.b.on{background:#fda4af}
+.rc .fg{position:relative;overflow:hidden;border-radius:16px}
+.rc .fg-st{display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:6px;padding:8px 6px 10px}
+.rc .fg-l,.rc .fg-r{position:relative;display:flex;flex-direction:column;align-items:center;transition:opacity .3s,filter .3s}
+.rc .fg-l img,.rc .fg-r img{height:96px;width:96px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 2px 4px rgba(0,0,0,.8))}
+.rc .fg-r img{transform:scaleX(-1)}
+.rc .fg-n{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:800}
+.rc .fg-g{font-size:10px;color:rgba(255,255,255,.6)}
+.rc .fg-hp{margin-top:3px;height:6px;width:90px;overflow:hidden;border-radius:9px;background:#27272a}
+.rc .fg-hp i{display:block;height:100%;background:#4ade80;transition:width .4s ease-out}
+.rc .fg-l.lunge img{animation:fg-lunge .3s ease-out}
+.rc .fg-r.hit img{animation:fg-hit .3s ease-out}
+.rc .fg-l.out,.rc .fg-r.out{opacity:.45;filter:grayscale(1)}
+.rc .fg-dmg{position:absolute;top:18px;left:50%;transform:translateX(-50%);font:800 18px ui-monospace,monospace;color:#fca5a5;text-shadow:0 2px 4px #000;animation:fg-dmg .8s ease-out forwards;pointer-events:none}
+@keyframes fg-lunge{50%{transform:translateX(14px)}}
+@keyframes fg-hit{25%{transform:scaleX(-1) translateX(-6px)}75%{transform:scaleX(-1) translateX(6px)}}
+@keyframes fg-dmg{to{opacity:0;transform:translate(-50%,-26px)}}
+.rc .fg-end{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.6);opacity:0;transition:opacity .4s;pointer-events:none}
+.rc .fg-end.in{opacity:1}
+.rc .roll{height:220px;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(transparent,#000 12%,#000 88%,transparent)}
+.rc .card.on .roll-in{animation:roll-up 26s linear infinite}
+@keyframes roll-up{to{transform:translateY(-50%)}}

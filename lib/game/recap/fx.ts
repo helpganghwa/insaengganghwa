@@ -155,7 +155,82 @@ function steps(el: HTMLElement) {
   if (c) c.textContent = `1 / ${sp.length}`;
 }
 
+/** 기록 순서대로 점수 오르기 — 실제 있었던 순서로 한 점씩 더하고 줄다리기 막대를 옮긴다. ev = [[a쪽 득점?, 날짜 글], ...]. */
+function score(el: HTMLElement, api: FxApi) {
+  let ev: [number, string][];
+  try { ev = JSON.parse(el.dataset.score ?? ''); } catch { return; }
+  const ms = Number(el.dataset.ms ?? '650');
+  const A = el.querySelector<HTMLElement>('.sc-a'), B = el.querySelector<HTMLElement>('.sc-b');
+  const L = el.querySelector<HTMLElement>('.sc-l'), bar = el.querySelector<HTMLElement>('.sc-bar');
+  const log = el.querySelector<HTMLElement>('.sc-log');
+  const card = el.closest('.card');
+  const draw = (k: number) => {
+    let a = 0, b = 0;
+    for (let i = 0; i < k; i++) if (ev[i]![0]) a++; else b++;
+    if (A) A.textContent = String(a);
+    if (B) B.textContent = String(b);
+    if (bar) bar.style.width = `${a + b ? (a / (a + b)) * 100 : 50}%`;
+    if (L) L.textContent = k ? ev[k - 1]![1] : '';
+    if (log) log.querySelectorAll<HTMLElement>('i').forEach((d, i) => d.classList.toggle('on', i < k));
+  };
+  if (log) log.innerHTML = ev.map((e) => `<i class="${e[0] ? 'a' : 'b'}"></i>`).join('');
+  if (api.RM) { draw(ev.length); el.classList.add('done'); return; }
+  el.classList.remove('done');
+  draw(0);
+  ev.forEach((e, i) => api.later(() => {
+    if (!card?.classList.contains('on')) return;
+    draw(i + 1);
+    const hit = e[0] ? A : B;
+    hit?.classList.remove('pop'); void hit?.offsetWidth; hit?.classList.add('pop');
+    if (ms >= 300 || i % 6 === 0) api.sfx('tick');
+    if (i === ev.length - 1) { el.classList.add('done'); api.sfx('ok'); }
+  }, 500 + i * ms));
+}
+
+/** 점령전 한 판 다시 보기 — 실제 전투 기록(finale.events)대로 공격자·대상·피해·탈락을 차례로 보여 준다. */
+function fight(el: HTMLElement, api: FxApi) {
+  type U = { n: string; g: number; av: string; hp: number };
+  let d: { u: U[]; ev: [number, number, number, number][]; alive: [number, number]; names: [string, string]; end: string };
+  try { d = JSON.parse(el.dataset.fight ?? ''); } catch { return; }
+  const ms = Number(el.dataset.ms ?? '520');
+  const card = el.closest('.card');
+  const q = (s: string) => el.querySelector<HTMLElement>(s);
+  const side = (k: 'l' | 'r', u: U, hp: number, dmg?: number) => {
+    const box = q(`.fg-${k}`); if (!box) return;
+    box.querySelector<HTMLImageElement>('img')!.src = u.av;
+    box.querySelector<HTMLElement>('.fg-n')!.textContent = u.n;
+    box.querySelector<HTMLElement>('.fg-g')!.textContent = d.names[u.g]!;
+    const p = Math.max(0, Math.min(100, (hp / u.hp) * 100));
+    box.querySelector<HTMLElement>('.fg-hp i')!.style.width = `${p}%`;
+    box.classList.toggle('out', hp <= 0);
+    box.classList.remove('hit', 'lunge'); void box.offsetWidth;
+    if (dmg != null) {
+      box.classList.add('hit');
+      const f = document.createElement('b'); f.className = 'fg-dmg'; f.textContent = `-${fmt(dmg)}`;
+      box.appendChild(f); setTimeout(() => f.remove(), 800);
+    } else box.classList.add('lunge');
+  };
+  const alive: [number, number] = [d.alive[0], d.alive[1]];
+  const cnt = () => { const c = q('.fg-c'); if (c) c.textContent = `${alive[0]} : ${alive[1]}`; };
+  const endEl = q('.fg-end');
+  endEl?.classList.remove('in');
+  if (api.RM) { alive[0] = d.alive[0]; alive[1] = d.alive[1]; for (const e of d.ev) if (e[3] <= 0) alive[d.u[e[1]]!.g]!--; cnt(); endEl?.classList.add('in'); return; }
+  cnt();
+  const hp = d.u.map((u) => u.hp);
+  d.ev.forEach((e, i) => api.later(() => {
+    if (!card?.classList.contains('on')) return;
+    const [a, t, dmg, after] = e;
+    hp[t] = after;
+    side('l', d.u[a]!, hp[a]!);
+    side('r', d.u[t]!, after, dmg);
+    if (after <= 0) { alive[d.u[t]!.g]!--; cnt(); api.sfx('hit'); } else if (i % 3 === 0) api.sfx('tick');
+    if (i === d.ev.length - 1) api.later(() => { endEl?.classList.add('in'); api.sfx('jackpot'); }, ms + 200);
+  }, 400 + i * ms));
+}
+
 const ENTER: [string, (el: HTMLElement, api: FxApi) => void][] = [
+  ['[data-score]', score],
+  ['[data-fight]', fight],
   ['[data-tick]', ticker],
   ['[data-steps]', steps],
   ['[data-slot]', slot],
