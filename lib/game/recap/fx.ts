@@ -315,7 +315,84 @@ function talkGo(el: HTMLElement, api: FxApi) {
   }, api.RM ? 0 : last ? 1300 : 650);
 }
 
+
+// ── 후보 발표 5종 — 수치는 발표 뒤에만 보인다 ──
+
+/** 후보 카드 뒤집기 — 낮은 순서부터 한 장씩 뒤집고 수상자는 마지막. */
+function nflip(el: HTMLElement) {
+  el.classList.remove('run', 'done');
+  el.querySelectorAll<HTMLElement>('.nf-c').forEach((c) => c.classList.remove('open', 'win', 'out'));
+  el.querySelectorAll<HTMLElement>('.nm-r').forEach((r) => r.classList.remove('in'));
+}
+function nflipGo(el: HTMLElement, api: FxApi) {
+  if (el.classList.contains('run')) return;
+  el.classList.add('run');
+  const cs = [...el.querySelectorAll<HTMLElement>('.nf-c')];
+  const order = (el.dataset.nf ?? '').split(',').map(Number);
+  const win = order[order.length - 1]!;
+  order.forEach((i, k) => {
+    const last = k === order.length - 1;
+    api.later(() => {
+      cs[i]?.classList.add('open');
+      if (last) {
+        cs.forEach((c, j) => c.classList.add(j === win ? 'win' : 'out')); el.classList.add('done'); api.sfx('jackpot'); api.confetti(110);
+        el.querySelectorAll<HTMLElement>('.nm-r').forEach((r) => api.later(() => r.classList.add('in'), 700));
+      }
+      else api.sfx('ok');
+    }, api.RM ? 0 : (last ? 900 : 0) + 500 + k * 1100);
+  });
+}
+
+/** 봉투 — 후보는 이름만, 봉투를 열면 수상자와 모두의 기록. */
+function nenv(el: HTMLElement) {
+  el.classList.remove('open', 'done');
+  el.querySelectorAll<HTMLElement>('.nm-c').forEach((c) => c.classList.remove('win', 'out'));
+}
+function nenvGo(el: HTMLElement, api: FxApi) {
+  if (el.classList.contains('open')) return;
+  el.classList.add('open'); api.sfx('page');
+  const win = Number(el.dataset.nenv ?? '0');
+  api.later(() => {
+    el.querySelectorAll<HTMLElement>('.nm-c').forEach((c, j) => c.classList.add(j === win ? 'win' : 'out'));
+    el.classList.add('done'); api.sfx('jackpot'); api.confetti(100);
+  }, api.RM ? 0 : 1100);
+}
+
+/** 단상 — 누를 때마다 3위·2위·1위 순서로 오른다. */
+function pod(el: HTMLElement) {
+  el.dataset.i = '0'; el.classList.remove('done');
+  el.querySelectorAll<HTMLElement>('.pd-s').forEach((c) => c.classList.remove('in'));
+}
+function podGo(el: HTMLElement, api: FxApi) {
+  const ss = [...el.querySelectorAll<HTMLElement>('.pd-s')].sort((a, b) => Number(a.dataset.k) - Number(b.dataset.k));
+  const i = Number(el.dataset.i ?? '0');
+  if (i >= ss.length) return;
+  ss[i]!.classList.add('in'); el.dataset.i = String(i + 1);
+  if (i === ss.length - 1) { el.classList.add('done'); api.sfx('jackpot'); api.confetti(110); } else api.sfx('ok');
+}
+
+/** 얼굴 슬롯 — 후보 얼굴이 돌다가 수상자에서 멈춘다. */
+function nslot(el: HTMLElement) {
+  el.classList.remove('run', 'done');
+  const st = el.querySelector<HTMLElement>('.ns-s');
+  if (st) { st.style.transition = 'none'; st.style.transform = 'translateY(0)'; }
+}
+function nslotGo(el: HTMLElement, api: FxApi) {
+  if (el.classList.contains('run')) return;
+  el.classList.add('run');
+  const st = el.querySelector<HTMLElement>('.ns-s'), n = Number(el.dataset.n ?? '3'), win = Number(el.dataset.nslot ?? '0');
+  const h = el.querySelector<HTMLElement>('.ns-w')?.clientHeight ?? 150;
+  const stop = n * 6 + win, dur = api.RM ? 0 : 3200;
+  if (st) { void st.offsetWidth; st.style.transition = `transform ${dur}ms cubic-bezier(.12,.75,.15,1)`; st.style.transform = `translateY(-${stop * h}px)`; }
+  for (let t = 0; t < dur * 0.8; t += 70 + t / 14) api.later(() => api.sfx('tick'), t);
+  api.later(() => { el.classList.add('done'); api.sfx('jackpot'); api.confetti(100); }, dur + 150);
+}
+
 const ENTER: [string, (el: HTMLElement, api: FxApi) => void][] = [
+  ['[data-nf]', nflip],
+  ['[data-nenv]', nenv],
+  ['[data-pod]', pod],
+  ['[data-nslot]', nslot],
   ['[data-stage]', stage],
   ['[data-nom]', nom],
   ['[data-holo]', holo],
@@ -450,6 +527,14 @@ export function fxClick(t: HTMLElement, api: FxApi): boolean {
     }
     return true;
   }
+  const nfx = t.closest<HTMLElement>('[data-nf]');
+  if (nfx) { if (nfx.classList.contains('done')) return false; nflipGo(nfx, api); return true; }
+  const nev = t.closest<HTMLElement>('[data-nenv]');
+  if (nev) { if (nev.classList.contains('done')) return false; if (t.closest('.ne-env')) nenvGo(nev, api); return true; }
+  const pd = t.closest<HTMLElement>('[data-pod]');
+  if (pd) { if (pd.classList.contains('done')) return false; podGo(pd, api); return true; }
+  const nsl = t.closest<HTMLElement>('[data-nslot]');
+  if (nsl) { if (nsl.classList.contains('done')) return false; nslotGo(nsl, api); return true; }
   const sg = t.closest<HTMLElement>('[data-stage]');
   if (sg) { if (sg.classList.contains('open')) return false; stageGo(sg, api); return true; }
   const nm = t.closest<HTMLElement>('[data-nom]');

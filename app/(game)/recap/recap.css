@@ -254,3 +254,59 @@
 .rc .tk-b.typing .tk-x{display:none}
 .rc .tk-hint{font-size:12px;color:rgba(255,255,255,.45);text-align:center}
 .rc .tk2.done .tk-hint{display:none}
+
+/* ── 후보 발표 5종 ── 수치(.nv)는 발표 뒤에만 */
+.rc .nm .nv,.rc .ne .nv{opacity:0;max-height:0;overflow:hidden;transition:opacity .5s .3s,max-height .5s .3s}
+.rc .nm.done .nv,.rc .ne.done .nv{opacity:1;max-height:40px}
+.rc .nm.sil .nm-c img{filter:brightness(0) drop-shadow(0 0 1px rgba(255,255,255,.35));transition:filter .6s}
+.rc .nm.sil .nm-c.hot img{filter:brightness(.55)}
+.rc .nm.sil .nm-c.win img{filter:none}
+.rc .nm.sil{background:radial-gradient(70% 60% at 50% 40%,rgba(255,240,200,.06),transparent);border-radius:18px;padding:6px 2px}
+/* 카드 뒤집기 */
+.rc .nf{cursor:pointer}
+.rc .nf-g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;perspective:700px}
+.rc .nf-c{position:relative;height:186px;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.2,1.3,.35,1),opacity .4s,filter .4s}
+.rc .nf-c.open{transform:rotateY(180deg)}
+.rc .nf-c.out .nf-b{opacity:.45;filter:grayscale(.8)}
+.rc .nf-c.win{transform:rotateY(180deg) scale(1.07)}
+.rc .nf-f,.rc .nf-b{position:absolute;inset:0;border-radius:16px;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 4px;text-align:center}
+.rc .nf-f{background:rgba(255,255,255,.06);border:1.5px solid rgba(255,255,255,.12)}
+.rc .nf-b{transform:rotateY(180deg);background:linear-gradient(170deg,#3b2d12,#1d170d);border:1.5px solid rgba(252,211,77,.55)}
+.rc .nf-c.win .nf-b{box-shadow:0 0 30px rgba(252,211,77,.55);border-color:#fcd34d}
+.rc .nf-c .nm-crown{top:-16px}
+.rc .nf-c.win .nm-crown{opacity:1;transform:none;transition:opacity .3s .5s,transform .5s .5s cubic-bezier(.2,1.6,.4,1)}
+.rc .nf.run .nm-btn{opacity:0;pointer-events:none}
+/* 봉투 */
+.rc .ne-env{position:relative;margin:40px auto 0;width:210px;height:120px;cursor:pointer}
+.rc .ne-body{position:absolute;inset:0;border-radius:10px;background:#e9dfc8;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.rc .ne-flap{position:absolute;left:0;right:0;top:0;height:70px;background:#d8ccb0;clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:50% 0;transition:transform .6s;z-index:3}
+.rc .ne.open .ne-flap{transform:rotateX(180deg);z-index:1}
+.rc .ne-seal{position:absolute;left:50%;top:52px;width:38px;height:38px;margin-left:-19px;border-radius:50%;background:#b91c1c;z-index:4;display:flex;align-items:center;justify-content:center;color:#fecaca;font-size:10px;font-weight:900;transition:opacity .3s}
+.rc .ne.open .ne-seal{opacity:0}
+.rc .ne-note{position:absolute;left:14px;right:14px;top:14px;height:92px;border-radius:6px;background:#fffaf0;color:#1c1408;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:transform .7s .35s cubic-bezier(.2,1.3,.35,1)}
+.rc .ne.open .ne-note{transform:translateY(-56px);z-index:5}
+.rc .ne-note b{opacity:0;transition:opacity .3s .8s}
+.rc .ne.open .ne-note b{opacity:1}
+.rc .ne .nm-c.out{opacity:.35;filter:grayscale(1);transform:scale(.92)}
+.rc .ne .nm-c.win{border-color:#fcd34d;background:rgba(252,211,77,.16);box-shadow:0 0 30px rgba(252,211,77,.5);transform:scale(1.07)}
+.rc .ne .nm-c.win .nm-crown{opacity:1;transform:none;transition:opacity .3s .2s,transform .5s .2s cubic-bezier(.2,1.6,.4,1)}
+/* 단상 */
+.rc .pd{cursor:pointer}
+.rc .pd-g{display:grid;grid-template-columns:1fr 1.1fr 1fr;align-items:end;gap:6px}
+.rc .pd-col{display:flex;flex-direction:column;align-items:center}
+.rc .pd-s{display:flex;flex-direction:column;align-items:center;opacity:.0;transform:translateY(20px) scale(.9);transition:opacity .5s,transform .6s cubic-bezier(.2,1.4,.4,1)}
+.rc .pd-s.in{opacity:1;transform:none}
+.rc .pd-q{font-size:30px;font-weight:900;color:rgba(255,255,255,.25)}
+.rc .pd-col:has(.pd-s.in) .pd-q{display:none}
+.rc .pd-b{width:100%;border-radius:10px 10px 0 0;display:flex;align-items:flex-start;justify-content:center;padding-top:6px;font-weight:900;font-size:20px;color:#1c1408}
+/* 얼굴 슬롯 */
+.rc .ns{cursor:pointer}
+.rc .ns-w{position:relative;width:170px;height:170px;margin:0 auto;overflow:hidden;border-radius:20px;background:radial-gradient(circle,#3a2d12,#15120c 70%);box-shadow:inset 0 0 0 3px #fbbf24,0 0 30px rgba(252,211,77,.25)}
+.rc .ns-s{position:absolute;inset:0 0 auto}
+.rc .ns-s>div{height:170px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.rc .ns-w::before,.rc .ns-w::after{content:'';position:absolute;left:0;right:0;height:26px;z-index:2;pointer-events:none}
+.rc .ns-w::before{top:0;background:linear-gradient(#15120c,transparent)}.rc .ns-w::after{bottom:0;background:linear-gradient(transparent,#15120c)}
+.rc .ns.run .nm-btn{opacity:0;pointer-events:none}
+.rc .ns .ns-r{opacity:0;transform:translateY(8px);transition:opacity .5s,transform .5s}
+.rc .ns.done .ns-r{opacity:1;transform:none}
+.rc .ns.done .ns-w{box-shadow:inset 0 0 0 3px #fde68a,0 0 46px rgba(252,211,77,.6)}
