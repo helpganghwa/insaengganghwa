@@ -388,7 +388,76 @@ function nslotGo(el: HTMLElement, api: FxApi) {
   api.later(() => { el.classList.add('done'); api.sfx('jackpot'); api.confetti(100); }, dur + 150);
 }
 
+
+// ── 실루엣 발표 4종(조명 빔은 후보 지목 nom + .beam) ──
+
+/** 골라 보기 — 이름도 가린 실루엣 셋 중 하나를 누르면 정체가 드러난다. */
+function sq(el: HTMLElement) {
+  el.classList.remove('done');
+  el.querySelectorAll<HTMLElement>('.nm-c').forEach((c) => c.classList.remove('win', 'out', 'pick'));
+  el.querySelectorAll<HTMLElement>('.nm-r').forEach((r) => r.classList.remove('in'));
+}
+function sqGo(el: HTMLElement, tile: HTMLElement, api: FxApi) {
+  if (el.classList.contains('done')) return;
+  const cs = [...el.querySelectorAll<HTMLElement>('.nm-c')], win = Number(el.dataset.sq ?? '0'), me = cs.indexOf(tile);
+  if (me < 0) return;
+  tile.classList.add('pick'); el.classList.add('done');
+  cs.forEach((c, j) => c.classList.add(j === win ? 'win' : 'out'));
+  const ok = me === win;
+  const head = el.querySelector<HTMLElement>('.sq-h'), nm = cs[win]?.dataset.nick ?? '';
+  if (head) head.textContent = ok ? '맞았어요!' : josa(`아쉬워요. 정답은 ${nm}#{이에요}`);
+  api.sfx(ok ? 'jackpot' : 'ng'); api.confetti(ok ? 110 : 60);
+  el.querySelectorAll<HTMLElement>('.nm-r').forEach((r, i) => api.later(() => r.classList.add('in'), 600 + i * 250));
+}
+
+/** 힌트 — 누를 때마다 힌트 한 줄, 실루엣이 조금씩 밝아지고 마지막에 정체. */
+function hint(el: HTMLElement) {
+  el.dataset.i = '0'; el.classList.remove('done');
+  el.querySelectorAll<HTMLElement>('.hn-l').forEach((l) => l.classList.remove('in'));
+  el.style.setProperty('--lv', '0');
+}
+function hintGo(el: HTMLElement, api: FxApi) {
+  const ls = [...el.querySelectorAll<HTMLElement>('.hn-l')];
+  const i = Number(el.dataset.i ?? '0');
+  if (i < ls.length) {
+    ls[i]!.classList.add('in'); el.dataset.i = String(i + 1);
+    el.style.setProperty('--lv', String((i + 1) / (ls.length + 1)));
+    api.sfx('ok'); return;
+  }
+  el.classList.add('done'); el.style.setProperty('--lv', '1'); api.sfx('jackpot'); api.confetti(110);
+}
+
+/** 그림자 극장 — 불 켜진 창호지 뒤 그림자 셋, 누르면 창호지가 걷힌다. */
+function shadow(el: HTMLElement) {
+  el.classList.remove('open', 'done');
+}
+function shadowGo(el: HTMLElement, api: FxApi) {
+  if (el.classList.contains('open')) return;
+  el.classList.add('open'); api.sfx('page');
+  api.later(() => { el.classList.add('done'); api.sfx('jackpot'); api.confetti(110); }, api.RM ? 0 : 1300);
+}
+
+/** 한 명씩 퇴장 — 누를 때마다 한 사람이 기록과 함께 물러나고, 남은 한 사람에게 빛. */
+function elim(el: HTMLElement) {
+  el.dataset.i = '0'; el.classList.remove('done');
+  el.querySelectorAll<HTMLElement>('.nm-c').forEach((c) => c.classList.remove('gone', 'win'));
+}
+function elimGo(el: HTMLElement, api: FxApi) {
+  const cs = [...el.querySelectorAll<HTMLElement>('.nm-c')];
+  const order = (el.dataset.elim ?? '').split(',').map(Number);
+  const i = Number(el.dataset.i ?? '0');
+  if (i >= order.length) return;
+  el.dataset.i = String(i + 1);
+  const last = i === order.length - 1;
+  if (last) { cs[order[i]!]?.classList.add('win'); el.classList.add('done'); api.sfx('jackpot'); api.confetti(110); }
+  else { cs[order[i]!]?.classList.add('gone'); api.sfx('ng'); }
+}
+
 const ENTER: [string, (el: HTMLElement, api: FxApi) => void][] = [
+  ['[data-sq]', sq],
+  ['[data-hint]', hint],
+  ['[data-shadow]', shadow],
+  ['[data-elim]', elim],
   ['[data-nf]', nflip],
   ['[data-nenv]', nenv],
   ['[data-pod]', pod],
@@ -527,6 +596,14 @@ export function fxClick(t: HTMLElement, api: FxApi): boolean {
     }
     return true;
   }
+  const sqx = t.closest<HTMLElement>('[data-sq]');
+  if (sqx) { if (sqx.classList.contains('done')) return false; const tile = t.closest<HTMLElement>('.nm-c'); if (tile) sqGo(sqx, tile, api); return true; }
+  const hn = t.closest<HTMLElement>('[data-hint]');
+  if (hn) { if (hn.classList.contains('done')) return false; hintGo(hn, api); return true; }
+  const shx = t.closest<HTMLElement>('[data-shadow]');
+  if (shx) { if (shx.classList.contains('done')) return false; shadowGo(shx, api); return true; }
+  const elx = t.closest<HTMLElement>('[data-elim]');
+  if (elx) { if (elx.classList.contains('done')) return false; elimGo(elx, api); return true; }
   const nfx = t.closest<HTMLElement>('[data-nf]');
   if (nfx) { if (nfx.classList.contains('done')) return false; nflipGo(nfx, api); return true; }
   const nev = t.closest<HTMLElement>('[data-nenv]');
