@@ -1,0 +1,29 @@
+/* 2026 결산 화면 전용 — 모든 규칙을 .rc 아래로 가둬 게임 화면 클래스와 섞이지 않게 한다. */
+.rc{position:fixed;inset:0;z-index:70;background:#0b0b0d;color:#fff;word-break:keep-all;overflow-wrap:break-word}
+.rc .rc-phone{position:relative;margin:0 auto;width:100%;max-width:390px;height:100%;overflow:hidden;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:pan-y;background:#151518}
+.rc .card{position:absolute;inset:0;padding:calc(62px + env(safe-area-inset-top,0px)) 22px calc(42px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;opacity:0;transition:opacity .4s,transform .4s cubic-bezier(.2,.8,.2,1);pointer-events:none;overflow:hidden;background-color:#151518;background-repeat:no-repeat}
+.rc .card.on{opacity:1;pointer-events:auto}
+.rc .card .body{position:relative;z-index:2;display:flex;flex-direction:column;flex:1;min-height:0;justify-content:center}
+.rc .card.has-hero .body{justify-content:flex-end}
+.rc .hero-wrap{position:absolute;left:0;right:0;top:0;overflow:hidden;z-index:0}
+.rc .hero{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;image-rendering:pixelated;transform-origin:50% 40%}
+.rc .card.on .hero{animation:rc-kb 16s ease-out both}
+@keyframes rc-kb{from{transform:scale(1.12)}to{transform:scale(1)}}
+.rc .hero-fade{position:absolute;inset:-1px 0;background:linear-gradient(180deg,rgba(21,21,24,.4) 0%,rgba(21,21,24,0) 25%,rgba(21,21,24,.55) 62%,#151518 92%)}
+.rc .disp{font-weight:900;letter-spacing:-.01em}
+.rc .float{filter:drop-shadow(0 6px 12px rgba(0,0,0,.5))}
+.rc .st{opacity:0;transform:translateY(16px);transition:opacity .5s,transform .5s}
+.rc .st.in{opacity:1;transform:none}
+.rc .bar-h{height:0;transition:height .8s cubic-bezier(.2,.8,.2,1)}
+.rc .bar-w{width:0;height:100%;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.rc .bar-h.sel{outline:2px solid #fff;outline-offset:1px}
+.rc .cf{position:absolute;width:7px;height:11px;border-radius:2px;pointer-events:none;z-index:50;animation:rc-fly 1.4s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes rc-fly{0%{transform:translate(0,0) rotate(0);opacity:1}100%{transform:translate(var(--dx),calc(var(--dy) + 260px)) rotate(var(--r));opacity:0}}
+.rc .tier{background:rgba(0,0,0,.28)}
+.rc .tier:nth-child(1){background:linear-gradient(90deg,#f59e0b88,#fde68a88)}
+.rc .boss.bump{animation:rc-bump .3s}
+@keyframes rc-bump{40%{transform:scale(.9) rotate(-4deg)}70%{transform:scale(1.08)}}
+.rc .floaty{position:absolute;left:50%;top:0;transform:translateX(-50%);font-size:12px;font-weight:900;color:#fcd34d;pointer-events:none;animation:rc-fl .9s forwards;white-space:nowrap}
+@keyframes rc-fl{to{transform:translate(-50%,-26px);opacity:0}}
+.rc .rc-snd .on{display:none}.rc .rc-snd[data-on="1"] .on{display:inline}.rc .rc-snd[data-on="1"] .off{display:none}
+@media (prefers-reduced-motion:reduce){.rc *{animation:none!important;transition:none!important}.rc .st{opacity:1;transform:none}}

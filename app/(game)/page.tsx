@@ -41,6 +41,8 @@ import { HomeBannerCarousel } from './HomeBannerCarousel';
 import { ChuseokBanner } from './ChuseokBanner';
 import { HalloweenBanner } from './HalloweenBanner';
 import { ChristmasBanner } from './ChristmasBanner';
+import { RecapBanner } from './RecapBanner';
+import { RECAP_SERVER_ID, recapBannerOn } from '@/lib/game/recap/period';
 import { WorldBossHomeBanners, type WorldBossHomeBannerData } from './WorldBossHomeBanner';
 import { WORLD_BOSS_BANNER_COOKIE, parseClosedBossIds } from '@/lib/game/world-boss/home-banner';
 import { worldBossGlow, worldBossName } from '@/lib/game/world-boss/bosses';
@@ -575,6 +577,8 @@ export default async function HomePage() {
       {/* 월드보스 출현 배너 — 보스가 머무는 동안 캐러셀 위(10-11 사용자: 홈에서 바로 들어갈 입구). */}
       {worldBossBanners.length > 0 && <WorldBossHomeBanners list={worldBossBanners} />}
       <HomeBannerCarousel>
+        {/* 2026 결산(12/24~12/31 배너, 스테이징은 날짜와 무관하게 미리 보인다) */}
+        {userId && serverId === RECAP_SERVER_ID && (recapBannerOn() || process.env.VERCEL_ENV !== 'production') ? <RecapBanner /> : null}
         {userId && christmasOn ? <ChristmasBanner claimable={christmasClaimable} phase={christmasPh} /> : null}
         {userId && halloweenOn ? <HalloweenBanner claimable={halloweenClaimable} phase={halloweenPh} /> : null}
         {userId && chuseokOn ? <ChuseokBanner claimable={chuseokClaimable} phase={chuseokPh} /> : null}

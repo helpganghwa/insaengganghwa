@@ -14,6 +14,7 @@ import { GuildBadge } from '@/components/GuildBadge';
 import { hasGeneratedCustomAvatar } from '@/lib/game/profile/queue';
 import { combatPowerFromOwned } from '@/lib/game/equipment/combat-power';
 import { liberatedItemRanks } from '@/lib/game/codex/ranking';
+import { RECAP_SERVER_ID, recapMeItemOn } from '@/lib/game/recap/period';
 import { profileSlotLimit } from '@/lib/game/balance';
 import { getCatalogMap, completeCatalog } from '@/lib/game/catalog';
 import { profileHref } from '@/lib/game/profile/href';
@@ -32,6 +33,7 @@ import { INVITE_DIAMOND_PER_REFERRAL, INVITE_BOX_PER_REFERRAL } from '@/lib/game
 
 const SLOT_LABEL: Record<Slot, string> = { weapon: '무기', armor: '방어구', accessory: '장신구' };
 const SLOT_EMOJI: Record<Slot, string> = { weapon: '⚔️', armor: '🛡️', accessory: '💍' };
+const RECAP_MENU = { href: '/recap', icon: '📜', label: '2026 결산' };
 const MENU = [
   { href: '/me/profiles', icon: '✨', label: '아바타 관리' },
   { href: '/me/titles', icon: '🎖️', label: '칭호' },
@@ -358,7 +360,8 @@ export default async function ProfilePage() {
       <nav className="space-y-2">
         {/* 안드로이드 웹·PWA 유저에게 Play 앱 권유(2026-09-22) — 메뉴 맨 위. 앱 안·iOS·데스크톱은 렌더 안 됨(클라 판정). */}
         <AppStoreMenuRow forceShow={process.env.VERCEL_ENV === 'preview'} />
-        {MENU.map((m) => (
+        {/* 2026 결산 — 홈 배너가 내려간 1/1~1/14(스테이징은 늘) 메뉴 맨 위 */}
+        {(serverId === RECAP_SERVER_ID && (recapMeItemOn() || process.env.VERCEL_ENV !== 'production') ? [RECAP_MENU, ...MENU] : MENU).map((m) => (
           <Link prefetch={false}
             key={m.href}
             href={m.href}
