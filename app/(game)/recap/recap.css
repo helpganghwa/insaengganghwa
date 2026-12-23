@@ -112,3 +112,41 @@
 .rc .pin.top i{animation:rc-pulse 1.4s infinite}
 .rc .pin span{margin-top:3px;font-size:10px;font-weight:900;white-space:nowrap;text-shadow:0 1px 2px #000,0 0 4px #000}
 @keyframes rc-pulse{0%{box-shadow:0 0 0 0 rgba(252,211,77,.7)}100%{box-shadow:0 0 0 14px rgba(252,211,77,0)}}
+
+/* ── 18차 형식 ── */
+.rc .tk{position:relative}
+.rc .tk-sky{position:absolute;inset:-10px 0 auto 0;height:220px;pointer-events:none;overflow:hidden}
+.rc .tk-spark{position:absolute;top:0;width:5px;height:5px;border-radius:50%;background:#fcd34d;box-shadow:0 0 8px #fbbf24;animation:tk-fall linear forwards}
+@keyframes tk-fall{from{transform:translateY(0);opacity:1}to{transform:translateY(200px);opacity:0}}
+.rc .tk-arc{--p:0;margin:0 auto;width:210px;height:210px;border-radius:50%;background:conic-gradient(#fcd34d calc(var(--p)*360deg),rgba(255,255,255,.08) 0);display:grid;place-items:center}
+.rc .tk-in{width:184px;height:184px;border-radius:50%;background:#141416;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.rc .tk.done .tk-arc{box-shadow:0 0 40px rgba(251,191,36,.35)}
+.rc .rs-bar{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+.rc .rs-bar i{display:block;height:100%;width:100%;background:#fcd34d}
+.rc .rs-btn{margin-top:10px;width:100%;border-radius:20px;padding:22px 10px;background:radial-gradient(circle at 50% 40%,#4a3712,#1d1a14);border:1px solid rgba(252,211,77,.35);color:#fde68a;text-align:center}
+.rc .rs.pop .rs-btn{animation:rs-pop .12s}
+@keyframes rs-pop{50%{transform:scale(.97)}}
+.rc .sk{border-radius:18px;background:rgba(0,0,0,.25);padding:14px;border:1px solid rgba(110,231,183,.2)}
+.rc .sk-dots{display:flex;flex-wrap:wrap;gap:3px;min-height:12px}
+.rc .sk-dots i{width:9px;height:9px;border-radius:50%;background:#6ee7b7}
+.rc .sk-dots i.ng{background:#fb7185}
+.rc .sp{display:none}
+.rc .sp.in{display:block;animation:sp-in .35s ease}
+@keyframes sp-in{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+.rc .fl{position:relative;cursor:pointer}
+.rc .fl .fl-back{display:none}
+.rc .fl.open .fl-front{display:none}
+.rc .fl.open .fl-back{display:block;animation:fl-in .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes fl-in{from{opacity:0;transform:scale(.85)}to{opacity:1;transform:none}}
+.rc .gd.im{grid-template-columns:repeat(12,1fr);gap:2px}
+.rc .gd.im .gd-c{aspect-ratio:1;border-radius:4px;background:rgba(255,255,255,.04);display:grid;place-items:center;overflow:hidden}
+.rc .gd.im .gd-c img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;opacity:0;transform:scale(.4);transition:all .25s}
+.rc .gd.im .gd-c.on img{opacity:1;transform:none}
+.rc .gd.cal{grid-template-columns:repeat(14,1fr);gap:3px}
+.rc .gd.cal .gd-c{aspect-ratio:1;border-radius:3px}
+.rc .gd.im .gd-c.on{background:rgba(252,211,77,.10);box-shadow:none}
+.rc .gd.grn .gd-c.on{background:#6ee7b7;box-shadow:0 0 6px rgba(110,231,183,.6)}
+.rc .gd.d30{grid-template-columns:repeat(30,1fr);gap:1.5px}
+.rc .gd.d30 .gd-c{border-radius:50%}
+.rc .tug{display:flex;height:14px;border-radius:7px;overflow:hidden;background:rgba(255,255,255,.08)}
+.rc .tug span{display:block;height:100%}

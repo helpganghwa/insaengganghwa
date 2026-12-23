@@ -1,6 +1,7 @@
 // 2026 결산 카드 형식별 연출 — 앱(RecapPlayer)과 시안 아티팩트가 같은 코드를 쓴다(브라우저 DOM만 사용, React·서버 의존 없음).
 // 카드 HTML은 data-* 속성으로 형식을 고르고, 여기서 진입 연출(enter)과 누름 처리(click)를 붙인다.
-// 직접 강화해 보기(F9)의 확률 굴림은 보상 없는 놀이용 화면 연출이라 클라이언트 난수를 쓴다(게임 판정과 무관).
+// 직접 강화해 보기(F9)·연속 도전의 확률 굴림은 보상 없는 놀이용 화면 연출이라 클라이언트 난수를 쓴다(게임 판정과 무관).
+import { josa } from 'josa';
 
 export type FxApi = {
   sfx: (k: 'page' | 'jackpot' | 'hit' | 'tick' | 'ok' | 'ng') => void;
@@ -37,6 +38,7 @@ function race(el: HTMLElement, api: FxApi) {
   let data: { names: string[]; frames: { label: string; v: number[] }[] };
   try { data = JSON.parse(el.dataset.race ?? ''); } catch { return; }
   const n = data.names.length, rowH = 34, max = Math.max(1, ...data.frames.flatMap((f) => f.v));
+  const step = Number(el.dataset.ms ?? '950');
   const label = el.querySelector<HTMLElement>('.race-l');
   el.querySelectorAll('.race-r').forEach((r) => r.remove());
   const rows = data.names.map((name, i) => {
@@ -60,7 +62,7 @@ function race(el: HTMLElement, api: FxApi) {
   };
   if (api.RM) { draw(data.frames.length - 1); return; }
   draw(0);
-  data.frames.forEach((_, fi) => { if (fi) api.later(() => { draw(fi); api.sfx('tick'); }, 300 + fi * 950); });
+  data.frames.forEach((_, fi) => { if (fi) api.later(() => { draw(fi); if (step >= 300 || fi % 5 === 0) api.sfx('tick'); }, 300 + fi * step); });
 }
 
 /** F26 순위표 — 표가 위에서부터 내려가다 내 줄에서 멈춘다. */
@@ -115,7 +117,47 @@ function enhReplay(el: HTMLElement, api: FxApi) {
   api.later(() => { el.classList.add('done'); api.sfx('jackpot'); api.confetti(90); }, 1700);
 }
 
+/** 1분 다시 보기 — 정해진 시간 동안 숫자가 오르고 불꽃이 튄다(초시계 0→60). */
+function ticker(el: HTMLElement, api: FxApi) {
+  const to = Number(el.dataset.tick ?? '0'), ms = Number(el.dataset.ms ?? '6000');
+  const num = el.querySelector<HTMLElement>('.tk-n'), sec = el.querySelector<HTMLElement>('.tk-s'), arc = el.querySelector<HTMLElement>('.tk-arc'), sky = el.querySelector<HTMLElement>('.tk-sky');
+  const card = el.closest('.card');
+  if (api.RM) { if (num) num.textContent = fmt(to); if (sec) sec.textContent = '60'; return; }
+  const t0 = performance.now();
+  let last = 0;
+  const frame = () => {
+    if (!card?.classList.contains('on')) return;
+    const p = Math.min(1, (performance.now() - t0) / ms);
+    const v = Math.round(to * p);
+    if (num) num.textContent = fmt(v);
+    if (sec) sec.textContent = String(Math.floor(p * 60)).padStart(2, '0');
+    if (arc) arc.style.setProperty('--p', String(p));
+    if (sky && v > last) {
+      for (let k = 0; k < Math.min(4, v - last); k++) {
+        const d = document.createElement('i'); d.className = 'tk-spark';
+        d.style.left = `${8 + Math.random() * 84}%`; d.style.animationDuration = `${500 + Math.random() * 500}ms`;
+        sky.appendChild(d); setTimeout(() => d.remove(), 1100);
+      }
+      if (Math.random() < 0.25) api.sfx('tick');
+    }
+    last = v;
+    if (p < 1) requestAnimationFrame(frame); else { el.classList.add('done'); api.sfx('ok'); }
+  };
+  requestAnimationFrame(frame);
+}
+
+/** 보여 주기 단계 — 처음 한 장만 보이고, 버튼으로 다음 장을 넘긴다. */
+function steps(el: HTMLElement) {
+  const sp = [...el.querySelectorAll<HTMLElement>('.sp')];
+  el.dataset.i = '0';
+  sp.forEach((x, i) => x.classList.toggle('in', i === 0));
+  const c = el.querySelector<HTMLElement>('.sp-c');
+  if (c) c.textContent = `1 / ${sp.length}`;
+}
+
 const ENTER: [string, (el: HTMLElement, api: FxApi) => void][] = [
+  ['[data-tick]', ticker],
+  ['[data-steps]', steps],
   ['[data-slot]', slot],
   ['[data-race]', race],
   ['[data-rank]', rankScroll],
@@ -147,8 +189,57 @@ function tryEnhance(box: HTMLElement, times: number, api: FxApi) {
     if (msg) msg.textContent = `${fmt(n)}번 만에 성공했어요!`;
     api.sfx('jackpot'); api.confetti(100);
   } else {
-    if (msg) msg.textContent = n < 50 ? '아직이에요. 더 눌러 볼까요?' : n < 1000 ? `${fmt(n)}번째도 실패. 원래 이래요.` : `${fmt(n)}번. 이 확률을 뚫은 거예요.`;
+    if (msg) msg.textContent = n < 50 ? '아직이에요. 더 강화해 볼까요?' : n < 1000 ? `${fmt(n)}번째도 실패. 원래 이래요.` : `${fmt(n)}번. 이 확률을 뚫은 거예요.`;
     api.sfx('hit');
+  }
+}
+
+/** 손 빠르기 — 5초 동안 누른 횟수를 센다. 다 끝나면 그 1분과 견준다. */
+function rush(box: HTMLElement, api: FxApi) {
+  if (!box || box.dataset.state === 'done') return;
+  const nEl = box.querySelector<HTMLElement>('.rs-n'), msg = box.querySelector<HTMLElement>('.rs-msg'), bar = box.querySelector<HTMLElement>('.rs-bar i');
+  const ref = Number(box.dataset.rush ?? '0'), secs = 5;
+  if (box.dataset.state !== 'run') {
+    box.dataset.state = 'run'; box.dataset.n = '0';
+    const t0 = performance.now();
+    const tick = () => {
+      const p = Math.min(1, (performance.now() - t0) / (secs * 1000));
+      if (bar) bar.style.width = `${(1 - p) * 100}%`;
+      if (p < 1) { requestAnimationFrame(tick); return; }
+      box.dataset.state = 'done';
+      const n = Number(box.dataset.n ?? '0');
+      const per = ref / 60;
+      if (msg) msg.textContent = `5초에 ${fmt(n)}번. 그 1분 동안은 1초에 ${per.toFixed(0)}번씩, 5초면 ${fmt(per * 5)}번이었어요.`;
+      api.sfx('ok');
+    };
+    requestAnimationFrame(tick);
+  }
+  const n = Number(box.dataset.n ?? '0') + 1;
+  box.dataset.n = String(n);
+  if (nEl) nEl.textContent = fmt(n);
+  box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop');
+  api.sfx('hit');
+}
+
+/** 연속 성공 도전 — 실패가 나올 때까지 몇 번 이어지나. */
+function streak(box: HTMLElement, api: FxApi) {
+  if (!box) return;
+  const bp = Number(box.dataset.streak ?? '7000');
+  const nEl = box.querySelector<HTMLElement>('.sk-n'), msg = box.querySelector<HTMLElement>('.sk-msg'), dots = box.querySelector<HTMLElement>('.sk-dots');
+  const best = Number(box.dataset.best ?? '0');
+  if (box.dataset.over === '1') { box.dataset.over = '0'; box.dataset.n = '0'; if (dots) dots.innerHTML = ''; }
+  const ok = crypto.getRandomValues(new Uint32Array(1))[0]! % 10000 < bp;
+  let n = Number(box.dataset.n ?? '0');
+  const d = document.createElement('i'); d.className = ok ? 'ok' : 'ng'; dots?.appendChild(d);
+  if (ok) {
+    n++; box.dataset.n = String(n);
+    if (nEl) nEl.textContent = String(n);
+    if (msg) msg.textContent = n >= 10 ? `${n}연속! 계속 가 볼까요?` : '성공! 한 번 더';
+    api.sfx('ok');
+  } else {
+    box.dataset.over = '1';
+    if (msg) msg.textContent = `${n}연속에서 멈췄어요. ${best}연속은 이런 걸 ${best}번 이어 간 거예요. 다시 하려면 한 번 더 누르세요.`;
+    api.sfx('ng');
   }
 }
 
@@ -168,10 +259,34 @@ export function fxClick(t: HTMLElement, api: FxApi): boolean {
     });
     q.classList.add('answered');
     const head = q.querySelector<HTMLElement>('.qz-head');
-    if (head) head.textContent = ok ? '맞았어요!' : '아쉬워요, 정답은 초록색이에요';
+    const right = q.querySelector<HTMLElement>(`[data-opt="${ans}"]`)?.dataset.label ?? '';
+    if (head) head.textContent = ok ? '맞았어요!' : right ? josa(`아쉬워요. 정답은 '${right}'#{이에요}`) : '아쉬워요';
     q.querySelectorAll<HTMLElement>('.qz-reveal').forEach((r, i) => api.later(() => r.classList.add('in'), 150 + i * 120));
     api.sfx(ok ? 'ok' : 'ng');
     if (ok) api.confetti(40);
+    return true;
+  }
+  const rg = t.closest<HTMLElement>('[data-rush-go]');
+  if (rg) { rush(rg.closest<HTMLElement>('[data-rush]')!, api); return true; }
+  const sk = t.closest<HTMLElement>('[data-streak-go]');
+  if (sk) { streak(sk.closest<HTMLElement>('[data-streak]')!, api); return true; }
+  const nx = t.closest<HTMLElement>('[data-sp-next]');
+  if (nx) {
+    const box = nx.closest<HTMLElement>('[data-steps]');
+    if (box) {
+      const sp = [...box.querySelectorAll<HTMLElement>('.sp')];
+      const i = (Number(box.dataset.i ?? '0') + 1) % sp.length;
+      box.dataset.i = String(i);
+      sp.forEach((x, k) => x.classList.toggle('in', k === i));
+      const c = box.querySelector<HTMLElement>('.sp-c');
+      if (c) c.textContent = `${i + 1} / ${sp.length}`;
+      api.sfx('page');
+    }
+    return true;
+  }
+  const fl = t.closest<HTMLElement>('[data-flip]');
+  if (fl) {
+    if (!fl.classList.contains('open')) { fl.classList.add('open'); api.sfx('jackpot'); if (fl.dataset.flip === 'big') api.confetti(80); }
     return true;
   }
   const tr = t.closest<HTMLElement>('[data-try-go]');

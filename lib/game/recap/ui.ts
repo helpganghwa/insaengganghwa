@@ -71,17 +71,17 @@ export const slot = (text: string, cls = 'text-[52px]') =>
 export const board = (inner: string, cls = '') => `<div class="st board ${cls}">${inner}</div>`;
 
 /** F2 퀴즈. ans는 정답 보기의 순번(0부터). reveal은 답한 뒤 드러나는 설명. */
-export const quiz = (opts: { label: string; sub?: string }[], ans: number, reveal: string) =>
+export const quiz = (opts: { label: string; sub?: string; text?: string }[], ans: number, reveal: string) =>
   `<div class="st mt-4" data-quiz="${ans}" data-stop>
 <p class="qz-head text-[12.5px] font-bold text-amber-200">눌러서 골라 보세요</p>
-<div class="mt-2 flex flex-col gap-2">${opts.map((o, i) => `<button type="button" class="qz-o" data-opt="${i}"><span class="flex-1">${o.label}${o.sub ? `<span class="qz-sub">${o.sub}</span>` : ''}</span></button>`).join('')}</div>
+<div class="mt-2 flex flex-col gap-2">${opts.map((o, i) => `<button type="button" class="qz-o" data-opt="${i}" data-label="${esc(o.text ?? o.label.replace(/<[^>]+>/g, ''))}"><span class="flex-1">${o.label}${o.sub ? `<span class="qz-sub">${o.sub}</span>` : ''}</span></button>`).join('')}</div>
 <div class="qz-reveal mt-3">${reveal}</div></div>`;
 
 /** F3 누가 먼저/어느 쪽이 더 — 두 칸 대결. */
-export const duel = (opts: { label: string; top?: string; sub?: string }[], ans: number, reveal: string) =>
+export const duel = (opts: { label: string; top?: string; sub?: string; text?: string }[], ans: number, reveal: string) =>
   `<div class="st mt-4" data-quiz="${ans}" data-stop>
 <p class="qz-head text-[12.5px] font-bold text-amber-200">눌러서 골라 보세요</p>
-<div class="duel mt-2">${opts.map((o, i) => `<button type="button" class="qz-o" data-opt="${i}">${o.top ?? ''}<span class="mt-1">${o.label}</span>${o.sub ? `<span class="qz-sub">${o.sub}</span>` : ''}</button>`).join('')}</div>
+<div class="duel mt-2">${opts.map((o, i) => `<button type="button" class="qz-o" data-opt="${i}" data-label="${esc(o.text ?? o.label.replace(/<[^>]+>/g, ''))}">${o.top ?? ''}<span class="mt-1">${o.label}</span>${o.sub ? `<span class="qz-sub">${o.sub}</span>` : ''}</button>`).join('')}</div>
 <div class="qz-reveal mt-3">${reveal}</div></div>`;
 
 /** F9 직접 강화해 보기. bp = 성공 확률(1만분율). */
@@ -89,8 +89,8 @@ export const tryBox = (bp: number, it: Item, caption: string) =>
   `<div class="st try mt-4" data-try="${bp}" data-stop>
 <div class="flex items-center gap-3"><div class="try-item shrink-0">${itemImg(it, 'h-14 w-14')}</div>
 <div class="min-w-0 flex-1"><p class="text-[12px] text-white/60">${caption}</p><p class="text-[20px] font-black text-amber-200">${(bp / 100).toFixed(2)}%</p></div>
-<div class="text-right"><p class="text-[11px] text-white/50">누른 횟수</p><p class="try-n text-[22px] font-black tabular-nums">0</p></div></div>
-<p class="try-msg mt-2 h-5 text-[13px] font-bold text-white/80">한번 눌러 보세요</p>
+<div class="text-right"><p class="text-[11px] text-white/50">강화 횟수</p><p class="try-n text-[22px] font-black tabular-nums">0</p></div></div>
+<p class="try-msg mt-2 h-5 text-[13px] font-bold text-white/80">한번 강화해 보세요</p>
 <div class="mt-2 grid grid-cols-2 gap-2"><button type="button" class="try-btn bg-amber-300 text-zinc-900" data-try-go="1">강화 1번</button><button type="button" class="try-btn bg-white/10" data-try-go="100">100번 한꺼번에</button></div></div>`;
 
 /** F13 막대 경주. */
@@ -141,3 +141,33 @@ export const plainHeadline = (h: string) =>
 
 /** 그 장비 도감(순위) 링크. */
 export const codexLink = (it: Item) => (it?.id ? lk(`/me/codex/${it.id}`, '도감에서 보기') : '');
+
+// ── 18차 형식 ──
+
+/** 1분 다시 보기 — to까지 ms 동안 오른다. */
+export const ticker = (to: number, ms: number, cap: string) =>
+  `<div class="st tk mt-4" data-tick="${to}" data-ms="${ms}"><div class="tk-sky"></div>
+<div class="tk-arc"><div class="tk-in"><p class="text-[11px] text-white/55">${cap}</p><p class="disp tk-n text-[58px] leading-none text-amber-200 tabular-nums">0</p><p class="mt-1 text-[12px] text-white/55"><span class="tk-s tabular-nums">00</span>초</p></div></div></div>`;
+
+/** 손 빠르기 — ref는 1분 동안의 실제 횟수. */
+export const rushBox = (ref: number) =>
+  `<div class="st rs mt-4" data-rush="${ref}" data-stop><div class="rs-bar"><i></i></div>
+<button type="button" class="rs-btn" data-rush-go><span class="rs-n disp text-[44px] leading-none tabular-nums">0</span><span class="mt-1 block text-[12.5px] font-bold">5초 동안 최대한 빨리 눌러 보세요</span></button>
+<p class="rs-msg mt-2 min-h-[40px] text-[13px] leading-[1.6] font-bold text-white/80 break-keep"></p></div>`;
+
+/** 연속 성공 도전. */
+export const streakBox = (bp: number, best: number, cap: string) =>
+  `<div class="st sk mt-4" data-streak="${bp}" data-best="${best}" data-stop>
+<div class="flex items-center justify-between"><p class="text-[12px] text-white/60">${cap}</p><p class="text-[12px] text-white/60">지금 <b class="sk-n text-[20px] text-emerald-300 tabular-nums">0</b>연속</p></div>
+<div class="sk-dots mt-2"></div>
+<p class="sk-msg mt-2 min-h-[40px] text-[13px] leading-[1.6] font-bold text-white/80 break-keep">눌러서 연속 성공에 도전해 보세요</p>
+<button type="button" class="try-btn mt-1 w-full bg-emerald-300 text-zinc-900" data-streak-go>강화하기</button></div>`;
+
+/** 한 장씩 넘겨 보기. items는 각 장의 HTML. */
+export const stepper = (items: string[], btn = '다음') =>
+  `<div class="st spx mt-3" data-steps data-stop><div class="sp-w">${items.map((h) => `<div class="sp">${h}</div>`).join('')}</div>
+<div class="mt-2 flex items-center justify-between"><span class="sp-c text-[12px] text-white/50 tabular-nums"></span><button type="button" class="rounded-full bg-white/10 px-4 py-1.5 text-[12.5px] font-bold" data-sp-next>${btn} ›</button></div></div>`;
+
+/** 눌러서 열기 — front는 덮개, back은 열린 뒤. big이면 꽃가루. */
+export const flipBox = (front: string, back: string, big = false) =>
+  `<div class="st fl mt-4" data-flip="${big ? 'big' : '1'}" data-stop><div class="fl-front">${front}</div><div class="fl-back">${back}</div></div>`;
