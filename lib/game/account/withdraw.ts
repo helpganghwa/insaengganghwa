@@ -66,6 +66,7 @@ export const WITHDRAW_PRESERVED: Record<string, string> = {
   guild_tax_distributions: '길드 단위 기록', guilds: '길드 엔티티(리더 탈퇴는 위임/해산 선행)',
   guild_emblems: '길드 자산', guild_emblem_escrows: '길드 자산(에스크로)',
   throne_reigns: '월드 역사 — 왕좌(랭킹 1위) 재위 기록(0265). user_id 외 PII 없음, 탈퇴자는 화면에서 "떠난 대장장이"',
+  recap_2026_world: '2026 결산 대륙 숫자(0267) — 서버 한 행, 유저 축 없음(수상자 닉네임만 포함, 공개 기간 뒤 정리)',
   throne_book_texts: '월드 역사 — 왕좌의 계보 본문(0266). 탈퇴자 이름이 바뀌면 사실표가 달라져 새 제안이 오고, 운영자가 적용하면 "떠난 대장장이"로 바뀐다',
   ranking_leaders: '메트릭당 1행(현 1위) — 시간당 크론이 재계산해 자가치유',
   cbt_carryover: '이월 보상 원장 — wipe 생존이 존재 이유', probability_snapshots: '법정 확률 공시',
@@ -261,6 +262,7 @@ export async function withdrawAccount(userId: string): Promise<void> {
     // 칭호 발견 보상 수령 기록(0191) — PK (user, server, count)가 잔존하면 재가입 유저의 50·100개 달성 상자가
     // "이미 수령"으로 막힌다(challenge_claims와 같은 클래스). profiles 보존 앵커라 CASCADE가 안 탄다.
     await tx.execute(sql`delete from title_milestone_claims where user_id = ${uid}`);
+    await tx.execute(sql`delete from recap_2026 where user_id = ${uid}`);
     await tx.execute(sql`delete from announcement_poll_votes where user_id = ${uid}`);
 
     // 아바타(프로필 생성잡 → 활성프로필 SET NULL → 프로필) + 캐릭터(닉네임).
