@@ -229,7 +229,97 @@ function fight(el: HTMLElement, api: FxApi) {
   }, 400 + i * ms));
 }
 
+
+// ── 2부 시상 연출 4종(방향 고르기 시안) ──
+
+/** 무대 — 막이 닫힌 채로 시작. 누르면 북소리 뒤 막이 열린다. */
+function stage(el: HTMLElement) {
+  el.classList.remove('drum', 'open');
+  el.querySelectorAll<HTMLElement>('.stg-l').forEach((l) => l.classList.remove('in'));
+}
+function stageGo(el: HTMLElement, api: FxApi) {
+  if (el.classList.contains('drum') || el.classList.contains('open')) return;
+  el.classList.add('drum');
+  const roll = api.RM ? 0 : 1500;
+  for (let t = 0; t < roll; t += 95) api.later(() => api.sfx('tick'), t);
+  api.later(() => { el.classList.add('open'); api.sfx('jackpot'); api.confetti(120); }, roll);
+  el.querySelectorAll<HTMLElement>('.stg-l').forEach((l, i) => api.later(() => l.classList.add('in'), roll + 700 + i * 380));
+}
+
+/** 후보 지목 — 빛이 후보 사이를 돌다 수상자에서 멈춘다. */
+function nom(el: HTMLElement) {
+  el.classList.remove('done', 'run');
+  el.querySelectorAll<HTMLElement>('.nm-c').forEach((c) => c.classList.remove('hot', 'win', 'out'));
+  el.querySelectorAll<HTMLElement>('.nm-r').forEach((r) => r.classList.remove('in'));
+}
+function nomGo(el: HTMLElement, api: FxApi) {
+  if (el.classList.contains('run') || el.classList.contains('done')) return;
+  el.classList.add('run');
+  const cs = [...el.querySelectorAll<HTMLElement>('.nm-c')], win = Number(el.dataset.nom ?? '0');
+  const hops = api.RM ? 0 : cs.length * 3 + win + 1;
+  let t = 0;
+  for (let k = 0; k < hops; k++) {
+    t += 70 + Math.pow(k / Math.max(1, hops), 3) * 520;
+    const i = k % cs.length;
+    api.later(() => { cs.forEach((c, j) => c.classList.toggle('hot', j === i)); api.sfx('tick'); }, t);
+  }
+  api.later(() => {
+    cs.forEach((c, j) => { c.classList.remove('hot'); c.classList.add(j === win ? 'win' : 'out'); });
+    el.classList.add('done'); api.sfx('jackpot'); api.confetti(100);
+  }, t + 380);
+  el.querySelectorAll<HTMLElement>('.nm-r').forEach((r, i) => api.later(() => r.classList.add('in'), t + 900 + i * 300));
+}
+
+/** 수상 카드 — 뒤집으면 앞면, 앞면은 손가락을 따라 기울며 빛이 흐른다. */
+function holo(el: HTMLElement) {
+  el.classList.remove('open', 'fresh');
+  const c = el.querySelector<HTMLElement>('.ho-card');
+  if (c) { c.style.removeProperty('--rx'); c.style.removeProperty('--ry'); }
+  if (el.dataset.bound === '1') return;
+  el.dataset.bound = '1';
+  el.addEventListener('pointermove', (ev) => {
+    if (!el.classList.contains('open') || !c) return;
+    const r = c.getBoundingClientRect();
+    const px = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)), py = Math.min(1, Math.max(0, (ev.clientY - r.top) / r.height));
+    c.style.setProperty('--ry', `${(px - 0.5) * 22}deg`); c.style.setProperty('--rx', `${(0.5 - py) * 18}deg`);
+    c.style.setProperty('--hx', `${px * 100}%`); c.style.setProperty('--hy', `${py * 100}%`);
+  });
+  el.addEventListener('pointerleave', () => { c?.style.setProperty('--rx', '0deg'); c?.style.setProperty('--ry', '0deg'); });
+}
+function holoGo(el: HTMLElement, api: FxApi) {
+  if (el.classList.contains('open')) return;
+  el.classList.add('open', 'fresh'); api.sfx('jackpot');
+  api.later(() => api.confetti(70), 450);
+  api.later(() => el.classList.remove('fresh'), 950);
+}
+
+/** 사회자 — 말풍선이 하나씩 나오고 마지막에 수상자가 무대에 오른다. */
+function talk(el: HTMLElement, api: FxApi) {
+  el.dataset.i = '0';
+  const bs = [...el.querySelectorAll<HTMLElement>('.tk-b')];
+  bs.forEach((b) => b.classList.remove('in', 'typing'));
+  el.classList.remove('done');
+  if (bs[0]) api.later(() => bs[0]!.classList.add('in'), 250);
+}
+function talkGo(el: HTMLElement, api: FxApi) {
+  const bs = [...el.querySelectorAll<HTMLElement>('.tk-b')];
+  const i = Number(el.dataset.i ?? '0') + 1;
+  if (i >= bs.length) return;
+  el.dataset.i = String(i);
+  const b = bs[i]!, last = i === bs.length - 1;
+  b.classList.add('typing');
+  api.later(() => {
+    b.classList.remove('typing'); b.classList.add('in');
+    if (last) { el.classList.add('done'); api.sfx('jackpot'); api.confetti(110); } else api.sfx('page');
+    b.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  }, api.RM ? 0 : last ? 1300 : 650);
+}
+
 const ENTER: [string, (el: HTMLElement, api: FxApi) => void][] = [
+  ['[data-stage]', stage],
+  ['[data-nom]', nom],
+  ['[data-holo]', holo],
+  ['[data-talk]', talk],
   ['[data-score]', score],
   ['[data-fight]', fight],
   ['[data-tick]', ticker],
@@ -360,6 +450,14 @@ export function fxClick(t: HTMLElement, api: FxApi): boolean {
     }
     return true;
   }
+  const sg = t.closest<HTMLElement>('[data-stage]');
+  if (sg) { if (sg.classList.contains('open')) return false; stageGo(sg, api); return true; }
+  const nm = t.closest<HTMLElement>('[data-nom]');
+  if (nm) { if (nm.classList.contains('done')) return false; nomGo(nm, api); return true; }
+  const ho = t.closest<HTMLElement>('[data-holo]');
+  if (ho) { holoGo(ho, api); return true; }
+  const tk = t.closest<HTMLElement>('[data-talk]');
+  if (tk) { if (tk.classList.contains('done')) return false; talkGo(tk, api); return true; }
   const fl = t.closest<HTMLElement>('[data-flip]');
   if (fl) {
     if (!fl.classList.contains('open')) { fl.classList.add('open'); api.sfx('jackpot'); if (fl.dataset.flip === 'big') api.confetti(80); }
