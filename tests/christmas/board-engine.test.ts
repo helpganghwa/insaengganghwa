@@ -75,9 +75,20 @@ describe('rollOnce', () => {
     expect(r.totals.gem - tileGem).toBe(boardLapGem(5));
     expect(r.totals.box).toBeGreaterThanOrEqual(30);
   });
-  it('굴뚝은 맞은편 굴뚝으로', () => {
+  it('굴뚝은 맞은편 굴뚝으로 — 앞(6)→뒤(18)는 바퀴가 늘지 않는다', () => {
     const r = rollOnce(S0, 6, fixed(0), true);
     expect(r.state.pos).toBe(18);
+    expect(r.state.lap).toBe(0);
+    expect(r.events.some((e) => e.e === 'lap')).toBe(false);
+  });
+  it('뒤 굴뚝(18)→앞 굴뚝(6)은 출발을 건너가므로 한 바퀴', () => {
+    const r = rollOnce({ ...S0, pos: 12, lap: 4 }, 6, fixed(0), true);
+    expect(r.state.pos).toBe(6);
+    expect(r.state.lap).toBe(5);
+    expect(r.totals.gem).toBe(boardLapGem(5));
+    expect(r.totals.box).toBe(30); // 5바퀴 이정표
+    const ev = r.events.map((e) => e.e);
+    expect(ev.indexOf('warp')).toBeLessThan(ev.indexOf('lap'));
   });
   it('세금 칸 — 길드 있으면 곳간, 없으면 받는 것 없음(2배도 남겨 둠)', () => {
     const g = rollOnce(S0, 4, fixed(0), true);

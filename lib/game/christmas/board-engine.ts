@@ -151,10 +151,15 @@ export function rollOnce(input: BoardState, die: number, rng: Rng, hasGuild: boo
         gain('gem', v, 'sock', m > 1);
         break;
       }
-      case 'chim':
+      case 'chim': {
         ev.push({ e: 'tile', kind: 'chim' });
-        warp(s.pos === BOARD_CHIMNEYS[0] ? BOARD_CHIMNEYS[1] : BOARD_CHIMNEYS[0]);
+        const fromBack = s.pos === BOARD_CHIMNEYS[1];
+        warp(fromBack ? BOARD_CHIMNEYS[0] : BOARD_CHIMNEYS[1]);
+        // 뒤 굴뚝(18)→앞 굴뚝(6)은 앞으로 출발을 건너가는 이동이라 한 바퀴로 센다(12-24 유저 문의 #730·#733, 사용자 확정).
+        // 반대(6→18)는 출발을 지나지 않으니 바퀴가 늘지 않는다.
+        if (fromBack) completeLap();
         break;
+      }
       case 'hill':
         ev.push({ e: 'tile', kind: 'hill' });
         step(BOARD_HILL_STEPS);
