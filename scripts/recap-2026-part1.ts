@@ -190,8 +190,22 @@ const D: Record<string, Row[]> = await sql.begin('read only', async (t) => {
   await q('conq', t`select b.zone_id, z.name zone, b.battle_kst_day::text d, b.created_at, b.winner_guild_id::text gid, coalesce(g.name, b.winner_guild_name) guild
     from conquest_battles b join zones z on z.id = b.zone_id left join guilds g on g.id = b.winner_guild_id
     where b.server_id = ${SERVER} and b.created_at < ${CUT} order by b.zone_id, b.battle_kst_day, b.created_at`);
-  await q('bigBattle', t`select d.battle_kst_day::text d, z.name zone, d.zone_id, count(*)::int n from guild_battle_deployments d join zones z on z.id = d.zone_id
-    where d.server_id = ${SERVER} and d.created_at < ${CUT} group by 1, 2, 3 order by 4 desc, 1 limit 1`); // 같은 인원이면 먼저 열린 전투(12-02·12-08 형광 수렁 58명 동률 — 수집마다 바뀌지 않게)
+  // 제일 큰 전투 — 전투 당시 참가자 명단(finale.units: 신청자 전원 + 자동 수비 집행관, 쓰러진 사람 포함) 기준(12-31).
+  // 신청 기록(guild_battle_deployments)은 집행관이 없고 나중에 지워진 행도 있어 인원이 모자랐다(12-02 58명 → 실제 60명).
+  // 참가자 명단은 9-19부터 남았다(그 전 전투는 7명 안팎이라 순위에 영향 없음). 같은 인원이면 먼저 열린 전투.
+  await q('bigBattle', t`select b.battle_kst_day::text d, z.name zone, b.zone_id, count(distinct x->>'userId')::int n,
+      coalesce(g.name, b.winner_guild_name) winner
+    from conquest_battles b join zones z on z.id = b.zone_id left join guilds g on g.id = b.winner_guild_id, jsonb_array_elements(b.finale->'units') x
+    where b.server_id = ${SERVER} and b.created_at < ${CUT} and b.published_at is not null
+    group by b.id, 1, 2, 3, 5 order by 4 desc, 1 limit 1`);
+  const bb = out.bigBattle[0];
+  await q('bigUnits', bb ? t`select x->>'nickname' nick, x->>'role' role, (x->>'guildId')::int gid, x->>'guildName' gname, (x->>'survived')::boolean survived,
+      p.rotations->>'south' south, coalesce(g.emblem_url, (select e.emblem_url from guild_emblems e where e.guild_id = g.id and e.emblem_url is not null order by e.created_at desc limit 1)) emblem
+    from conquest_battles b, jsonb_array_elements(b.finale->'units') x
+    left join characters c on c.user_id::text = x->>'userId' and c.server_id = ${SERVER}
+    left join user_profiles p on p.id = c.active_profile_id
+    left join guilds g on g.id = (x->>'guildId')::bigint
+    where b.server_id = ${SERVER} and b.zone_id = ${bb.zone_id} and b.battle_kst_day = ${bb.d}::date` : t`select 1 where false`);
   await q('deployTop', t`select c.nickname, x.n from (select user_id, count(*)::int n from guild_battle_deployments where ${E} group by 1 order by 2 desc limit 1) x
     join characters c on c.user_id = x.user_id and c.server_id = ${SERVER}`);
   // [52] 연대기
@@ -404,7 +418,7 @@ const R = {
     zone: topZone.name,
     changes: topZone.changes,
     held: [...held].sort((a, b) => b[1] - a[1]),
-    big: D.bigBattle[0],
+    big: D.bigBattle[0] ? { ...D.bigBattle[0], units: D.bigUnits } : null,
     rival: rivalG,
   },
   deployTop: D.deployTop[0],
