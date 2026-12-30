@@ -63,6 +63,11 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // 2026 결산 그림 — 파일명이 내용 해시라 바뀌면 이름도 바뀐다(atlas 엇갈림 교훈). 문서(html)는 기본 캐시.
+        source: '/recap/2026/i/:path*',
+        headers: [{ key: 'Cache-Control', value: LONG_CACHE }],
+      },
+      {
         source: '/sprites/:path*',
         headers: [{ key: 'Cache-Control', value: LONG_CACHE }],
       },

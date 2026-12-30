@@ -1,30 +1,76 @@
 'use client';
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { bgmEnabled, playBgm, stopBgm } from '@/lib/audio/bgm';
-import { mountRecap, recapHtml, type RecapCard } from '@/lib/game/recap/player';
+/**
+ * 결산 화면 — 1부(카드 넘김)와 엔딩 크레딧은 정적 문서(public/recap/2026)를 iframe으로 띄운다.
+ * 같은 출처라 postMessage로만 주고받는다: 1부 → {recap:'close'|'link'}(마지막 카드 링크 /recap#credits = 크레딧으로),
+ * 크레딧 → {recap:'close'}, 그 안의 '그리고 오늘' → {recap:'home'}. 닫기 단추는 두 문서가 각자 가진다.
+ * 앱 → 문서: 내 닉네임(1부 '내가 받은 상'·크레딧 금색 이름), 크레딧엔 내 장면 데이터도.
+ */
+const PART1 = '/recap/2026/part1.html';
+const CREDITS = '/recap/2026/credits.html';
 
-import './recap.css';
-
-/** 결산 카드 넘김 화면 — 넘김·연출은 lib/game/recap/player(시안 아티팩트와 같은 코드)가 맡는다. */
-export function RecapPlayer({ cards }: { cards: RecapCard[] }) {
+export function RecapPlayer({ nick, today }: { nick: string; today: unknown }) {
   const router = useRouter();
-  const rootRef = useRef<HTMLDivElement>(null);
-  const html = useMemo(() => recapHtml(cards), [cards]);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [src, setSrc] = useState(PART1);
 
   useEffect(() => {
-    const root = rootRef.current;
-    if (!root) return;
-    return mountRecap(root, {
-      close: () => { if (window.history.length > 1) router.back(); else router.push('/'); },
-      link: (href) => router.push(href),
-      playBgm: () => playBgm('forge-dawn'),
-      stopBgm,
-      keepBgm: bgmEnabled,
-    });
-  }, [router, html]);
+    const close = () => {
+      if (window.history.length > 1) router.back();
+      else router.push('/');
+    };
+    const onMsg = (e: MessageEvent) => {
+      if (e.origin !== window.location.origin) return;
+      const d = e.data as { recap?: string; href?: string } | null;
+      if (!d || typeof d !== 'object') return;
+      if (d.recap === 'close') close();
+      else if (d.recap === 'link' && d.href === '/recap#credits') setSrc(CREDITS);
+      else if (
+        d.recap === 'link' &&
+        typeof d.href === 'string' &&
+        d.href.startsWith('/') &&
+        !d.href.startsWith('//')
+      )
+        router.push(d.href);
+      else if (d.recap === 'home') router.push('/');
+    };
+    window.addEventListener('message', onMsg);
+    return () => window.removeEventListener('message', onMsg);
+  }, [router]);
 
-  return <div ref={rootRef} className="rc" dangerouslySetInnerHTML={{ __html: html }} />;
+  const onLoad = () => {
+    const w = frame.current?.contentWindow;
+    if (!w) return;
+    if (src === PART1) {
+      w.postMessage({ recap: 'me', nick }, window.location.origin);
+      // 1부를 보는 동안 크레딧 문서를 미리 받아 둬 마지막 카드에서 바로 넘어가게 한다.
+      if (!document.querySelector(`link[href="${CREDITS}"]`)) {
+        const l = document.createElement('link');
+        l.rel = 'prefetch';
+        l.href = CREDITS;
+        document.head.appendChild(l);
+      }
+    }
+    else {
+      w.postMessage({ recap: 'me', nick }, window.location.origin);
+      w.postMessage({ recap: 'today', today }, window.location.origin);
+    }
+    w.focus();
+  };
+
+  return (
+    <div className="fixed inset-0 z-[70] bg-[#0b0b0d]">
+      <iframe
+        key={src}
+        ref={frame}
+        src={src}
+        title="인생강화 2026 결산"
+        onLoad={onLoad}
+        className="mx-auto block h-full w-full max-w-[390px] border-0"
+      />
+    </div>
+  );
 }
