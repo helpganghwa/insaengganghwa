@@ -6,10 +6,12 @@
  *
  *   DATABASE_URL=... bun scripts/recap-2026-today.ts --nick <닉네임> [--out f.json]  # 쓰지 않고 한 사람 결과만 출력
  *   DATABASE_URL=... bun scripts/recap-2026-today.ts --write           # 전 유저 저장(같은 키 덮어쓰기)
+ *   DATABASE_URL=... bun scripts/recap-2026-today.ts --save f.json     # 쓰지 않고 전 유저 결과를 파일로(리허설·예비본)
+ *   DATABASE_URL=... bun scripts/recap-2026-today.ts --write --from f.json  # 읽기 없이 예비본 파일을 그대로 저장
  *
  * 읽기는 한 번의 read only 트랜잭션, 쓰기는 별도 트랜잭션(한 사람씩 upsert, 기존 payload에 today만 합친다).
  */
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 
 import postgres from 'postgres';
 
@@ -21,9 +23,11 @@ const SERVER = 1;
 const args = process.argv.slice(2);
 const WRITE = args.includes('--write');
 const NICK = args.includes('--nick') ? args[args.indexOf('--nick') + 1] : null;
+const SAVE = args.includes('--save') ? args[args.indexOf('--save') + 1] : null;
+const FROM = args.includes('--from') ? args[args.indexOf('--from') + 1] : null;
 const CUT_ARG = args.includes('--cut') ? args[args.indexOf('--cut') + 1] : '2026-12-31T10:30:00+09:00';
-if (!WRITE && !NICK) {
-  console.error('사용법: --nick <닉네임> | --write [--cut ISO]');
+if ((!WRITE && !NICK && !SAVE) || (FROM && !WRITE)) {
+  console.error('사용법: --nick <닉네임> | --save f.json | --write [--cut ISO] | --write --from f.json');
   process.exit(1);
 }
 const CUT = new Date(Math.min(new Date(CUT_ARG).getTime(), Date.now())).toISOString();
@@ -49,6 +53,15 @@ const first = (rows: Row[], key = 'user_id') => new Map(rows.map((r) => [String(
 
 const t0 = Date.now();
 const log = (s: string) => console.log(`[${((Date.now() - t0) / 1000).toFixed(1)}s] ${s}`);
+
+if (FROM) {
+  // 예비본으로 저장 — 리허설 때 --save로 받아 둔 결과를 읽기 없이 그대로 쓴다.
+  const saved = JSON.parse(readFileSync(FROM, 'utf8')) as { cut: string; results: { uid: string; today: unknown }[] };
+  log(`예비본 ${FROM} · 기준 ${saved.cut} · 장면 ${saved.results.length}명`);
+  await writeAll(saved.results);
+  await sql.end();
+  process.exit(0);
+}
 
 const D = await sql.begin('read only', async (t) => {
   await t`set local statement_timeout = '900s'`;
@@ -390,17 +403,23 @@ if (NICK) {
   else console.log(JSON.stringify({ ...r, SER: r.SER.map((s) => [s[0], s[Math.floor(s.length / 2)], s[s.length - 1]]), AV: `${r.AV.length}장` }, null, 1));
 }
 
-if (WRITE) {
+if (SAVE) {
+  writeFileSync(SAVE, JSON.stringify({ cut: CUT, results }));
+  log(`예비본 저장 ${SAVE} (${results.length}명)`);
+}
+if (WRITE) await writeAll(results);
+await sql.end();
+
+async function writeAll(results: { uid: string; today: unknown }[]) {
   await sql.begin(async (t) => {
     // 다시 돌면 오늘 장면만 새로 고친다(줄이 5개 밑으로 내려간 사람은 지운다).
     await t`update recap_2026 set payload = payload - 'today' where server_id = ${SERVER} and payload ? 'today'`;
     let n = 0;
     for (const r of results) {
       // jsonb는 sql.json으로만 넘긴다(문자열 이중 인코딩 방지).
-      await t`insert into recap_2026 (server_id, user_id, payload) values (${SERVER}, ${r.uid}, ${t.json({ today: r.today })})
+      await t`insert into recap_2026 (server_id, user_id, payload) values (${SERVER}, ${r.uid}, ${t.json({ today: r.today } as postgres.JSONValue)})
         on conflict (server_id, user_id) do update set payload = recap_2026.payload || excluded.payload`;
       if (++n % 500 === 0 || n === results.length) log(`저장 ${n}/${results.length}`);
     }
   });
 }
-await sql.end();
