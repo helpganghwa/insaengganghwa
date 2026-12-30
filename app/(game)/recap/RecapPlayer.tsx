@@ -12,7 +12,7 @@ import { useRouter } from 'next/navigation';
 const PART1 = '/recap/2026/part1.html';
 const CREDITS = '/recap/2026/credits.html';
 
-export function RecapPlayer({ nick, today }: { nick: string; today: unknown }) {
+export function RecapPlayer({ nick, join2026, today }: { nick: string; join2026: boolean; today: unknown }) {
   const router = useRouter();
   const frame = useRef<HTMLIFrameElement>(null);
   const [src, setSrc] = useState(PART1);
@@ -28,6 +28,13 @@ export function RecapPlayer({ nick, today }: { nick: string; today: unknown }) {
       if (!d || typeof d !== 'object') return;
       if (d.recap === 'close') close();
       else if (d.recap === 'link' && d.href === '/recap#credits') setSrc(CREDITS);
+      else if (d.recap === 'again') {
+        // 다시 보기는 1부 첫 장부터 — 1부가 기억해 둔 위치(같은 출처 sessionStorage)를 지운다.
+        try {
+          sessionStorage.removeItem('recap2026:pos');
+        } catch {}
+        setSrc(PART1);
+      }
       else if (
         d.recap === 'link' &&
         typeof d.href === 'string' &&
@@ -55,7 +62,7 @@ export function RecapPlayer({ nick, today }: { nick: string; today: unknown }) {
       }
     }
     else {
-      w.postMessage({ recap: 'me', nick }, window.location.origin);
+      w.postMessage({ recap: 'me', nick, join2026 }, window.location.origin);
       w.postMessage({ recap: 'today', today }, window.location.origin);
     }
     w.focus();
