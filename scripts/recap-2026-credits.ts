@@ -68,13 +68,18 @@ const D: Record<string, Row[]> = await sql.begin('read only', async (t) => {
     where server_id = ${SERVER} and kind = 'earn' and created_at < ${CUT} and user_id not in ${OPS}`);
   // 레이드 수(끝 문단)
   await q('raids', t`select count(*)::int n from raids where server_id = ${SERVER} and opened_at < ${CUT}`);
-  // 땅을 제일 오래 지킨 길드 — 같은 땅을 같은 길드가 이어서 이긴 전투일 수
-  await q('hold', t`with s as (select zone_id, battle_kst_day d, winner_guild_id g,
-      row_number() over (partition by zone_id order by battle_kst_day) - row_number() over (partition by zone_id, winner_guild_id order by battle_kst_day) grp
-      from conquest_battles where server_id = ${SERVER} and created_at < ${CUT})
-    select (select name from zones where id = s.zone_id) zone, (select name from guilds where id = s.g) guild,
-      (select max(winner_guild_name) from conquest_battles b where b.winner_guild_id = s.g and b.server_id = ${SERVER}) gname, count(*)::int days
-    from s where g is not null group by zone_id, g, grp order by days desc limit 3`);
+  // 땅을 제일 오래 지킨 길드 — 실제 보유 기간(점령한 날부터 주인이 바뀌거나 비워진 날까지, 지금도 쥐고 있으면 기준일까지).
+  // 연대기 사실표(chronicle.ts loadOwnershipEvents)와 같은 소유 이력: 점령전 승자 + 방치 중립화 + 길드 해산(KST+1시간 날짜).
+  // 옛 판은 '같은 길드가 이어 이긴 전투일 수'를 세어 왕국을 석 달 넘게 쥔 Winners가 23일로 나왔다(12-30 점검).
+  await q('own', t`select b.battle_kst_day::text d, z.name zone, b.winner_guild_id::int gid, coalesce(g.name, b.winner_guild_name) gname
+    from conquest_battles b join zones z on z.id = b.zone_id left join guilds g on g.id = b.winner_guild_id
+    where b.server_id = ${SERVER} and b.created_at < ${CUT} and (b.winner_guild_id is not null or b.winner_guild_name is not null)`);
+  await q('ownNeutral', t`select we.detail->>'battleDay' d, zn zone from world_events we, jsonb_array_elements_text(coalesce(we.detail->'zones', '[]'::jsonb)) zn
+      where we.server_id = ${SERVER} and we.type = 'zone_neutralized' and we.created_at < ${CUT}
+    union all
+    select to_char(((we.created_at at time zone 'Asia/Seoul') + interval '1 hour')::date, 'YYYY-MM-DD') d, zn zone
+      from world_events we, jsonb_array_elements_text(coalesce(we.detail->'zones', '[]'::jsonb)) zn
+      where we.server_id = ${SERVER} and we.type = 'guild_disband' and we.created_at < ${CUT}`);
   // 대륙의 길드 — 이름 이력 원자료
   await q('gIds', t`select guild_id::int id, min(created_at) f, bool_or(action = 'disband') dis from guild_audit_log
     where server_id = ${SERVER} and guild_id is not null and created_at < ${CUT} group by 1 order by 2`);
@@ -106,6 +111,36 @@ for (const r of D.gCur!) { const x = g(r.id); x.cur = true; addn(x, r.name); if 
 for (const r of D.gEm!) { const x = G.get(r.id); if (x && !x.e) x.e = r.e; }
 const guilds = [...G.values()].filter((x) => x.names.length && x.first && x.first < CUT).sort((a, b) => a.first!.localeCompare(b.first!) || a.id - b.id);
 
+// 소유 이력 재생 — 날마다 중립화 먼저, 그다음 그날 전투 승자(chronicle-history replayOwnership과 같은 순서).
+const kstDay = (iso: string) => new Date(Date.parse(iso) + 9 * 3600_000).toISOString().slice(0, 10);
+const CUT_DAY = kstDay(CUT);
+const dd = (a: string, b: string) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400_000);
+type Ev = { d: string; zone: string; key: string | null; name: string | null };
+const evs: Ev[] = [
+  ...D.ownNeutral!.filter((r) => r.d && r.d <= CUT_DAY).map((r) => ({ d: r.d as string, zone: r.zone as string, key: null, name: null })),
+  ...D.own!.map((r) => ({ d: r.d as string, zone: r.zone as string, key: r.gid != null ? 'g' + r.gid : 'n' + r.gname, name: r.gname as string })),
+];
+const days = [...new Set(evs.map((e) => e.d))].sort();
+const cur = new Map<string, { key: string | null; name: string | null; from: string }>();
+const holds: { zone: string; guild: string; days: number; from: string; to: string | null }[] = [];
+const close = (zone: string, c: { key: string | null; name: string | null; from: string }, to: string | null) => {
+  if (c.key) holds.push({ zone, guild: c.name!, from: c.from, to, days: dd(c.from, to ?? CUT_DAY) });
+};
+for (const d of days) {
+  const today = evs.filter((e) => e.d === d);
+  const next = new Map<string, { key: string | null; name: string | null }>();
+  for (const e of today) if (!e.key) next.set(e.zone, { key: null, name: null });
+  for (const e of today) if (e.key) next.set(e.zone, { key: e.key, name: e.name });
+  for (const [zone, n] of next) {
+    const c = cur.get(zone);
+    if (c && c.key === n.key) continue;
+    if (c) close(zone, c, d);
+    cur.set(zone, { ...n, from: d });
+  }
+}
+for (const [zone, c] of cur) close(zone, c, null);
+holds.sort((a, b) => b.days - a.days || a.from.localeCompare(b.from));
+
 const r0 = (k: string) => D[k]![0] ?? null;
 const result = {
   cut: CUT,
@@ -117,7 +152,8 @@ const result = {
   dropTop: r0('dropTop'),
   xmas: Number(r0('xmas')!.n),
   raids: r0('raids')!.n,
-  hold: D.hold!.map((r) => ({ zone: r.zone, guild: r.guild ?? r.gname, days: r.days })),
+  // ongoing = 기준일에도 그 길드가 쥐고 있음
+  hold: holds.slice(0, 3).map((h) => ({ zone: h.zone, guild: h.guild, days: h.days, from: h.from, ongoing: h.to === null })),
   guilds: guilds.map((x) => ({ id: x.id, names: x.names, first: x.first, cur: x.cur, e: x.e })),
   names: D.names!.map((r) => r.nickname as string),
 };

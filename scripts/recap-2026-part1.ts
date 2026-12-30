@@ -1,7 +1,7 @@
 /**
  * 2026 결산 1부(대륙 숫자) 집계 — 읽기 전용. 결과 JSON을 앱-변환 build.py가 읽어 1부 카드 숫자를 바꾼다.
  *
- *   DATABASE_URL=<prod> bun scripts/recap-2026-part1.ts --out f.json [--cut ISO] [--legacy-ex]
+ *   DATABASE_URL=<prod> bun scripts/recap-2026-part1.ts --out f.json [--cut ISO] [--legacy-ex] [--melee-computed] [--require-melee YYYY-MM-DD]
  *
  * - 모든 카드를 같은 기준 시각(CUT, 기본 = 지금)으로 센다. '하루도 안 빠짐'류는 기준일 전날까지 꽉 찬 날(DAYS)만.
  * - 운영·테스트 계정(@ganghwa.app)은 늘 뺀다. 매크로 의심 계정(MACRO_NICKS)은 강화 기록(강화 로그·다이아 단축·연속 성공·
@@ -16,6 +16,11 @@ const args = process.argv.slice(2);
 const OUT = args.includes('--out') ? args[args.indexOf('--out') + 1] : null;
 const CUT_ARG = args.includes('--cut') ? args[args.indexOf('--cut') + 1] : null;
 const LEGACY = args.includes('--legacy-ex');
+// 대난투는 발표된 회차만 센다. 12/31처럼 9시대 계산 직후(발표 10시 전) 미리 모을 때만 --melee-computed로 계산 끝난 회차까지 넣는다
+// — 결산 공개는 발표 뒤라 미리 알려지지 않는다.
+const MELEE_OK = args.includes('--melee-computed') ? ['computed', 'revealed'] : ['revealed'];
+// --require-melee YYYY-MM-DD: 그날 대난투가 집계 대상(위 상태)으로 들어오지 않으면 저장하지 않고 멈춘다(최종 수집 안전장치).
+const REQUIRE_MELEE = args.includes('--require-melee') ? args[args.indexOf('--require-melee') + 1] : null;
 if (!OUT) {
   console.error('사용법: --out f.json [--cut ISO] [--legacy-ex]');
   process.exit(1);
@@ -53,7 +58,9 @@ const D: Record<string, Row[]> = await sql.begin('read only', async (t) => {
   const ACTIVE = (col: string) => t`exists (select 1 from enhancement_logs e where e.user_id = ${t(col)} and e.server_id = ${SERVER} and e.created_at > now() - interval '7 days')`;
 
   await q('chars', t`select user_id::text, nickname from characters where server_id = ${SERVER}`);
-  await q('items', t`select id, name, code from catalog_items`);
+  await q('items', t`select id, name, code, slot::text slot from catalog_items`);
+  // 수상자 그림 — 지금 대표 아바타의 정면(기본 아바타는 /sprites/default/… 상대 경로)
+  await q('av', t`select c.nickname, p.rotations->>'south' south from characters c left join user_profiles p on p.id = c.active_profile_id where c.server_id = ${SERVER}`);
   await q('excl', t`select user_id::text from ${EX} x(user_id)`);
   await q('exclM', t`select user_id::text from ${EXM} x(user_id)`);
 
@@ -69,7 +76,7 @@ const D: Record<string, Row[]> = await sql.begin('read only', async (t) => {
   await q('friends', t`with f as (select requester_id a, addressee_id b from friend_links where server_id = ${SERVER} and status::text = 'accepted' and updated_at < ${CUT}),
       u as (select a x from f union all select b from f)
     select (select count(*) from f)::int pairs, (select count(distinct x) from u)::int people,
-      (select count(*) from (select x from u group by 1 having count(*) >= 10) s)::int p10,
+      (select count(*) from (select x from u group by 1 having count(*) > 10) s)::int p10,
       (select c.nickname from (select x, count(*) n from u where x not in ${EX} group by 1 order by 2 desc limit 1) m join characters c on c.user_id = m.x and c.server_id = ${SERVER}) top`);
   // [6] 개근 — 꽉 찬 날(8/24 ~ 기준일 전날)을 하루도 안 빠진 사람
   await q('checkAll', t`select c.nickname from (select user_id from checkin_claim_logs where server_id = ${SERVER} and claimed_at < ${FULL_END} and user_id not in ${EX}
@@ -156,24 +163,27 @@ const D: Record<string, Row[]> = await sql.begin('read only', async (t) => {
     join characters c on c.user_id = x.user_id and c.server_id = ${SERVER}`);
   // [37]~[47] 대난투
   await q('meleeSeq', t`select id::int, battle_date::text d, champion_user_id::text uid, participant_count pc from melee_battles
-    where server_id = ${SERVER} and created_at < ${CUT} and champion_user_id is not null order by battle_date, id`);
+    where server_id = ${SERVER} and created_at < ${CUT} and champion_user_id is not null and status::text in ${t(MELEE_OK)} order by battle_date, id`);
   await q('meleeUser', t`select p.user_id::text uid, count(*)::int n, count(*) filter (where p.final_rank <= 10)::int top10,
       count(*) filter (where p.final_rank = 1)::int r1, count(*) filter (where p.final_rank = 2)::int r2, count(*) filter (where p.final_rank = 3)::int r3
-    from melee_participants p join melee_battles b on b.id = p.battle_id where b.server_id = ${SERVER} and b.created_at < ${CUT} and b.champion_user_id is not null group by 1`);
+    from melee_participants p join melee_battles b on b.id = p.battle_id where b.server_id = ${SERVER} and b.created_at < ${CUT} and b.champion_user_id is not null and b.status::text in ${t(MELEE_OK)} group by 1`);
   await q('meleeKills', t`select p.killer_user_id::text uid, p.user_id::text victim, count(*)::int n from melee_participants p join melee_battles b on b.id = p.battle_id
-    where b.server_id = ${SERVER} and b.created_at < ${CUT} and p.killer_user_id is not null group by 1, 2`);
+    where b.server_id = ${SERVER} and b.created_at < ${CUT} and b.status::text in ${t(MELEE_OK)} and p.killer_user_id is not null group by 1, 2`);
+  // 라이벌 카드 연출 — 누가 누구를 언제 쓰러뜨렸는지(같은 회차 안에서는 탈락 라운드 순)
+  await q('meleeKillEv', t`select b.battle_date::text d, p.killer_user_id::text k, p.user_id::text v from melee_participants p join melee_battles b on b.id = p.battle_id
+    where b.server_id = ${SERVER} and b.created_at < ${CUT} and b.status::text in ${t(MELEE_OK)} and p.killer_user_id is not null order by b.battle_date, p.eliminated_round`);
   await q('zeroKill', t`with k as (select p.battle_id, p.killer_user_id uid from melee_participants p join melee_battles b on b.id = p.battle_id
-      where b.server_id = ${SERVER} and b.created_at < ${CUT} and p.killer_user_id is not null group by 1, 2)
+      where b.server_id = ${SERVER} and b.created_at < ${CUT} and b.status::text in ${t(MELEE_OK)} and p.killer_user_id is not null group by 1, 2)
     select (select nickname from characters c where c.user_id = p.user_id and c.server_id = ${SERVER}) nick, p.user_id::text uid, b.id::int battle_id, b.battle_date::text d,
       b.participant_count pc, b.total_rounds rounds, p.final_rank rk, p.eliminated_round er
     from melee_participants p join melee_battles b on b.id = p.battle_id left join k on k.battle_id = p.battle_id and k.uid = p.user_id
-    where b.server_id = ${SERVER} and b.created_at < ${CUT} and k.uid is null and p.final_rank <= 10 order by p.final_rank, b.participant_count desc`);
+    where b.server_id = ${SERVER} and b.created_at < ${CUT} and b.status::text in ${t(MELEE_OK)} and k.uid is null and p.final_rank <= 10 order by p.final_rank, b.participant_count desc`);
   // [41] 미꾸라지상 — 최다 우승자와 같은 회차에 제일 많이 나서고 한 번도 그에게 안 잡힌 사람
-  await q('neverCaught', t`with ch as (select champion_user_id uid from melee_battles where server_id = ${SERVER} and created_at < ${CUT} and champion_user_id is not null
+  await q('neverCaught', t`with ch as (select champion_user_id uid from melee_battles where server_id = ${SERVER} and created_at < ${CUT} and champion_user_id is not null and status::text in ${t(MELEE_OK)}
       group by 1 order by count(*) desc limit 1)
     select c.nickname, x.n from (select p.user_id, count(*)::int n, count(*) filter (where p.killer_user_id = (select uid from ch))::int k
       from melee_participants p join melee_battles b on b.id = p.battle_id
-      where b.server_id = ${SERVER} and b.created_at < ${CUT} and p.user_id <> (select uid from ch) and p.user_id not in ${EX}
+      where b.server_id = ${SERVER} and b.created_at < ${CUT} and b.status::text in ${t(MELEE_OK)} and p.user_id <> (select uid from ch) and p.user_id not in ${EX}
         and exists (select 1 from melee_participants q where q.battle_id = b.id and q.user_id = (select uid from ch)) group by 1) x
     join characters c on c.user_id = x.user_id and c.server_id = ${SERVER} where x.k = 0 order by x.n desc limit 1`);
   // [48]~[51] 점령전
@@ -194,12 +204,17 @@ log('읽기 끝');
 const nick = new Map(D.chars.map((r) => [r.user_id as string, r.nickname as string]));
 const itemName = new Map(D.items.map((r) => [Number(r.id), r.name as string]));
 const itemCode = new Map(D.items.map((r) => [Number(r.id), r.code as string]));
+const itemSlot = new Map(D.items.map((r) => [Number(r.id), r.slot as string]));
 const excl = new Set(D.excl.map((r) => r.user_id as string));
 const exclM = new Set(D.exclM.map((r) => r.user_id as string));
 const nk = (u: string | null) => (u ? nick.get(u) ?? null : null);
 
 // 대난투 — 우승 순서, 연승, 끊은 사람, 라이벌
 const seq = D.meleeSeq;
+if (REQUIRE_MELEE && !seq.some((r) => r.d === REQUIRE_MELEE)) {
+  console.error(`멈춤: ${REQUIRE_MELEE} 대난투가 아직 집계 대상이 아니다(상태 ${MELEE_OK.join('/')} 아님 또는 기준 시각 전). 저장하지 않았다.`);
+  process.exit(2);
+}
 const wins = new Map<string, number>();
 for (const r of seq) wins.set(r.uid, (wins.get(r.uid) ?? 0) + 1);
 const winList = [...wins].sort((a, b) => b[1] - a[1]).map(([u, n]) => ({ nick: nk(u), n }));
@@ -242,6 +257,17 @@ for (const [k, ab] of pair) {
   rivals.push({ a: nk(a)!, b: nk(b)!, ab, ba });
 }
 rivals.sort((x, y) => Math.abs(x.ab - x.ba) - Math.abs(y.ab - y.ba) || y.ab + y.ba - (x.ab + x.ba));
+// 1 = a가 b를 쓰러뜨림, 0 = b가 a를 — 카드의 data-score 형식(날짜는 'M월 D일')
+const kd = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일`;
+const rivalSeq: [number, string][] = [];
+if (rivals[0]) {
+  const ua = [...nick].find(([, n]) => n === rivals[0]!.a)![0];
+  const ub = [...nick].find(([, n]) => n === rivals[0]!.b)![0];
+  for (const r of D.meleeKillEv) {
+    if (r.k === ua && r.v === ub) rivalSeq.push([1, kd(r.d)]);
+    else if (r.k === ub && r.v === ua) rivalSeq.push([0, kd(r.d)]);
+  }
+}
 const noWin = [...mUser.values()].filter((r) => r.r1 === 0 && !excl.has(r.uid) && nk(r.uid)).sort((a, b) => b.r2 + b.r3 - (a.r2 + a.r3))[0]!;
 
 // 점령전 — 주인이 제일 많이 바뀐 땅, 그 땅의 보유 일수, 최대 라이벌
@@ -330,12 +356,12 @@ const R = {
   busyMin: { ...D.busyMin[0], avg: Math.round(T.n / mins) },
   waitH: Math.round(T.wait_h),
   gem: { gems: Number(D.gem[0]!.gems), h: Math.round(D.gem[0]!.h) },
-  overdue: { item: itemName.get(Number(ov.catalog_item_id)), days: Math.round(ov.ms / 86400000), at: ov.at, fullAt: ov.full_at },
+  overdue: { item: itemName.get(Number(ov.catalog_item_id)), days: dayDiff(ov.full_at, ov.at), at: ov.at, fullAt: ov.full_at },
   rare: { nick: rare.nick, item: itemName.get(Number(rare.catalog_item_id)), from: rare.from_level, to: rare.to_level, bp: rare.bp, at: rare.at },
   fail98: T.fail98,
   succRun: D.succRun.map((r) => ({ nick: r.nickname, n: r.n })),
   fullRate: D.fullRate[0]!.p,
-  itemTop: D.itemTop.map((r) => ({ name: itemName.get(Number(r.catalog_item_id)), n: r.n })),
+  itemTop: D.itemTop.map((r) => ({ name: itemName.get(Number(r.catalog_item_id)), code: itemCode.get(Number(r.catalog_item_id)), slot: itemSlot.get(Number(r.catalog_item_id)), n: r.n })),
   oneItem: { nick: D.oneItem[0]!.nickname, item: itemName.get(Number(D.oneItem[0]!.catalog_item_id)), n: D.oneItem[0]!.n },
   worn: Object.fromEntries(['weapon', 'armor', 'accessory'].map((s) => [s, D.worn.filter((r) => r.slot === s).slice(0, 3).map((r) => ({ name: itemName.get(Number(r.catalog_item_id)), code: itemCode.get(Number(r.catalog_item_id)), slot: s, n: r.n }))])),
   boxDay: D.boxDay,
@@ -369,7 +395,7 @@ const R = {
     streak: { nick: bestNick, ...best },
     breakers: breakers.map((b) => ({ nick: b.nick, times: b.times, runs: b.runs })),
     seq: seq.map((r) => nk(r.uid)),
-    rival: rivals[0] ?? null,
+    rival: rivals[0] ? { ...rivals[0], seq: rivalSeq } : null,
     attendAll: [...mUser.values()].filter((r) => r.n >= seq.length && !excl.has(r.uid)).map((r) => nk(r.uid)).filter(Boolean),
     zeroKill: { n: zk.length, best: zk[0] ?? null },
     neverCaught: D.neverCaught[0] ?? null,
@@ -384,5 +410,12 @@ const R = {
   deployTop: D.deployTop[0],
   chron: D.chron.map((r) => ({ d: r.d, h: String(r.headline).replace(/\{[guz]\|([^|}]+)(\|[^}]*)?\}/g, '$1') })),
 };
-writeFileSync(OUT, JSON.stringify(R, null, 1));
+// 상 수상자들의 대표 아바타 — 수상자가 바뀌면 build가 이 그림을 받아 쓴다.
+const awardNicks = new Set<string>(
+  [R.home?.nickname, R.friends?.top, R.lucky.nick, R.unlucky.nick, R.rare.nick, R.succRun[0]?.nick, R.oneItem.nick, R.boxUserDay?.nickname, R.unopened.top,
+    R.avatarTop, R.maleTop, R.weak?.nick, R.towerGrind?.nickname, R.melee.noWin.nick, R.melee.neverCaught?.nickname, R.melee.breakers[0]?.nick,
+    R.melee.zeroKill.best?.nick, R.deployTop?.nickname, R.melee.champ].filter((x): x is string => !!x),
+);
+const av = Object.fromEntries(D.av.filter((r) => awardNicks.has(r.nickname)).map((r) => [r.nickname as string, (r.south as string | null) ?? null]));
+writeFileSync(OUT, JSON.stringify({ ...R, av }, null, 1));
 log(`저장 ${OUT} · 기준 ${CUT} (기준일 ${CUT_DAY}, 꽉 찬 날 ${DAYS})`);
