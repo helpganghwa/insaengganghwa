@@ -344,6 +344,14 @@ function build(uid: string, joinedAt: string): Today | null {
 
   if (rows.length < MIN_ROWS) return null;
   const [head, ...rest] = rows;
+  // 사전등록 계정은 가입 시각이 문 연 시각(8/24 11:00)으로 맞춰져 있어 그보다 이른 기록(컷오버 때 만든 기본 아바타 등)이 있다.
+  // 가입보다 앞선 줄은 가입 시각으로 당겨 '대륙에 첫발'보다 앞 날짜가 뒤에 나오지 않게 한다.
+  for (const x of rest) {
+    if (x.at < joinedAt) {
+      x.at = joinedAt;
+      x.r[0] = md(joinedAt);
+    }
+  }
   rest.sort((a, c) => (a.at < c.at ? -1 : a.at > c.at ? 1 : 0));
   const all = [head, ...rest];
 
@@ -361,7 +369,7 @@ function build(uid: string, joinedAt: string): Today | null {
     R: all.map((x) => x.r),
     SER: all.map((x) => x.s),
     AV: pick.map((x) => x.img as string),
-    AT: pick.map((x) => dayOf(x.at)),
+    AT: pick.map((x) => dayOf(x.at < joinedAt ? joinedAt : x.at)),
   };
 }
 

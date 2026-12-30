@@ -4,12 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
 /**
- * 결산 화면 — 1부(카드 넘김)와 엔딩 크레딧은 정적 문서(public/recap/2026)를 iframe으로 띄운다.
- * 같은 출처라 postMessage로만 주고받는다: 1부 → {recap:'close'|'link'}(마지막 카드 링크 /recap#credits = 크레딧으로),
- * 크레딧 → {recap:'close'}, 그 안의 '그리고 오늘' → {recap:'home'}. 닫기 단추는 두 문서가 각자 가진다.
- * 앱 → 문서: 내 닉네임(1부 '내가 받은 상'·크레딧 금색 이름), 크레딧엔 내 장면 데이터도.
- */
-const PART1 = '/recap/2026/part1.html';
+ * 결산 화면 — 1부(카드 넘김)와 크레딧은 정적 문서(public/recap/2026)를 iframe으로 띄운다.
+ * 같은 출처라 postMessage로만 주고받는다: 1부 → {recap:'close'|'link'}(마지막 장 다음 /recap#credits = 크레딧으로),
+ * 크레딧 → {recap:'close'|'again'}(다시 보기 = 1부 첫 장부터), 그 안의 '그리고 오늘' → {recap:'home'}.
+ * 앱 → 문서: 내 닉네임(1부 '내가 받은 상'·크레딧 금색 이름, 2026년 가입이면 명단 끝에 추가), 크레딧엔 내 장면 데이터도.
+ */const PART1 = '/recap/2026/part1.html';
 const CREDITS = '/recap/2026/credits.html';
 
 export function RecapPlayer({ nick, join2026, today }: { nick: string; join2026: boolean; today: unknown }) {
