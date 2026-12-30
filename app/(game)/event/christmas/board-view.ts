@@ -75,7 +75,7 @@ export function tileInfo(t: BoardTile): { title: string; detail: string } {
     case 'letter':
       return { title: '산타의 편지', detail: '카드를 한 장 뽑아요' };
     case 'chim':
-      return { title: '굴뚝', detail: '앞 굴뚝에 멈추면 뒤 굴뚝으로, 뒤 굴뚝에 멈추면 앞 굴뚝으로 건너가요' };
+      return { title: '굴뚝', detail: '앞 굴뚝에 멈추면 뒤 굴뚝으로, 뒤 굴뚝에 멈추면 앞 굴뚝으로 건너가요. 뒤 굴뚝에서 건너가면 출발을 지나 한 바퀴로 쳐요' };
     case 'hill':
       return { title: '눈썰매', detail: '앞으로 3칸 미끄러져요' };
     case 'nose':
