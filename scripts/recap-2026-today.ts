@@ -2,7 +2,7 @@
  * 2026 결산 '그리고 오늘' 집계 — 1서버 유저마다 처음 기록과 오늘 기록(장면 한 편 분량)을 만들어
  * recap_2026.payload.today에 저장한다. 줄이 5개 미만이면 저장하지 않는다(그 유저는 공통 엔딩).
  *
- * 기준: --cut 이전 기록만(기본 2027-01-01 00:00 KST, 지금이 그보다 이르면 지금까지).
+ * 기준: --cut 이전 기록만(기본 2026-12-31 10:30 KST = 그날 대난투 발표 뒤, 공개 11시 전. 지금이 그보다 이르면 지금까지).
  *
  *   DATABASE_URL=... bun scripts/recap-2026-today.ts --nick <닉네임> [--out f.json]  # 쓰지 않고 한 사람 결과만 출력
  *   DATABASE_URL=... bun scripts/recap-2026-today.ts --write           # 전 유저 저장(같은 키 덮어쓰기)
@@ -21,7 +21,7 @@ const SERVER = 1;
 const args = process.argv.slice(2);
 const WRITE = args.includes('--write');
 const NICK = args.includes('--nick') ? args[args.indexOf('--nick') + 1] : null;
-const CUT_ARG = args.includes('--cut') ? args[args.indexOf('--cut') + 1] : '2027-01-01T00:00:00+09:00';
+const CUT_ARG = args.includes('--cut') ? args[args.indexOf('--cut') + 1] : '2026-12-31T10:30:00+09:00';
 if (!WRITE && !NICK) {
   console.error('사용법: --nick <닉네임> | --write [--cut ISO]');
   process.exit(1);

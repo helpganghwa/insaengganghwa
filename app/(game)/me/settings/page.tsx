@@ -151,7 +151,7 @@ export default async function SettingsPage() {
           <SettingLink href="/history" label="역사 위키" hard historyServerId={serverId} />
           <Divider />
           <SettingLink href="/wiki" label="공식 위키" hard />
-          {/* 2026 결산 — 배너가 내려간 뒤 다시 보는 자리(첫 대륙만, 12/31 공개 뒤. 스테이징은 늘) */}
+          {/* 2026 결산 — 배너가 내려간 뒤 다시 보는 자리(첫 대륙만, 12/31 11시 공개 뒤. 스테이징은 늘) */}
           {serverId === RECAP_SERVER_ID && (recapOpen() || process.env.VERCEL_ENV !== 'production') ? (
             <>
               <Divider />

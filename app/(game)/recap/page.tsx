@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: '인생강화 2026 결산' };
 export const dynamic = 'force-dynamic';
 
 /**
- * 2026 결산(12/31부터, 첫 대륙만). 1부·크레딧은 모두에게 같은 정적 문서(public/recap/2026),
+ * 2026 결산(12/31 11시부터, 첫 대륙만). 1부·크레딧은 모두에게 같은 정적 문서(public/recap/2026),
  * 마지막 '그리고 오늘'만 본인 스냅샷(recap_2026.payload.today)으로 그린다 — 남의 행은 읽지 않는다.
  * 스냅샷이 없거나 줄이 5개 미만이면 today가 없어 공통 엔딩이 나온다. 스테이징은 날짜와 무관하게 연다.
  */
