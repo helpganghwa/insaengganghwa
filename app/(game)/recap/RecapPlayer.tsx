@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
-import { bgmEnabled, playBgm, stopBgm } from '@/lib/audio/bgm';
+import { bgmEnabled, isBgmPlaying, playBgm, stopBgm } from '@/lib/audio/bgm';
 import { getAudioContext } from '@/lib/audio/sfx';
 
 /**
@@ -19,11 +19,18 @@ const SOUND_KEY = 'recap2026:sound';
 const TRACK = 'forge-dawn';
 
 /** 배경음 — 브라우저는 터치 전 소리를 막으므로, 문서 안 터치(onLoad에서 붙인 리스너) 때 다시 시도한다. */
+let pending = false;
 function startBgm(playing: { current: boolean }) {
-  if (playing.current || !soundOn() || document.visibilityState !== 'visible') return;
-  void playBgm(TRACK).then((ok) => {
-    playing.current = ok;
-  });
+  // 시작 중에 또 부르면 앞의 시도를 취소하고 처음부터 다시 받으므로, 끝날 때까지는 한 번만.
+  if (isBgmPlaying() || pending || !soundOn() || document.visibilityState !== 'visible') return;
+  pending = true;
+  void playBgm(TRACK)
+    .then((ok) => {
+      playing.current = ok;
+    })
+    .finally(() => {
+      pending = false;
+    });
 }
 
 function soundOn(): boolean {
@@ -39,6 +46,7 @@ export function RecapPlayer({ nick, join2026, today }: { nick: string; join2026:
   const frame = useRef<HTMLIFrameElement>(null);
   const [src, setSrc] = useState(PART1);
   const playing = useRef(false);
+  const loaded = useRef<Window | null>(null);
 
 
   useEffect(() => {
@@ -98,7 +106,8 @@ export function RecapPlayer({ nick, join2026, today }: { nick: string; join2026:
 
   const onLoad = () => {
     const w = frame.current?.contentWindow;
-    if (!w) return;
+    if (!w || loaded.current === w) return;
+    loaded.current = w;
     // 문서 안 터치는 앱 창에 오지 않는다 — 같은 출처라 문서에 직접 붙여, 그 터치 안에서 소리를 연다.
     const unlock = () => {
       const ac = getAudioContext();
@@ -126,6 +135,12 @@ export function RecapPlayer({ nick, join2026, today }: { nick: string; join2026:
     }
     w.focus();
   };
+
+  // 문서가 하이드레이션보다 먼저 다 열리면 onLoad가 불리지 않는다 — 그때는 직접 부른다(같은 창이면 한 번만).
+  useEffect(() => {
+    const f = frame.current;
+    if (f?.contentDocument?.readyState === 'complete' && f.contentWindow?.location.href.includes('/recap/2026/')) onLoad();
+  });
 
   return (
     <div className="fixed inset-0 z-[70] bg-[#0b0b0d]">

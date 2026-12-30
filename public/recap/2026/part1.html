@@ -545,7 +545,7 @@
 <script>
 (function(){var root=document.getElementById('rc');
 function up(m){try{parent.postMessage(m,location.origin)}catch(e){}}
-window.__mountRecap(root,{close:function(){up({recap:'close'})},link:function(h){up({recap:'link',href:h})},playBgm:function(){up({recap:'bgm',on:true});return Promise.resolve(true)},stopBgm:function(){up({recap:'bgm',on:false})},keepBgm:function(){return true}});
+window.__mountRecap(root,{close:function(){up({recap:'close'})},link:function(h){up({recap:'link',href:h})},playBgm:function(){up({recap:'bgm',on:true});return Promise.resolve(false)},stopBgm:function(){up({recap:'bgm',on:false})},keepBgm:function(){return true}});
 })();
 </script>
 <script>(()=>{const ph=document.querySelector('.rc-phone');const rm=matchMedia('(prefers-reduced-motion: reduce)').matches;

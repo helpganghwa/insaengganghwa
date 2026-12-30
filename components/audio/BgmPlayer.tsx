@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 
-import { BGM_EVENT, bgmEnabled, playBgm, stopBgm, type BgmTrack } from '@/lib/audio/bgm';
+import { BGM_EVENT, BGM_STORAGE_KEY, bgmEnabled, playBgm, stopBgm, type BgmTrack } from '@/lib/audio/bgm';
 
 /**
  * 배경음 재생 마운트 — 화면에 두면 해당 트랙을 재생하고 언마운트 시 페이드아웃.
@@ -53,7 +53,9 @@ export function BgmPlayer({ track, force = false }: { track: BgmTrack; force?: b
     };
 
     // 설정 토글 실시간 반영 — 같은 탭(BGM_EVENT)/다른 탭(storage).
-    const onSetting = () => {
+    const onSetting = (e?: Event) => {
+      // storage 이벤트는 같은 출처 문서(결산 iframe 등)가 다른 키를 바꿔도 온다 — 배경음 키만 본다(2026-12-30 결산 넘김마다 정지).
+      if (e instanceof StorageEvent && e.key !== null && e.key !== BGM_STORAGE_KEY) return;
       if (want()) tryStart();
       else {
         playing = false;
