@@ -414,7 +414,8 @@ const R = {
 const awardNicks = new Set<string>(
   [R.home?.nickname, R.friends?.top, R.lucky.nick, R.unlucky.nick, R.rare.nick, R.succRun[0]?.nick, R.oneItem.nick, R.boxUserDay?.nickname, R.unopened.top,
     R.avatarTop, R.maleTop, R.weak?.nick, R.towerGrind?.nickname, R.melee.noWin.nick, R.melee.neverCaught?.nickname, R.melee.breakers[0]?.nick,
-    R.melee.zeroKill.best?.nick, R.deployTop?.nickname, R.melee.champ].filter((x): x is string => !!x),
+    R.melee.zeroKill.best?.nick, R.deployTop?.nickname, R.melee.champ,
+    R.melee.streak?.nick, R.melee.rival?.a, R.melee.rival?.b] // 최다 연승·라이벌 카드 아바타(12-31).filter((x): x is string => !!x),
 );
 const av = Object.fromEntries(D.av.filter((r) => awardNicks.has(r.nickname)).map((r) => [r.nickname as string, (r.south as string | null) ?? null]));
 writeFileSync(OUT, JSON.stringify({ ...R, av }, null, 1));
