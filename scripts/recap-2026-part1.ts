@@ -191,7 +191,7 @@ const D: Record<string, Row[]> = await sql.begin('read only', async (t) => {
     from conquest_battles b join zones z on z.id = b.zone_id left join guilds g on g.id = b.winner_guild_id
     where b.server_id = ${SERVER} and b.created_at < ${CUT} order by b.zone_id, b.battle_kst_day, b.created_at`);
   await q('bigBattle', t`select d.battle_kst_day::text d, z.name zone, d.zone_id, count(*)::int n from guild_battle_deployments d join zones z on z.id = d.zone_id
-    where d.server_id = ${SERVER} and d.created_at < ${CUT} group by 1, 2, 3 order by 4 desc limit 1`);
+    where d.server_id = ${SERVER} and d.created_at < ${CUT} group by 1, 2, 3 order by 4 desc, 1 limit 1`); // 같은 인원이면 먼저 열린 전투(12-02·12-08 형광 수렁 58명 동률 — 수집마다 바뀌지 않게)
   await q('deployTop', t`select c.nickname, x.n from (select user_id, count(*)::int n from guild_battle_deployments where ${E} group by 1 order by 2 desc limit 1) x
     join characters c on c.user_id = x.user_id and c.server_id = ${SERVER}`);
   // [52] 연대기
