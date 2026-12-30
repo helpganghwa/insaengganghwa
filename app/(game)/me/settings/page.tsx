@@ -5,6 +5,7 @@ import { and, eq } from 'drizzle-orm';
 import { getSessionUserId, isReviewerAccount } from '@/lib/auth/session';
 import { isCbtPaidHidden } from '@/lib/auth/test-accounts';
 import { getActiveServerId } from '@/lib/game/servers';
+import { RECAP_SERVER_ID, recapOpen } from '@/lib/game/recap/period';
 import { countServers, listServersForUser } from '@/lib/game/server-select';
 import { db } from '@/lib/db/client';
 import { withTimeout } from '@/lib/db/with-timeout';
@@ -150,6 +151,13 @@ export default async function SettingsPage() {
           <SettingLink href="/history" label="역사 위키" hard historyServerId={serverId} />
           <Divider />
           <SettingLink href="/wiki" label="공식 위키" hard />
+          {/* 2026 결산 — 배너가 내려간 뒤 다시 보는 자리(첫 대륙만, 12/31 공개 뒤. 스테이징은 늘) */}
+          {serverId === RECAP_SERVER_ID && (recapOpen() || process.env.VERCEL_ENV !== 'production') ? (
+            <>
+              <Divider />
+              <SettingLink href="/recap" label="2026 결산" />
+            </>
+          ) : null}
         </Section>
 
         <Section title="약관 / 문의">
