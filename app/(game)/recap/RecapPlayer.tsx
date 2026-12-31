@@ -83,7 +83,13 @@ export function RecapPlayer({ nick, join2026, today }: { nick: string; join2026:
           stopBgm();
         }
       }
-      else if (d.recap === 'link' && d.href === '/recap#credits') setSrc(CREDITS);
+      else if (d.recap === 'link' && d.href === '/recap#credits') {
+        // 1부를 끝까지 봤으면 기억한 위치(마지막 장)를 지운다 — 크레딧에서 나갔다 다시 들어오면 첫 장부터.
+        try {
+          sessionStorage.removeItem('recap2026:pos');
+        } catch {}
+        setSrc(CREDITS);
+      }
       else if (d.recap === 'again') {
         // 다시 보기는 1부 첫 장부터 — 1부가 기억해 둔 위치(같은 출처 sessionStorage)를 지운다.
         try {
