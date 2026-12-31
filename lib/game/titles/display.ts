@@ -332,7 +332,7 @@ const FX_OG: Record<string, string> = {
   newmoon: '#d6dbe6', halfmoon: '#c8d2e4', fullmoon: '#f5d76e', plum: '#f3c9d8', peony: '#e0578a', moran: '#e0455f',
   goldsheen: '#e5c07b', sovereignflow: '#f5d76e',
   patronleaf: '#e0b860', royalseal: '#f5d76e', imperialcrown: '#f0c060',
-  patron1: '#efe6d2', patron2: '#ecdcb4', patron3: '#e9c96a', patron4: '#e8b04a', patron5: '#f05a3a', patron6: '#f05a3a', patron7: '#a8203a', patron8b: '#3d70e0', patron8p: '#a77cff', patron8j: '#45d6a0', patron8s: '#c4d2e4',
+  patron1: '#efe6d2', patron2: '#ecdcb4', patron3: '#e9c96a', patron4: '#e8b04a', patron5: '#f05a3a', patron6: '#f05a3a', patron7: '#a8203a', mushin: '#ff5a48', patron8b: '#3d70e0', patron8p: '#a77cff', patron8j: '#45d6a0', patron8s: '#c4d2e4',
   coinshine: '#d4af37', gildedflow: '#cdb04e', lunarflow: '#cfd8e8', veilflow: '#b9a7e0',
   driftfall: '#b9c2cc', linenflow: '#c8beb0', warbanner: '#c86a5a', verdigris: '#7fae9e',
   stardrift: '#c8b8f0', astralflow: '#b39ddb', freedomglint: '#c9a2f0', azureflow: '#6ea8e0',

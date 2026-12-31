@@ -696,7 +696,7 @@ export const TITLE_DEFS: TitleDef[] = [
   hidden: false,
   cat: "대난투",
   style: {
-   fx: "crimsonflow",
+   fx: "mushin",
    glow: true
   }
  },

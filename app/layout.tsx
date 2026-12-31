@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
 import { headers } from 'next/headers';
-import { Geist, Geist_Mono, Noto_Serif_KR } from 'next/font/google';
+import { Geist, Geist_Mono, Hahmlet, Noto_Serif_KR } from 'next/font/google';
 import localFont from 'next/font/local';
 import './globals.css';
 import '@/components/title-fx.css';
@@ -22,9 +22,18 @@ const geistMono = Geist_Mono({
 
 // 후원 칭호 전용 명조(2026-08-26) — 결제 칭호만 세리프로 렌더해 다른 칭호와 서체부터 구분한다.
 // preload 안 함(첫 화면 필수 아님) · 한글은 Google이 unicode-range로 분할 제공해 실제 다운로드는 사용 글리프 블록만.
+// 900 — 무신 칭호의 한자 '武神'(TitleGl 캔버스가 굽는다, 2026-12-31).
 const serifKr = Noto_Serif_KR({
   variable: '--font-serif-kr',
-  weight: '700',
+  weight: ['700', '900'],
+  subsets: ['latin'],
+  preload: false,
+  display: 'swap',
+});
+// 무신 칭호(대난투 우승 100회, 2026-12-31) 한글 '무신' 전용 — 획 끝이 날카로운 굵은 명조. TitleGl 캔버스가 굽는다.
+const hahmlet = Hahmlet({
+  variable: '--font-hahmlet',
+  weight: '900',
   subsets: ['latin'],
   preload: false,
   display: 'swap',
@@ -212,7 +221,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html
       lang="ko"
       translate="no"
-      className={`notranslate dark ${geistSans.variable} ${geistMono.variable} ${serifKr.variable} ${gungseo.variable} h-full overscroll-none antialiased`}
+      className={`notranslate dark ${geistSans.variable} ${geistMono.variable} ${serifKr.variable} ${hahmlet.variable} ${gungseo.variable} h-full overscroll-none antialiased`}
     >
       <body className="flex min-h-full flex-col overscroll-none bg-zinc-950 text-zinc-50">
         {/*

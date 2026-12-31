@@ -159,6 +159,9 @@
 .pt-eP>i{background:radial-gradient(circle at 35% 65%,#fff,#c09aff 45%,#4a1a90 85%);box-shadow:0 0 4px #b088ff}
 .pt-eJ>i{background:radial-gradient(circle at 35% 65%,#fff,#7aefc0 45%,#0a6a48 85%);box-shadow:0 0 4px #5ee0b0}
 .pt-eS>i{background:radial-gradient(circle at 35% 65%,#fff,#dbe8f8 45%,#6a7a90 85%);box-shadow:0 0 4px #e0ecff}
+/* 12-31 사용자 요청 '글씨에 까만색 테두리 없는 버전' — 어두운 외곽선·아래 그림자를 빼고 빛날 때 빛무리만 남긴다(시안 8차 H1). 정적 모드도 테두리 없음. */
+.fx-patron7[class*="fx-patron8"] b{animation-name:pbloom8;text-shadow:none}
+@keyframes pbloom8{0%,100%{color:var(--jc);transform:scale(1);text-shadow:none}50%{color:var(--jh);transform:scale(1.08);text-shadow:0 0 8px var(--jh),0 0 18px var(--jg)}}
 /* ── 카테고리 시그니처(트랙 C) — 어려움·한정 자동 배정분. 카테고리별 패밀리(색 램프·모션 변주),
    같은 카테고리 안에서 코드 해시로 순환 배정. 기존 flow 계열과 같은 절제 톤. ── */
 .fx-bronzeshine{background:linear-gradient(90deg,#b08d57 42%,#f0d9a8 50%,#b08d57 58%);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:flow 5.5s linear infinite}
@@ -633,6 +636,9 @@
 .ttag .fx-gl>canvas{position:absolute;pointer-events:none}
 .ttag .fx-gl.glon{color:transparent;text-shadow:none}
 .ttag .fx-gl.nogl{letter-spacing:.06em}
+/* 무신(대난투 우승 100회, 2026-12-31 시안 N5) — 붉은 낙뢰가 칠 때마다 '무신'⇄'武神'. 캔버스 전 대체는 진홍 Hahmlet 900. */
+.ttag .fx-mushin{font-family:var(--font-hahmlet),"Noto Serif KR",serif;font-weight:900}
+.ttag .fx-mushin:not(.glon){color:#ff5a48;text-shadow:0 1px 0 #2a0606}
 .ttag .fx-xmsanta:not(.glon){color:#ff5a68}
 .ttag .fx-xmsnowman:not(.glon){color:#f4f8ff;text-shadow:0 1px 0 #3d6fae}
 .ttag .fx-xmchristmas:not(.glon){color:#ffd76a}

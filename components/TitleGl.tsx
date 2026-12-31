@@ -16,14 +16,17 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { XMAS_GL_MODE } from '@/lib/game/titles/xmas-gl-modes';
 import { PATRON_GL_MODE, isPatronGlFx } from '@/lib/game/titles/patron-gl-modes';
+import { MUSHIN_GL, isMushinGlFx } from '@/lib/game/titles/mushin-gl-modes';
 
 /**
- * 셰이더 묶음 — x: 크리스마스 2026 5종(글자를 캔버스가 그림), p: 불멸의 화로(겹침 방식 — 글자는 CSS가 그리고 캔버스는 글자 뒤 불길만).
- * 프로그램 키는 묶음+모드(`x425`, `p1`).
+ * 셰이더 묶음 — x: 크리스마스 2026 5종(글자를 캔버스가 그림), p: 불멸의 화로(겹침 방식 — 글자는 CSS가 그리고 캔버스는 글자 뒤 불길만),
+ * m: 무신(글자 두 벌 '무신'⇄'武神'을 캔버스가 그림 — 두 번째 텍스처 u_tex2). 프로그램 키는 묶음+모드(`x425`, `p1`, `m1`).
  */
-type Fam = 'x' | 'p';
+type Fam = 'x' | 'p' | 'm';
+/** 무신 글꼴 — layout.tsx next/font 변수(한글 Hahmlet 900 · 한자 Noto Serif KR 900). */
+const MUSHIN_FONT_VAR = { ko: '--font-hahmlet', hj: '--font-serif-kr' } as const;
 /** 정적 모드에서 그릴 장면(초) — 모드마다 완성된 모습이 보이는 순간(시안 캡처로 고름). */
-const STILL_T: Record<string, number> = { x425: 2.0, x319: 5.2, x428: 2.0, x2: 6.2, x209: 4.65, p1: 0.75, p2: 0.75, p3: 0.75, p4: 0.75 };
+const STILL_T: Record<string, number> = { x425: 2.0, x319: 5.2, x428: 2.0, x2: 6.2, x209: 4.65, m1: 1.2, p1: 0.75, p2: 0.75, p3: 0.75, p4: 0.75 };
 const FONT = 'system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
 const GLW = 2048;
 const GLH = 512;
@@ -38,6 +41,9 @@ type Tag = {
   mode: number;
   /** 겹침 방식(불멸의 화로) — DOM 글자를 그대로 두고 캔버스는 글자 뒤에 깐다. */
   ov: boolean;
+  /** 두 번째 글자(무신 '武神') — 있으면 u_tex2로 굽는다. */
+  alt: string | null;
+  tex2: WebGLTexture | null;
   still: boolean;
   px: number;
   /** 캔버스 세로 기준(글자 줄 가운데까지) — 요소 높이가 바뀌면 top만 다시 맞춘다. */
@@ -56,6 +62,12 @@ type Tag = {
   /** 첫 그림을 올렸는지 — 그 뒤에만 DOM 글자를 투명(.glon)으로 바꾼다(그 전엔 대체 색으로 보인다, 12-21 검수). */
   on: boolean;
 };
+
+/** next/font 변수에서 실제 글꼴 이름을 읽는다(해시 이름) — 없으면 명조 대체. */
+function mushinFace(which: 'ko' | 'hj', el: Element): string {
+  const v = getComputedStyle(el).getPropertyValue(MUSHIN_FONT_VAR[which]).trim();
+  return v || '"Noto Serif KR","Apple Myungjo",serif';
+}
 
 type Prog = { pr: WebGLProgram; U: Record<string, WebGLUniformLocation | null>; al: number };
 
@@ -157,7 +169,9 @@ class Renderer {
     this.frags[fam] ??= (
       fam === 'x'
         ? import('@/lib/game/titles/xmas-gl-shader').then((m) => m.XMAS_TITLE_FRAG)
-        : import('@/lib/game/titles/patron-gl-shader').then((m) => m.PATRON_TITLE_FRAG)
+        : fam === 'm'
+          ? import('@/lib/game/titles/mushin-gl-shader').then((m) => m.MUSHIN_TITLE_FRAG)
+          : import('@/lib/game/titles/patron-gl-shader').then((m) => m.PATRON_TITLE_FRAG)
     ).then((src) => (this.fragSrc[fam] = src));
     return this.frags[fam]!;
   }
@@ -194,17 +208,21 @@ class Renderer {
   private build(t: Tag) {
     const gl = this.gl!;
     const px = parseFloat(getComputedStyle(t.el).fontSize) || 9;
-    const latin = !t.ov && /^[A-Z]+$/.test(t.text);
+    const mu = t.fam === 'm';
+    const latin = !t.ov && !mu && /^[A-Z]+$/.test(t.text);
     // 겹침 방식은 DOM 글자(.fx-patron7: 명조 700·자간 .05em)와 같은 서체·자간으로 구워야 불길이 글자 자리에 맞는다.
-    const lsEm = t.ov ? 0.05 : latin ? 0.09 : 0.04;
-    const face = t.ov ? getComputedStyle(t.el.firstElementChild ?? t.el).fontFamily : FONT;
+    const lsEm = t.ov || mu ? 0.05 : latin ? 0.09 : 0.04;
+    const face = t.ov ? getComputedStyle(t.el.firstElementChild ?? t.el).fontFamily : mu ? mushinFace('ko', t.el) : FONT;
+    const weight = mu ? 900 : 700;
+    // 무신은 위에서 벼락이 내려와 글자 위 여백을 1.7em으로 넓힌다(시안 data-padt).
+    const padTEm = mu ? 1.7 : 0.95;
     // 기기 배율 2~3 — 큰 글자는 공용 캔버스(2048×512)에 들어가게 낮춘다.
     let dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
-    const fit = Math.min(GLH / (px * 3.4), GLW / (px * (t.text.length * 1.05 + 1.6)));
+    const fit = Math.min(GLH / (px * (2.45 + padTEm)), GLW / (px * (t.text.length * 1.05 + 1.6)));
     dpr = Math.max(1, Math.min(dpr, fit));
     const em = px * dpr;
     const ls = em * lsEm;
-    const font = `700 ${em}px ${face}`;
+    const font = `${weight} ${em}px ${face}`;
     const mc = document.createElement('canvas').getContext('2d')!;
     mc.font = font;
     const chars = [...t.text];
@@ -215,7 +233,7 @@ class Renderer {
     const desc = mt.actualBoundingBoxDescent || em * 0.15;
     const lineH = em * 1.25;
     const padX = Math.round(em * 0.75);
-    const padT = Math.round(em * 0.95);
+    const padT = Math.round(em * padTEm);
     const padB = Math.round(em * 0.6);
     const W = Math.min(GLW, Math.ceil(tw + padX * 2));
     const H = Math.min(GLH, Math.ceil(lineH + padT + padB));
@@ -242,6 +260,34 @@ class Renderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tc);
+    // 두 번째 글자(무신 '武神') — 첫 글자 가운데에 맞춰 같은 기준선으로 굽는다(시안 bake와 같은 배치).
+    if (t.tex2) gl.deleteTexture(t.tex2);
+    t.tex2 = null;
+    if (t.alt) {
+      const tc2 = document.createElement('canvas');
+      tc2.width = W;
+      tc2.height = H;
+      const c2 = tc2.getContext('2d')!;
+      c2.font = `${weight} ${em}px ${mushinFace('hj', t.el)}`;
+      c2.fillStyle = '#fff';
+      c2.textBaseline = 'alphabetic';
+      const ch2 = [...t.alt];
+      const w2 = ch2.map((ch) => c2.measureText(ch).width);
+      const tw2 = w2.reduce((a, b) => a + b, 0) + ls * (ch2.length - 1);
+      let x2 = padX + (tw - tw2) / 2;
+      ch2.forEach((ch, i) => {
+        c2.fillText(ch, x2, base);
+        x2 += w2[i]! + ls;
+      });
+      const tex2 = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex2);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tc2);
+      t.tex2 = tex2;
+    }
     // 글자 실제 위·아래(픽셀) — 셰이더 u_box.
     let gt = base - asc;
     let gb = base + desc;
@@ -298,7 +344,7 @@ class Renderer {
     gl.activeTexture(gl.TEXTURE2);
     gl.bindTexture(gl.TEXTURE_2D, this.spr);
     gl.activeTexture(gl.TEXTURE1);
-    gl.bindTexture(gl.TEXTURE_2D, t.tex);
+    gl.bindTexture(gl.TEXTURE_2D, t.tex2 ?? t.tex);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, t.tex);
     const U = P.U;
@@ -352,10 +398,17 @@ class Renderer {
   }
 
   async add(el: HTMLSpanElement, text: string, fx: string, still: boolean): Promise<Tag | null> {
-    const fam: Fam = isPatronGlFx(fx) ? 'p' : 'x';
-    const mode = fam === 'p' ? PATRON_GL_MODE[fx as keyof typeof PATRON_GL_MODE] : XMAS_GL_MODE[fx as keyof typeof XMAS_GL_MODE];
+    const fam: Fam = isPatronGlFx(fx) ? 'p' : isMushinGlFx(fx) ? 'm' : 'x';
+    const mode = fam === 'p' ? PATRON_GL_MODE[fx as keyof typeof PATRON_GL_MODE] : fam === 'm' ? 1 : XMAS_GL_MODE[fx as keyof typeof XMAS_GL_MODE];
+    const alt = fam === 'm' ? MUSHIN_GL[fx as keyof typeof MUSHIN_GL].alt : null;
     await this.init();
     if (!this.dead && this.gl) await this.loadFrag(fam);
+    // 무신 글꼴은 preload하지 않으니 굽기 전에 두 벌 글자를 직접 받아 둔다(안 받으면 대체 글꼴로 구워진다).
+    if (fam === 'm' && document.fonts?.load)
+      await Promise.all([
+        document.fonts.load(`900 20px ${mushinFace('ko', el)}`, text),
+        document.fonts.load(`900 20px ${mushinFace('hj', el)}`, alt ?? ''),
+      ]).catch(() => undefined);
     if (this.dead || !this.gl || !el.isConnected) {
       el.classList.add('nogl');
       return null;
@@ -371,6 +424,8 @@ class Renderer {
       fam,
       mode,
       ov: fam === 'p',
+      alt,
+      tex2: null,
       still,
       px: 0,
       topBase: 0,
@@ -408,7 +463,9 @@ class Renderer {
     this.io?.unobserve(t.el);
     this.ro?.unobserve(t.el);
     if (t.tex && this.gl) this.gl.deleteTexture(t.tex);
+    if (t.tex2 && this.gl) this.gl.deleteTexture(t.tex2);
     t.tex = null;
+    t.tex2 = null;
     t.cv.remove();
   }
 }
