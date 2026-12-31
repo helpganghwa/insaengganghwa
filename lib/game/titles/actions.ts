@@ -13,11 +13,12 @@ import { rateLimited } from '@/lib/ratelimit';
 import type { SupplySlot } from '@/lib/game/balance';
 
 import { TITLE_BY_CODE } from './defs';
+import { baseTitleCode, isValidTitleCode } from './variants';
 import { representativeEligible } from './judge';
 import { claimTitleRewards } from './rewards';
 
 /**
- * 대표 칭호 장착/해제 — code=null이면 미장착.
+ * 대표 칭호 장착/해제 — code=null이면 미장착. 색 변형 칭호는 변형 코드('pay_2000@p', variants.ts)로 받는다.
  * 자격(발견 + 조건부는 현재 활성)은 서버에서 재검증한다 — 클라 값 신뢰 금지(CLAUDE §3).
  */
 export async function setRepresentativeTitleAction(
@@ -31,8 +32,8 @@ export async function setRepresentativeTitleAction(
 
   const serverId = await getActiveServerId();
   if (code !== null) {
-    if (!TITLE_BY_CODE.has(code)) return { ok: false, error: 'UNKNOWN_TITLE' };
-    const eligible = await representativeEligible(userId, serverId, code);
+    if (!isValidTitleCode(code)) return { ok: false, error: 'UNKNOWN_TITLE' };
+    const eligible = await representativeEligible(userId, serverId, baseTitleCode(code));
     if (!eligible) return { ok: false, error: 'NOT_ELIGIBLE' };
   }
 

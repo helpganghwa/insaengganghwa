@@ -146,7 +146,7 @@
 @keyframes paura{0%,100%{opacity:calc(var(--ao,1)*.4);transform:scale(.96)}50%{opacity:calc(var(--ao,1)*.75);transform:scale(1.04)}}
 /* 불멸의 화로(2,000만, 2026-12-31 시안 청염 G0) — 글자는 영원의 불꽃과 같은 엇갈린 빛남(.fx-patron7)에 색만 바꾸고,
    불길은 components/TitleGl.tsx가 글자 뒤 캔버스(.fx-glov>canvas, z 0)에 그린다. 불씨 파티클(.pt-e*)은 글자 위(z 2)로 퍼진다.
-   fx-patron8p/j/s(자염·비취·백은)는 스테이징 색 비교용(preview-defs.ts) — 고르면 안 쓰는 색을 지운다. */
+   색은 착용자가 고른다(청염·자염·비취·백은 fx-patron8b/p/j/s, lib/game/titles/variants.ts). */
 .ttag .fx-glov{position:relative;display:inline-block;isolation:isolate;white-space:nowrap;line-height:1.25;vertical-align:baseline}
 .ttag .fx-glov>canvas{position:absolute;pointer-events:none;z-index:0}
 .ttag .fx-glov>.fx{position:relative;z-index:1}

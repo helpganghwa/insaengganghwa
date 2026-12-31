@@ -14,6 +14,7 @@ import {
   toggleFavoriteTitleAction,
 } from '@/lib/game/titles/actions';
 import { TITLE_DISCOVERY_DIAMOND, titleMilestoneBoxes } from '@/lib/game/balance';
+import { TITLE_VARIANTS, baseTitleCode, titleVariantKey, variantCode } from '@/lib/game/titles/variants';
 import { TITLE_SEARCH_MAX, normalizeTitleQuery, splitTitleMatch, titleNameMatches } from '@/lib/game/titles/search';
 import type { TitleRewardSummary } from '@/lib/game/titles/rewards';
 import { useResourceToast } from '@/components/ResourceToast';
@@ -95,6 +96,8 @@ export function TitlesClient({
   reward: TitleRewardSummary;
 }) {
   const [rep, setRep] = useState(representative);
+  // 대표 칭호의 원래 코드 — 색 변형('pay_2000@p', variants.ts)은 목록·판정에선 원래 칭호로 본다.
+  const repBase = rep ? baseTitleCode(rep) : null;
   // 발견 보상 수령(0191, 시안 1 확정) — 낙관: 누르면 바를 접고 행 💎 칩을 지운다. 서버 멱등이라 실패만 되돌린다.
   const [claimedAll, setClaimedAll] = useState(false);
   const [claiming, startClaim] = useTransition();
@@ -145,7 +148,7 @@ export function TitlesClient({
     if (!r?.discovered) return 'locked';
     // 대표라도 조건을 잃었으면 '비활성'이 진실 — 헤더·채팅에선 이미 숨는데 여기만 금테면
     // "달려 있는데 왜 안 보이나"가 된다(감사 1-c).
-    if (code === rep) return r.activeNow ? 'rep' : 'inactive';
+    if (code === repBase) return r.activeNow ? 'rep' : 'inactive';
     return r.activeNow ? 'active' : 'inactive';
   };
 
@@ -201,12 +204,24 @@ export function TitlesClient({
   // 입력창 옆 일치 수 — 필터와 AND된 뒤 실제로 목록에 남은 행 수.
   const matchCount = groups.cats.reduce((a, g) => a + g.items.length, 0);
 
-  const toggle = (code: string) => {
-    const next = rep === code ? null : code;
+  // 색 고르기(불멸의 화로 등) — 팝업을 열 때 장착 중이면 그 색, 아니면 무작위 색을 미리 고른다(처음엔 무작위, 사용자 확정 12-31).
+  const [vKey, setVKey] = useState<string | null>(null);
+  const openSel = (code: string) => {
+    const vs = TITLE_VARIANTS[code];
+    setVKey(vs ? (repBase === code && rep ? titleVariantKey(rep) : vs[Math.floor(Math.random() * vs.length)]!.key) : null);
+    setSel(code);
+  };
+
+  /** 장착(색 변형 칭호는 고른 색으로)·해제. recolor=장착 중 색만 바꾸기(팝업 유지). */
+  const toggle = (code: string, recolorKey?: string) => {
+    const want = recolorKey ?? vKey;
+    const equipCode = TITLE_VARIANTS[code] && want ? variantCode(code, want) : code;
+    const next = recolorKey ? equipCode : repBase === code ? null : equipCode;
     const prevRep = rep;
     const label = TITLE_BY_CODE.get(code)?.label ?? '';
     setRep(next); // 낙관 반영 — 실패 시 복구
-    setSel(null); // 팝업 즉시 닫고 결과는 공용 토스트로(사용자 확정)
+    if (!recolorKey) setSel(null); // 팝업 즉시 닫고 결과는 공용 토스트로(사용자 확정). 색 바꾸기는 팝업 유지
+
     window.dispatchEvent(new CustomEvent('ig:reptitle', { detail: next })); // 채팅 등 낙관 동기화
     startTransition(async () => {
       // 거부(reject)도 흡수 — 안 그러면 아래 롤백이 통째로 건너뛰어져 낙관 표시가 틀린 채 남는다(2026-09-12).
@@ -214,11 +229,13 @@ export function TitlesClient({
       if (!res.ok) {
         setRep(prevRep);
         window.dispatchEvent(new CustomEvent('ig:reptitle', { detail: prevRep }));
-        showError(next ? '칭호 장착에 실패했어' : '칭호 해제에 실패했어');
+        if (recolorKey) setVKey(prevRep ? titleVariantKey(prevRep) : null);
+        showError(recolorKey ? '색 변경에 실패했어' : next ? '칭호 장착에 실패했어' : '칭호 해제에 실패했어');
         return;
       }
       // 성공 토스트는 응답 확인 후 — 선발사하면 실패 시 "장착"·"실패"가 연달아 떠 모순(감사 1-g).
-      showHeaderToast({ title: next ? '칭호 장착' : '칭호 해제', detail: label });
+      const vName = recolorKey ? TITLE_VARIANTS[code]?.find((v) => v.key === recolorKey)?.name : null;
+      showHeaderToast({ title: recolorKey ? '칭호 색 변경' : next ? '칭호 장착' : '칭호 해제', detail: vName ? `${label} ${vName}` : label });
     });
   };
 
@@ -297,7 +314,7 @@ export function TitlesClient({
         <button
           type="button"
           onClick={() => {
-            setSel(d.code);
+            openSel(d.code);
             if (newSet.has(d.code)) setNewSet((p) => { const n = new Set(p); n.delete(d.code); return n; });
           }}
           className="flex min-w-0 flex-1 items-center gap-2 text-left"
@@ -367,7 +384,7 @@ export function TitlesClient({
               {rep ? (
                 <span className="inline-flex min-w-0 items-center gap-1.5">
                   <TitleTag code={rep} executorZone={executorZone} executorZoneRegion={executorZoneRegion} className="text-sm" />
-                  {byCode.get(rep)?.activeNow === false && (
+                  {byCode.get(baseTitleCode(rep))?.activeNow === false && (
                     <span className="shrink-0 rounded bg-orange-950/60 px-1 text-[10px] font-bold text-orange-300">비활성</span>
                   )}
                 </span>
@@ -500,7 +517,7 @@ export function TitlesClient({
             title={
               selRow.discovered ? (
                 <TitleTag
-                  code={sel}
+                  code={TITLE_VARIANTS[sel] && vKey ? variantCode(sel, vKey) : sel}
                   executorZone={executorZone}
                   executorZoneRegion={executorZoneRegion}
                   className="text-[19px]"
@@ -539,15 +556,43 @@ export function TitlesClient({
                   닫기
                 </ModalButton>
                 {/* 해제는 활성 여부와 무관하게 가능해야 한다 — 조건을 잃은 대표를 못 벗는 잠금 방지(감사 1-b). */}
-                {(selRow.activeNow || rep === sel) && (
-                  <ModalButton tone={rep === sel ? 'neutral' : 'primary'} disabled={pending} onClick={() => toggle(sel)}>
-                    {rep === sel ? '해제' : '장착'}
+                {(selRow.activeNow || repBase === sel) && (
+                  <ModalButton tone={repBase === sel ? 'neutral' : 'primary'} disabled={pending} onClick={() => toggle(sel)}>
+                    {repBase === sel ? '해제' : '장착'}
                   </ModalButton>
                 )}
               </>
             }
           >
             <div className="space-y-2 text-center">
+              {selRow.discovered && TITLE_VARIANTS[sel] && (
+                <div role="radiogroup" aria-label="칭호 색" className="flex justify-center gap-1.5 pb-1">
+                  {TITLE_VARIANTS[sel]!.map((v) => {
+                    const on = vKey === v.key;
+                    return (
+                      <button
+                        key={v.key}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        disabled={pending}
+                        onClick={() => {
+                          if (on) return;
+                          setVKey(v.key);
+                          // 장착 중이면 바로 그 색으로 바꿔 단다(팝업 유지). 아니면 [장착] 때 이 색으로.
+                          if (repBase === sel) toggle(sel, v.key);
+                        }}
+                        className={`flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11.5px] font-semibold ${
+                          on ? 'border-zinc-300 bg-zinc-800 text-zinc-100' : 'border-zinc-700 text-zinc-400'
+                        }`}
+                      >
+                        <span className="h-2.5 w-2.5 rounded-full" style={{ background: v.swatch }} />
+                        {v.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               <div className="text-[12.5px] leading-relaxed text-zinc-300">{selRow.cond || '???'}</div>
               <div className="text-[11px] text-zinc-500">
                 {selRow.earnedAt ? `${selRow.earnedAt} 발견` : '미발견'}

@@ -7,7 +7,7 @@ import { db } from '@/lib/db/client';
 import { guildCapacity } from '@/lib/game/guild/balance';
 
 import { TITLE_BY_CODE } from './defs';
-import { TITLE_PREVIEW_BY_CODE } from './preview-defs';
+import { baseTitleCode, titleDef } from './variants';
 import { GUILD_COLLECTIVE_CODES, guildCollectiveCodesCached } from './guild-facts';
 import { LEGACY_LOCKABLE, legacyLockedTitles } from './legacy-lock';
 
@@ -30,7 +30,7 @@ export async function resolveRepTitle(
   // 대표 미지정 = 미표시 — 집행관 자동 표시 폐지(2026-08-05 사용자 확정: 장착 전 자동 장착 없음).
   if (!repCode) return null;
 
-  const def = TITLE_BY_CODE.get(repCode);
+  const def = TITLE_BY_CODE.get(baseTitleCode(repCode)); // 색 변형('pay_2000@p')은 원래 코드로 판정
   if (!def) return null;
   // 옛 기준 보유자 잠금(0223, 육관왕) — 잠긴 동안은 대표여도 숨긴다(이 코드일 때만 1쿼리).
   if (LEGACY_LOCKABLE.has(repCode) && (await legacyLockedTitles(userId, serverId)).has(repCode)) return null;
@@ -347,7 +347,7 @@ export function repTitleOgSegs(
   executorZoneRegion: string | null,
   regionColor: Record<string, string>,
 ): OgTitleSeg[] {
-  const def = TITLE_BY_CODE.get(code);
+  const def = titleDef(code);
   if (!def) return [];
   if (def.style.executor) {
     if (!executorZone) return [];
@@ -379,8 +379,8 @@ export async function resolveRepTitlesBatch(
       out.set(e.userId, null); // 자동 표시 없음(2026-08-05)
       continue;
     }
-    // TITLE_PREVIEW_BY_CODE — ⚠ 임시 스테이징 색 비교(preview-defs.ts), 고르면 지운다.
-    const def = TITLE_BY_CODE.get(e.repCode) ?? TITLE_PREVIEW_BY_CODE.get(e.repCode);
+    // 색 변형 코드('pay_2000@p')는 원래 코드로 판정하고 표시는 변형 코드 그대로(variants.ts).
+    const def = TITLE_BY_CODE.get(baseTitleCode(e.repCode));
     if (!def) { out.set(e.userId, null); continue; }
     if (LEGACY_LOCKABLE.has(e.repCode)) needLock.push(e.userId);
     if (def.kind !== 'conditional') { out.set(e.userId, e.repCode); continue; }

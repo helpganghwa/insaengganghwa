@@ -8,7 +8,7 @@ import { TITLE_BY_CODE, type TitleStyle } from '@/lib/game/titles/defs';
 import { isXmasGlFx } from '@/lib/game/titles/xmas-gl-modes';
 import { isPatronGlFx } from '@/lib/game/titles/patron-gl-modes';
 import { isMushinGlFx } from '@/lib/game/titles/mushin-gl-modes';
-import { TITLE_PREVIEW_BY_CODE } from '@/lib/game/titles/preview-defs';
+import { titleDef } from '@/lib/game/titles/variants';
 import { ExecutorTag } from './ExecutorTag';
 import { TitleGl } from './TitleGl';
 
@@ -316,7 +316,7 @@ export function TitleTag({
   still?: boolean;
 }) {
   if (!code) return null;
-  const def = TITLE_BY_CODE.get(code) ?? TITLE_PREVIEW_BY_CODE.get(code);
+  const def = titleDef(code);
   if (!def) return null;
   const stillCls = still ? ' ttag-still' : '';
 
