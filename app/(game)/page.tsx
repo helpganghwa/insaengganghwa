@@ -577,9 +577,10 @@ export default async function HomePage() {
       {/* 월드보스 출현 배너 — 보스가 머무는 동안 캐러셀 위(10-11 사용자: 홈에서 바로 들어갈 입구). */}
       {worldBossBanners.length > 0 && <WorldBossHomeBanners list={worldBossBanners} />}
       <HomeBannerCarousel>
+        {/* 진행 중인 이벤트가 첫 장(12-31 군필여고생 문의: 결산 배너가 앞에 있어 크리스마스가 끝난 줄 앎). */}
+        {userId && christmasOn ? <ChristmasBanner claimable={christmasClaimable} phase={christmasPh} /> : null}
         {/* 2026 결산(12/24~12/31 배너, 스테이징은 날짜와 무관하게 미리 보인다) */}
         {userId && serverId === RECAP_SERVER_ID && (recapBannerOn() || process.env.VERCEL_ENV !== 'production') ? <RecapBanner /> : null}
-        {userId && christmasOn ? <ChristmasBanner claimable={christmasClaimable} phase={christmasPh} /> : null}
         {userId && halloweenOn ? <HalloweenBanner claimable={halloweenClaimable} phase={halloweenPh} /> : null}
         {userId && chuseokOn ? <ChuseokBanner claimable={chuseokClaimable} phase={chuseokPh} /> : null}
         {hasUnclaimedDaily ? <DailySupplyCard /> : null}
