@@ -13,11 +13,17 @@
  *  - WebGL이 없거나 컨텍스트를 잃으면 글자색 대체(.nogl)로 내려간다.
  * 글자는 DOM에 그대로 있다(투명 글자 — 스크린리더·복사·줄 높이는 원래 텍스트가 맡는다). 캔버스는 aria-hidden.
  */
-import { useEffect, useRef } from 'react';
-import { XMAS_GL_MODE, type XmasGlFx } from '@/lib/game/titles/xmas-gl-modes';
+import { useEffect, useRef, type CSSProperties } from 'react';
+import { XMAS_GL_MODE } from '@/lib/game/titles/xmas-gl-modes';
+import { PATRON_GL_MODE, isPatronGlFx } from '@/lib/game/titles/patron-gl-modes';
 
+/**
+ * 셰이더 묶음 — x: 크리스마스 2026 5종(글자를 캔버스가 그림), p: 불멸의 화로(겹침 방식 — 글자는 CSS가 그리고 캔버스는 글자 뒤 불길만).
+ * 프로그램 키는 묶음+모드(`x425`, `p1`).
+ */
+type Fam = 'x' | 'p';
 /** 정적 모드에서 그릴 장면(초) — 모드마다 완성된 모습이 보이는 순간(시안 캡처로 고름). */
-const STILL_T: Record<number, number> = { 425: 2.0, 319: 5.2, 428: 2.0, 2: 6.2, 209: 4.65 };
+const STILL_T: Record<string, number> = { x425: 2.0, x319: 5.2, x428: 2.0, x2: 6.2, x209: 4.65, p1: 0.75, p2: 0.75, p3: 0.75, p4: 0.75 };
 const FONT = 'system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif';
 const GLW = 2048;
 const GLH = 512;
@@ -28,7 +34,10 @@ type Tag = {
   cv: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   text: string;
+  fam: Fam;
   mode: number;
+  /** 겹침 방식(불멸의 화로) — DOM 글자를 그대로 두고 캔버스는 글자 뒤에 깐다. */
+  ov: boolean;
   still: boolean;
   px: number;
   /** 캔버스 세로 기준(글자 줄 가운데까지) — 요소 높이가 바뀌면 top만 다시 맞춘다. */
@@ -53,8 +62,9 @@ type Prog = { pr: WebGLProgram; U: Record<string, WebGLUniformLocation | null>; 
 class Renderer {
   private canvas: HTMLCanvasElement | null = null;
   private gl: WebGLRenderingContext | null = null;
-  private frag: string | null = null;
-  private progs = new Map<number, Prog | null>();
+  private frags: Partial<Record<Fam, Promise<string>>> = {};
+  private fragSrc: Partial<Record<Fam, string>> = {};
+  private progs = new Map<string, Prog | null>();
   private tags = new Set<Tag>();
   private io: IntersectionObserver | null = null;
   private ro: ResizeObserver | null = null;
@@ -70,8 +80,6 @@ class Renderer {
   private init(): Promise<void> {
     if (this.loading) return this.loading;
     this.loading = (async () => {
-      const mod = await import('@/lib/game/titles/xmas-gl-shader');
-      this.frag = mod.XMAS_TITLE_FRAG;
       if (document.fonts?.ready) await document.fonts.ready.catch(() => undefined);
       const c = document.createElement('canvas');
       c.width = GLW;
@@ -144,9 +152,20 @@ class Renderer {
     }
   }
 
-  private prog(mode: number): Prog | null {
+  /** 셰이더 문자열은 묶음마다 처음 쓰일 때 한 번만 받는다(크리스마스 약 48KB를 다른 칭호가 받지 않게). */
+  private loadFrag(fam: Fam): Promise<string> {
+    this.frags[fam] ??= (
+      fam === 'x'
+        ? import('@/lib/game/titles/xmas-gl-shader').then((m) => m.XMAS_TITLE_FRAG)
+        : import('@/lib/game/titles/patron-gl-shader').then((m) => m.PATRON_TITLE_FRAG)
+    ).then((src) => (this.fragSrc[fam] = src));
+    return this.frags[fam]!;
+  }
+
+  private prog(fam: Fam, mode: number): Prog | null {
     const gl = this.gl!;
-    if (this.progs.has(mode)) return this.progs.get(mode)!;
+    const key = `${fam}${mode}`;
+    if (this.progs.has(key)) return this.progs.get(key)!;
     let out: Prog | null = null;
     try {
       const sh = (type: number, src: string) => {
@@ -158,7 +177,7 @@ class Renderer {
       };
       const pr = gl.createProgram()!;
       gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));
-      gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `#define u_mode ${mode}\n${this.frag}`));
+      gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `#define u_mode ${mode}\n${this.fragSrc[fam]}`));
       gl.linkProgram(pr);
       if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr) ?? 'link');
       const U: Prog['U'] = {};
@@ -167,7 +186,7 @@ class Renderer {
     } catch (e) {
       console.warn('[title-gl]', e);
     }
-    this.progs.set(mode, out);
+    this.progs.set(key, out);
     return out;
   }
 
@@ -175,14 +194,17 @@ class Renderer {
   private build(t: Tag) {
     const gl = this.gl!;
     const px = parseFloat(getComputedStyle(t.el).fontSize) || 9;
-    const latin = /^[A-Z]+$/.test(t.text);
+    const latin = !t.ov && /^[A-Z]+$/.test(t.text);
+    // 겹침 방식은 DOM 글자(.fx-patron7: 명조 700·자간 .05em)와 같은 서체·자간으로 구워야 불길이 글자 자리에 맞는다.
+    const lsEm = t.ov ? 0.05 : latin ? 0.09 : 0.04;
+    const face = t.ov ? getComputedStyle(t.el.firstElementChild ?? t.el).fontFamily : FONT;
     // 기기 배율 2~3 — 큰 글자는 공용 캔버스(2048×512)에 들어가게 낮춘다.
     let dpr = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
     const fit = Math.min(GLH / (px * 3.4), GLW / (px * (t.text.length * 1.05 + 1.6)));
     dpr = Math.max(1, Math.min(dpr, fit));
     const em = px * dpr;
-    const ls = em * (latin ? 0.09 : 0.04);
-    const font = `700 ${em}px ${FONT}`;
+    const ls = em * lsEm;
+    const font = `700 ${em}px ${face}`;
     const mc = document.createElement('canvas').getContext('2d')!;
     mc.font = font;
     const chars = [...t.text];
@@ -248,8 +270,10 @@ class Renderer {
       /* getImageData 불가 — 글꼴 지표로 대체 */
     }
     const el = t.el;
-    el.style.width = `${tw / dpr}px`;
-    el.style.letterSpacing = `${latin ? 0.09 : 0.04}em`;
+    if (!t.ov) {
+      el.style.width = `${tw / dpr}px`;
+      el.style.letterSpacing = `${lsEm}em`;
+    }
     t.cv.width = W;
     t.cv.height = H;
     t.cv.style.width = `${W / dpr}px`;
@@ -264,7 +288,7 @@ class Renderer {
 
   private drawTag(t: Tag, time: number) {
     const gl = this.gl!;
-    const P = this.prog(t.mode);
+    const P = this.prog(t.fam, t.mode);
     if (!P || !t.tex) return;
     gl.useProgram(P.pr);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
@@ -296,7 +320,7 @@ class Renderer {
     t.ctx.drawImage(this.canvas!, 0, GLH - t.H, t.W, t.H, 0, 0, t.W, t.H);
     if (!t.on) {
       t.on = true;
-      t.el.classList.add('glon');
+      if (!t.ov) t.el.classList.add('glon');
     }
   }
 
@@ -310,7 +334,7 @@ class Renderer {
       const still = t.still || this.rm;
       if (still) {
         if (!t.drawnStill) {
-          this.drawTag(t, STILL_T[t.mode] ?? 2);
+          this.drawTag(t, STILL_T[`${t.fam}${t.mode}`] ?? 2);
           t.drawnStill = true;
         }
         continue;
@@ -327,8 +351,11 @@ class Renderer {
     this.raf = requestAnimationFrame(this.frame);
   }
 
-  async add(el: HTMLSpanElement, text: string, fx: XmasGlFx, still: boolean): Promise<Tag | null> {
+  async add(el: HTMLSpanElement, text: string, fx: string, still: boolean): Promise<Tag | null> {
+    const fam: Fam = isPatronGlFx(fx) ? 'p' : 'x';
+    const mode = fam === 'p' ? PATRON_GL_MODE[fx as keyof typeof PATRON_GL_MODE] : XMAS_GL_MODE[fx as keyof typeof XMAS_GL_MODE];
     await this.init();
+    if (!this.dead && this.gl) await this.loadFrag(fam);
     if (this.dead || !this.gl || !el.isConnected) {
       el.classList.add('nogl');
       return null;
@@ -341,7 +368,9 @@ class Renderer {
       cv,
       ctx: cv.getContext('2d')!,
       text,
-      mode: XMAS_GL_MODE[fx],
+      fam,
+      mode,
+      ov: fam === 'p',
       still,
       px: 0,
       topBase: 0,
@@ -358,7 +387,7 @@ class Renderer {
       on: false,
     };
     this.build(t);
-    if (!this.prog(t.mode)) {
+    if (!this.prog(fam, mode)) {
       cv.remove();
       el.classList.add('nogl');
       return null;
@@ -367,6 +396,8 @@ class Renderer {
     this.byEl.set(el, t);
     this.io?.observe(el);
     this.ro?.observe(el);
+    // 겹침 방식: CSS 글자 빛남(3초 주기)과 셰이더 시계(rAF 시각 = document.timeline)를 0초에 맞춘다 — 늦게 붙은 칭호도 같은 박자.
+    if (t.ov) for (const b of el.querySelectorAll('b')) for (const a of b.getAnimations()) a.startTime = 0;
     this.kick();
     return t;
   }
@@ -384,7 +415,7 @@ class Renderer {
 
 let renderer: Renderer | null = null;
 
-export function TitleGl({ fx, label, still }: { fx: XmasGlFx; label: string; still: boolean }) {
+export function TitleGl({ fx, label, still }: { fx: string; label: string; still: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -410,6 +441,20 @@ export function TitleGl({ fx, label, still }: { fx: XmasGlFx; label: string; sti
       el.style.letterSpacing = '';
     };
   }, [fx, label, still]);
+  if (isPatronGlFx(fx)) {
+    // 겹침 방식 — 글자는 영원의 불꽃과 같은 글자별 빛남(.fx-patron7, 색만 fx별), 캔버스는 이 span 안 글자 뒤에 붙는다.
+    return (
+      <span ref={ref} className="fx-glov">
+        <span className={`fx fx-patron7 fx-${fx}`}>
+          {[...label].map((ch, i) => (
+            <b key={i} style={{ '--i': i } as CSSProperties}>
+              {ch === ' ' ? '\u00a0' : ch}
+            </b>
+          ))}
+        </span>
+      </span>
+    );
+  }
   return (
     <span ref={ref} className={`fx fx-gl fx-${fx}`}>
       {label}

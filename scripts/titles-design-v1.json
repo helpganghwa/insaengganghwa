@@ -323,10 +323,9 @@
       "split": true
     },
     "pay_2000": {
-      "fx": "patron7",
-      "pt": "pember",
-      "pc": 6,
-      "split": true
+      "fx": "patron8b",
+      "pt": "eB",
+      "pc": 6
     },
     "guild_officer": {
       "color": "#cec6e0"

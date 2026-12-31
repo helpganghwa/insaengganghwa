@@ -144,6 +144,21 @@
 .pt-pember{--ac:rgba(168,32,58,.42);--ao:1.1}.pt-pember::before{inset:-.25em -.55em;animation-duration:2.2s}
 .pt-pember::after{content:'';position:absolute;inset:-.5em -.9em;border-radius:2em;background:radial-gradient(ellipse at 50% 50%,var(--ac),transparent 65%);opacity:.2;filter:blur(7px);animation:paura 3.4s ease-in-out infinite reverse;pointer-events:none;z-index:0}
 @keyframes paura{0%,100%{opacity:calc(var(--ao,1)*.4);transform:scale(.96)}50%{opacity:calc(var(--ao,1)*.75);transform:scale(1.04)}}
+/* 불멸의 화로(2,000만, 2026-12-31 시안 청염 G0) — 글자는 영원의 불꽃과 같은 엇갈린 빛남(.fx-patron7)에 색만 바꾸고,
+   불길은 components/TitleGl.tsx가 글자 뒤 캔버스(.fx-glov>canvas, z 0)에 그린다. 불씨 파티클(.pt-e*)은 글자 위(z 2)로 퍼진다.
+   fx-patron8p/j/s(자염·비취·백은)는 스테이징 색 비교용(preview-defs.ts) — 고르면 안 쓰는 색을 지운다. */
+.ttag .fx-glov{position:relative;display:inline-block;isolation:isolate;white-space:nowrap;line-height:1.25;vertical-align:baseline}
+.ttag .fx-glov>canvas{position:absolute;pointer-events:none;z-index:0}
+.ttag .fx-glov>.fx{position:relative;z-index:1}
+.fx-patron7.fx-patron8b{--jc:#3d70e0;--jh:#e8f3ff;--jg:rgba(90,160,255,1);--ex:#050d30}
+.fx-patron7.fx-patron8p{--jc:#a77cff;--jh:#f7f0ff;--jg:rgba(170,110,255,1);--ex:#160830}
+.fx-patron7.fx-patron8j{--jc:#45d6a0;--jh:#eefff8;--jg:rgba(60,220,160,1);--ex:#032418}
+.fx-patron7.fx-patron8s{--jc:#c4d2e4;--jh:#ffffff;--jg:rgba(200,225,255,1);--ex:#101820}
+.pt-eB>i,.pt-eP>i,.pt-eJ>i,.pt-eS>i{top:50%;bottom:auto;left:var(--x);width:3.5px;height:3.5px;border-radius:50% 50% 50% 0;margin:-1.75px 0 0 -1.75px;z-index:2;filter:none;animation:pspread 4.8s cubic-bezier(.2,.6,.3,1) infinite}
+.pt-eB>i{background:radial-gradient(circle at 35% 65%,#fff,#7ab8ff 45%,#1a3a90 85%);box-shadow:0 0 4px #7ab8ff}
+.pt-eP>i{background:radial-gradient(circle at 35% 65%,#fff,#c09aff 45%,#4a1a90 85%);box-shadow:0 0 4px #b088ff}
+.pt-eJ>i{background:radial-gradient(circle at 35% 65%,#fff,#7aefc0 45%,#0a6a48 85%);box-shadow:0 0 4px #5ee0b0}
+.pt-eS>i{background:radial-gradient(circle at 35% 65%,#fff,#dbe8f8 45%,#6a7a90 85%);box-shadow:0 0 4px #e0ecff}
 /* ── 카테고리 시그니처(트랙 C) — 어려움·한정 자동 배정분. 카테고리별 패밀리(색 램프·모션 변주),
    같은 카테고리 안에서 코드 해시로 순환 배정. 기존 flow 계열과 같은 절제 톤. ── */
 .fx-bronzeshine{background:linear-gradient(90deg,#b08d57 42%,#f0d9a8 50%,#b08d57 58%);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:flow 5.5s linear infinite}

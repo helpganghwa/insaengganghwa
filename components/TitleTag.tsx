@@ -6,6 +6,8 @@
  */
 import { TITLE_BY_CODE, type TitleStyle } from '@/lib/game/titles/defs';
 import { isXmasGlFx } from '@/lib/game/titles/xmas-gl-modes';
+import { isPatronGlFx } from '@/lib/game/titles/patron-gl-modes';
+import { TITLE_PREVIEW_BY_CODE } from '@/lib/game/titles/preview-defs';
 import { ExecutorTag } from './ExecutorTag';
 import { TitleGl } from './TitleGl';
 
@@ -313,7 +315,7 @@ export function TitleTag({
   still?: boolean;
 }) {
   if (!code) return null;
-  const def = TITLE_BY_CODE.get(code);
+  const def = TITLE_BY_CODE.get(code) ?? TITLE_PREVIEW_BY_CODE.get(code);
   if (!def) return null;
   const stillCls = still ? ' ttag-still' : '';
 
@@ -351,8 +353,8 @@ export function TitleTag({
       {def.style.alt ? <span className="hj" aria-hidden>{def.style.alt}</span> : null}
       <i className="orb" aria-hidden />
     </span>
-  ) : isXmasGlFx(def.style.fx) ? (
-    // 크리스마스 2026 WebGL 칭호 5종(components/TitleGl.tsx) — 정적 모드는 대표 장면 한 장.
+  ) : isXmasGlFx(def.style.fx) || isPatronGlFx(def.style.fx) ? (
+    // WebGL 칭호(components/TitleGl.tsx) — 크리스마스 2026 5종, 불멸의 화로(글자는 CSS·불길은 뒤 캔버스). 정적 모드는 대표 장면 한 장.
     <TitleGl fx={def.style.fx} label={label} still={still} />
   ) : def.style.fx === 'xmnight' ? (
     <XmasNightLabel label={label} />
