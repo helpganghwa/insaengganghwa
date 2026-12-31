@@ -1120,8 +1120,6 @@ export const TITLE_DEFS: TitleDef[] = [
   cat: "후원",
   style: {
    fx: "patron8b",
-   pt: "eB",
-   pc: 6,
    glow: true
   }
  },

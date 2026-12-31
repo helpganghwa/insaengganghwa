@@ -9,9 +9,9 @@ const base = { kind: 'permanent', label: '불멸의 화로', hidden: false, cat:
 export const TITLE_PREVIEW_BY_CODE: ReadonlyMap<string, TitleDef> = new Map(
   (
     [
-      ['pay_2000_pv_p', 'patron8p', 'eP'],
-      ['pay_2000_pv_j', 'patron8j', 'eJ'],
-      ['pay_2000_pv_s', 'patron8s', 'eS'],
+      ['pay_2000_pv_p', 'patron8p'],
+      ['pay_2000_pv_j', 'patron8j'],
+      ['pay_2000_pv_s', 'patron8s'],
     ] as const
-  ).map(([code, fx, pt]) => [code, { ...base, code, style: { fx, pt, pc: 6 } }]),
+  ).map(([code, fx]) => [code, { ...base, code, style: { fx } }]),
 );
