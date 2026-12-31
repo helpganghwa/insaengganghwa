@@ -8,10 +8,12 @@ import {
   PROFILE_SLOT_COST_DIAMOND_TIER2,
   PROFILE_SLOT_COST_DIAMOND_TIER3,
   PROFILE_SLOT_COST_DIAMOND_TIER4,
+  PROFILE_SLOT_COST_DIAMOND_TIER5,
   PROFILE_SLOT_STEP,
   PROFILE_SLOT_TIER2_FROM,
   PROFILE_SLOT_TIER3_FROM,
   PROFILE_SLOT_TIER4_FROM,
+  PROFILE_SLOT_TIER5_FROM,
 } from '@/lib/game/balance';
 
 import type { WikiDocMeta } from '../registry';
@@ -100,7 +102,8 @@ export default function Doc() {
           늘릴 수 있으며, {fmtInt(PROFILE_SLOT_TIER2_FROM)}칸 미만일 때는 다이아 {fmtInt(PROFILE_SLOT_COST_DIAMOND)}개,
           {fmtInt(PROFILE_SLOT_TIER2_FROM)}칸부터는 {fmtInt(PROFILE_SLOT_COST_DIAMOND_TIER2)}개,{' '}
           {fmtInt(PROFILE_SLOT_TIER3_FROM)}칸부터는 {fmtInt(PROFILE_SLOT_COST_DIAMOND_TIER3)}개,{' '}
-          {fmtInt(PROFILE_SLOT_TIER4_FROM)}칸부터는 {fmtInt(PROFILE_SLOT_COST_DIAMOND_TIER4)}개가 든다. 최대{' '}
+          {fmtInt(PROFILE_SLOT_TIER4_FROM)}칸부터는 {fmtInt(PROFILE_SLOT_COST_DIAMOND_TIER4)}개,{' '}
+          {fmtInt(PROFILE_SLOT_TIER5_FROM)}칸부터는 {fmtInt(PROFILE_SLOT_COST_DIAMOND_TIER5)}개가 든다. 최대{' '}
           {fmtInt(PROFILE_MAX)}칸까지 늘릴 수 있다.
         </LI>
         <LI>아바타는 언제든 바꿀 수 있다.</LI>

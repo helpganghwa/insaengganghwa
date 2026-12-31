@@ -7,6 +7,7 @@ import {
   PROFILE_SLOT_COST_DIAMOND_TIER2,
   PROFILE_SLOT_COST_DIAMOND_TIER3,
   PROFILE_SLOT_COST_DIAMOND_TIER4,
+  PROFILE_SLOT_COST_DIAMOND_TIER5,
   profileSlotCost,
   profileSlotLimit,
 } from '@/lib/game/balance';
@@ -15,14 +16,15 @@ import { expandAvatarSlots } from '@/lib/game/profile/slots';
 import { endTestDb, sql, testDb } from '../db';
 
 describe('아바타 보관함 한도(순수)', () => {
-  it('기본 100칸 + 늘린 칸, 최대 500칸(12-05)', () => {
-    expect(PROFILE_MAX).toBe(500);
+  it('기본 100칸 + 늘린 칸, 최대 600칸(12-31)', () => {
+    expect(PROFILE_MAX).toBe(600);
     expect(profileSlotLimit(0)).toBe(PROFILE_BASE_SLOTS);
     expect(profileSlotLimit(30)).toBe(130);
     expect(profileSlotLimit(200)).toBe(300);
     expect(profileSlotLimit(300)).toBe(400);
     expect(profileSlotLimit(400)).toBe(500);
-    expect(profileSlotLimit(600)).toBe(PROFILE_MAX);
+    expect(profileSlotLimit(500)).toBe(600);
+    expect(profileSlotLimit(700)).toBe(PROFILE_MAX);
     expect(profileSlotLimit(-5)).toBe(PROFILE_BASE_SLOTS);
   });
 
@@ -45,6 +47,12 @@ describe('아바타 보관함 한도(순수)', () => {
     expect(PROFILE_SLOT_COST_DIAMOND_TIER4).toBe(2500);
     expect(profileSlotCost(400)).toBe(2500);
     expect(profileSlotCost(490)).toBe(2500);
+  });
+
+  it('500칸부터 💎3,000(사용자 확정 12-31)', () => {
+    expect(PROFILE_SLOT_COST_DIAMOND_TIER5).toBe(3000);
+    expect(profileSlotCost(500)).toBe(3000);
+    expect(profileSlotCost(590)).toBe(3000);
   });
 });
 
@@ -113,17 +121,17 @@ describe.skipIf(!U)('아바타 보관함 늘리기 — DB 통합(스테이징 �
   });
 
   it('10의 배수가 아닌 옛 값도 상한에 맞춰 채운다', async () => {
-    await testDb.execute(sql`update characters set avatar_slot_bonus=393, diamond=5000 where user_id=${U}::uuid and server_id=${S}`);
+    await testDb.execute(sql`update characters set avatar_slot_bonus=493, diamond=5000 where user_id=${U}::uuid and server_id=${S}`);
     expect((await expandAvatarSlots(U, S, key())).limit).toBe(PROFILE_MAX);
     await expect(expandAvatarSlots(U, S, key())).rejects.toMatchObject({ code: 'SLOT_MAX' });
   });
 
-  it('최대 500칸을 넘지 않는다(동시 요청 포함)', async () => {
-    await testDb.execute(sql`update characters set avatar_slot_bonus=390, diamond=5000 where user_id=${U}::uuid and server_id=${S}`);
+  it('최대 600칸을 넘지 않는다(동시 요청 포함)', async () => {
+    await testDb.execute(sql`update characters set avatar_slot_bonus=490, diamond=5000 where user_id=${U}::uuid and server_id=${S}`);
     const rs = await Promise.allSettled([expandAvatarSlots(U, S, key()), expandAvatarSlots(U, S, key()), expandAvatarSlots(U, S, key())]);
     expect(rs.filter((r) => r.status === 'fulfilled').length).toBe(1);
     const [c] = (await testDb.execute(sql`select avatar_slot_bonus as b, diamond::int as d from characters where user_id=${U}::uuid and server_id=${S}`)) as unknown as { b: number; d: number }[];
-    expect(c).toEqual({ b: 400, d: 5000 - PROFILE_SLOT_COST_DIAMOND_TIER4 });
+    expect(c).toEqual({ b: 500, d: 5000 - PROFILE_SLOT_COST_DIAMOND_TIER5 });
   });
 
   it('300칸부터는 💎2,000 — 290→300은 아직 💎1,500', async () => {
@@ -136,5 +144,11 @@ describe.skipIf(!U)('아바타 보관함 늘리기 — DB 통합(스테이징 �
     await testDb.execute(sql`update characters set avatar_slot_bonus=290, diamond=4500 where user_id=${U}::uuid and server_id=${S}`);
     expect(await expandAvatarSlots(U, S, key())).toEqual({ limit: 400, duplicate: false, diamondBalance: String(4500 - PROFILE_SLOT_COST_DIAMOND_TIER3) });
     expect(await expandAvatarSlots(U, S, key())).toEqual({ limit: 410, duplicate: false, diamondBalance: '0' });
+  });
+
+  it('500칸부터는 💎3,000 — 490→500은 아직 💎2,500', async () => {
+    await testDb.execute(sql`update characters set avatar_slot_bonus=390, diamond=5500 where user_id=${U}::uuid and server_id=${S}`);
+    expect(await expandAvatarSlots(U, S, key())).toEqual({ limit: 500, duplicate: false, diamondBalance: String(5500 - PROFILE_SLOT_COST_DIAMOND_TIER4) });
+    expect(await expandAvatarSlots(U, S, key())).toEqual({ limit: 510, duplicate: false, diamondBalance: '0' });
   });
 });
