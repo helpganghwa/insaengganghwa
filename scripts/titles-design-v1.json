@@ -231,6 +231,9 @@
     "melee_30_win": {
       "fx": "crimsonflow"
     },
+    "melee_100_win": {
+      "fx": "crimsonflow"
+    },
     "melee_3streak": {
       "fx": "goldglow"
     },
@@ -314,6 +317,12 @@
       "split": true
     },
     "pay_1000": {
+      "fx": "patron7",
+      "pt": "pember",
+      "pc": 6,
+      "split": true
+    },
+    "pay_2000": {
       "fx": "patron7",
       "pt": "pember",
       "pc": 6,

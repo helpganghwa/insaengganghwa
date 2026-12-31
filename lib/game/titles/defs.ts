@@ -690,6 +690,17 @@ export const TITLE_DEFS: TitleDef[] = [
   }
  },
  {
+  code: "melee_100_win",
+  kind: "permanent",
+  label: "무신",
+  hidden: false,
+  cat: "대난투",
+  style: {
+   fx: "crimsonflow",
+   glow: true
+  }
+ },
+ {
   code: "melee_3streak",
   kind: "permanent",
   label: "왕조",
@@ -1091,6 +1102,20 @@ export const TITLE_DEFS: TitleDef[] = [
   code: "pay_1000",
   kind: "permanent",
   label: "영원의 불꽃",
+  hidden: false,
+  cat: "후원",
+  style: {
+   fx: "patron7",
+   pt: "pember",
+   pc: 6,
+   split: true,
+   glow: true
+  }
+ },
+ {
+  code: "pay_2000",
+  kind: "permanent",
+  label: "불멸의 화로",
   hidden: false,
   cat: "후원",
   style: {

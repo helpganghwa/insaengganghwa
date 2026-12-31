@@ -229,7 +229,7 @@ export const SKIPPABLE_QUERIES: Readonly<Partial<Record<MetricQueryName, { feeds
   },
   social: { feeds: ['friends_30', 'invite_1', 'invite_5', 'invite_20', 'invite_50'], cols: ['friends', 'invites'] },
   money: {
-    feeds: ['time_gold', 'pay_first', 'pay_5', 'pay_20', 'pay_50', 'pay_200', 'pay_500', 'pay_1000'],
+    feeds: ['time_gold', 'pay_first', 'pay_5', 'pay_20', 'pay_50', 'pay_200', 'pay_500', 'pay_1000', 'pay_2000'],
     cols: ['pay_sum', 'pay_cnt', 'reduced_ms'],
   },
   lg: {
@@ -238,7 +238,7 @@ export const SKIPPABLE_QUERIES: Readonly<Partial<Record<MetricQueryName, { feeds
   },
   f3: { feeds: ['david', 'triathlon'], cols: ['david', 'triathlon'] },
   melee: {
-    feeds: ['melee_first_win', 'melee_30_win', 'melee_top10', 'melee_podium', 'melee_podium_50', 'melee_30', 'iron_man', 'melee_comet',
+    feeds: ['melee_first_win', 'melee_30_win', 'melee_100_win', 'melee_top10', 'melee_podium', 'melee_podium_50', 'melee_30', 'iron_man', 'melee_comet',
       'melee_last', 'kong_line', 'paper_thin', 'king_return'],
     cols: ['joins', 'wins', 'second', 'podium', 'top10', 'last_place', 'second_last', 'comet', 'win_gap7'],
   },
@@ -1277,9 +1277,11 @@ export const RULES: Record<string, (m: Metrics) => boolean> = {
   pay_200: (m) => m.pay_sum >= 2_000_000,
   pay_500: (m) => m.pay_sum >= 5_000_000,
   pay_1000: (m) => m.pay_sum >= 10_000_000,
+  pay_2000: (m) => m.pay_sum >= 20_000_000,
   // 대난투
   melee_first_win: (m) => m.m_wins >= 1,
   melee_30_win: (m) => m.m_wins >= 30,
+  melee_100_win: (m) => m.m_wins >= 100,
   melee_3streak: (m) => m.melee_win_run >= 3,
   melee_top10: (m) => m.m_top10 >= 50,
   melee_podium: (m) => m.m_podium >= 10,

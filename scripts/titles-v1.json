@@ -549,6 +549,15 @@
     "diff": "어려움"
   },
   {
+    "code": "melee_100_win",
+    "cat": "대난투",
+    "kind": "영구",
+    "label": "무신",
+    "cond": "대난투 우승 100회",
+    "hidden": false,
+    "diff": "어려움"
+  },
+  {
     "code": "melee_3streak",
     "cat": "대난투",
     "kind": "영구",
@@ -896,6 +905,15 @@
     "kind": "영구",
     "label": "영원의 불꽃",
     "cond": "누적 결제 1,000만원",
+    "hidden": false,
+    "diff": "어려움"
+  },
+  {
+    "code": "pay_2000",
+    "cat": "후원",
+    "kind": "영구",
+    "label": "불멸의 화로",
+    "cond": "누적 결제 2,000만원",
     "hidden": false,
     "diff": "어려움"
   },
@@ -4693,7 +4711,7 @@
     "cat": "크리스마스",
     "kind": "영구",
     "label": "첫눈 오는 밤",
-    "cond": "2026 크리스마스 성탄 보드 40바퀴 완주",
+    "cond": "2026 크리스마스 성탄 보드 30바퀴 완주",
     "hidden": false,
     "diff": "한정"
   },

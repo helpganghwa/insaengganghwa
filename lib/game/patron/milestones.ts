@@ -34,7 +34,14 @@ const TITLE_AT: Record<number, { code: string; label: string; line: string }> = 
   2_000_000: { code: 'pay_200', label: '왕국의 기둥', line: '그리고 오늘, 왕국이 당신 위에 서 있습니다. 왕국의 기둥 칭호를 전합니다.' },
   5_000_000: { code: 'pay_500', label: '화로의 수호자', line: '그리고 오늘, 이 불이 꺼지지 않는 이유 중 하나가 당신이라는 걸 기록합니다. 화로의 수호자 칭호를 전합니다.' },
   10_000_000: { code: 'pay_1000', label: '영원의 불꽃', line: '그리고 오늘, 대장간의 역사에 당신의 이름이 새겨집니다. 영원의 불꽃 칭호를 전합니다.' },
+  20_000_000: { code: 'pay_2000', label: '불멸의 화로', line: '그리고 오늘, 이 대장간의 불은 꺼지지 않습니다. 불멸의 화로 칭호를 전합니다.' },
 };
+
+/** 1,000만 이후 생성 구간 — 칭호 구간(2,000만)이면 칭호를 붙인다. */
+function openMilestone(krw: number): PatronMilestone {
+  const t = TITLE_AT[krw];
+  return { krw, ...PATRON_OPEN_REWARD, ...(t ? { titleCode: t.code, titleLabel: t.label } : {}) };
+}
 
 function band(from: number, to: number, step: number, diamond: number, boxes: number): PatronMilestone[] {
   const out: PatronMilestone[] = [];
@@ -60,7 +67,7 @@ export const PATRON_OPEN_REWARD = { diamond: 10_000, boxes: 300 } as const;
 /** 누적 결제액으로 도달한 구간 전부(오름차순) — 표 41구간 + 1,000만 이후 생성 구간. */
 export function reachedMilestones(paidKrw: number): PatronMilestone[] {
   const out = PATRON_MILESTONES.filter((m) => m.krw <= paidKrw);
-  for (let krw = PATRON_OPEN_FROM + PATRON_OPEN_STEP; krw <= paidKrw; krw += PATRON_OPEN_STEP) out.push({ krw, ...PATRON_OPEN_REWARD });
+  for (let krw = PATRON_OPEN_FROM + PATRON_OPEN_STEP; krw <= paidKrw; krw += PATRON_OPEN_STEP) out.push(openMilestone(krw));
   return out;
 }
 
@@ -69,7 +76,7 @@ export function nextMilestone(paidKrw: number): PatronMilestone {
   const m = PATRON_MILESTONES.find((x) => x.krw > paidKrw);
   if (m) return m;
   const next = (Math.floor(paidKrw / PATRON_OPEN_STEP) + 1) * PATRON_OPEN_STEP;
-  return { krw: Math.max(next, PATRON_OPEN_FROM + PATRON_OPEN_STEP), ...PATRON_OPEN_REWARD };
+  return openMilestone(Math.max(next, PATRON_OPEN_FROM + PATRON_OPEN_STEP));
 }
 
 /** '5만'·'1,000만' 표기. */

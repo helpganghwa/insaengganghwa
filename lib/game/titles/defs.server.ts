@@ -375,6 +375,12 @@ export const TITLE_SECRETS: TitleSecret[] = [
   diff: "어려움"
  },
  {
+  code: "melee_100_win",
+  cat: "대난투",
+  cond: "대난투 우승 100회",
+  diff: "어려움"
+ },
+ {
   code: "melee_3streak",
   cat: "대난투",
   cond: "대난투 우승 3연속",
@@ -606,6 +612,12 @@ export const TITLE_SECRETS: TitleSecret[] = [
   code: "pay_1000",
   cat: "후원",
   cond: "누적 결제 1,000만원",
+  diff: "어려움"
+ },
+ {
+  code: "pay_2000",
+  cat: "후원",
+  cond: "누적 결제 2,000만원",
   diff: "어려움"
  },
  {
