@@ -490,6 +490,27 @@ export async function guildEquipBestAction(bossId: string, part: string) {
   }
 }
 
+/** 길드 보스 장비만 추천 장착(12-31, #747) — 아바타 효과를 빼고 그 머리 추천(+100%)까지 넣은 가장 센 장비 3개로. 대표 아바타는 그대로. */
+export async function guildEquipRawBestAction(bossId: string, part: string) {
+  const g = await gate();
+  if ('status' in g) return g;
+  if (!isId(bossId) || typeof part !== 'string' || !isGuildPart(part)) return err('BAD_REQUEST');
+  try {
+    const pb = await guildPrepBoss(bossId, g.sid, part);
+    if (pb.bad) return err(pb.bad);
+    const best = await bestLoadoutOf(g.sid, g.u, pb.rec, pb.legacy, GUILD_REC_BONUS, undefined, true);
+    if (best && best.ueids.length) {
+      await equipItems(g.u, best.ueids.map((id) => BigInt(id)), g.sid);
+      after(() => grantEquipmentTitles(g.u, g.sid));
+    }
+    rev(bossId);
+    return { status: 'success' as const };
+  } catch (e) {
+    if (e instanceof EquipError) return err(e.code === 'SLOT_TAKEN' ? 'SLOT_TAKEN' : 'UNKNOWN');
+    return fail(e, 'guildEquipRawBest');
+  }
+}
+
 /** 길드 보스 공격 준비에서 장비 한 칸 바꾸기(여왕 준비 화면과 같은 방식). 장착은 게임 전체에 적용된다. */
 export async function guildEquipAction(bossId: string, ueid: string) {
   const g = await gate();

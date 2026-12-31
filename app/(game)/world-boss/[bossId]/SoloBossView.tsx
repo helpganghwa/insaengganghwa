@@ -11,6 +11,7 @@ import { josa } from 'josa';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 
 import { ExtraBuyButton } from '@/components/ExtraBuyButton';
+import { GearBasisToggle, useGearBasis } from '@/components/GearBasisToggle';
 import { ModalButton, ModalLayout } from '@/components/ModalLayout';
 import { meleeFaceCropStyle, type FaceBox } from '@/components/faceCrop';
 import { TitleTag } from '@/components/TitleTag';
@@ -1604,7 +1605,15 @@ function AvatarSheet({ me, onPick, onClose }: { me: SoloMe; onPick: (id: string)
 
 /** 요구 장비 고르기(탑의 착용 가능 장비 목록과 같은 방식, 11-13 사용자 1안) — 부위 탭 · 가진 것 먼저(장착 중 맨 위) · 못 가진 것은 흐리게. */
 function PoolSheet({ d, slot, onSlot, onEquip, pending, onClose }: { d: SoloDetail; slot: SoloSlot; onSlot: (s: SoloSlot) => void; onEquip: (ueid: string) => void; pending: boolean; onClose: () => void }) {
-  const mine = (d.me?.requiredItems ?? []).filter((x) => x.slot === slot);
+  // 장비만(#747) — 아바타 ×2를 ×1로 보고 다시 줄 세운다(표시·정렬만, 실제 공격 전투력은 아바타 포함).
+  const [basis, setBasis] = useGearBasis();
+  const all = (d.me?.requiredItems ?? []).filter((x) => x.slot === slot);
+  const mine =
+    basis === 'raw'
+      ? all
+          .map((x) => (x.mult === 2 ? { ...x, mult: 1, score: x.cp } : x))
+          .sort((a, b) => Number(b.equipped) - Number(a.equipped) || b.score - a.score)
+      : all;
   const ownedKeys = new Set(mine.map((x) => x.key));
   const missing = d.pool[slot].filter((x) => !ownedKeys.has(x.key));
   return (
@@ -1616,6 +1625,10 @@ function PoolSheet({ d, slot, onSlot, onEquip, pending, onClose }: { d: SoloDeta
               {SLOT_KO[s]} {(d.me?.requiredItems ?? []).filter((x) => x.slot === s).length}/{d.pool[s].length}
             </button>
           ))}
+        </div>
+        <div className="flex items-center justify-between gap-2 px-1 pt-1.5">
+          <span className="text-[11px] font-bold text-slate-400">{basis === 'raw' ? '아바타 효과를 뺀 전투력' : '전투력 순'}</span>
+          <GearBasisToggle basis={basis} onChange={setBasis} />
         </div>
         <div className="mt-1 flex flex-col gap-1.5 p-1">
           {mine.length === 0 ? <p className="py-3 text-center text-[11.5px] text-slate-500">이 부위의 요구 장비가 아직 없어요.</p> : null}

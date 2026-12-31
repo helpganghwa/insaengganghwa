@@ -1,5 +1,6 @@
 'use client';
 
+import { GearBasisToggle, useGearBasis } from '@/components/GearBasisToggle';
 import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 
@@ -915,16 +916,23 @@ function PoolList({ board, items, slot, rule, avatarKeys, onEquip, disabled = fa
   disabled?: boolean;
 }) {
   const ownedByKey = new Map(items.map((i) => [i.key, i]));
+  // 장비만(#747) — 아바타 ×2를 빼고 보여 준다(표시·정렬만, 실제 탑 전투력은 아바타 포함).
+  const [basis, setBasis] = useGearBasis();
+  const keysFor = basis === 'raw' ? new Set<string>() : avatarKeys;
   const rows = poolKeys(board, items, slot, rule)
     .map((k) => {
       const it = ownedByKey.get(k) ?? null;
-      const s = it ? towerCp([{ slot, key: k, cp: it.cp }], rule, avatarKeys).pieces[0]! : null;
+      const s = it ? towerCp([{ slot, key: k, cp: it.cp }], rule, keysFor).pieces[0]! : null;
       return { key: k, it, mult: s?.mult ?? 1, score: s?.score ?? 0 };
     })
     .sort((a, b) => Number(!!b.it?.equipped) - Number(!!a.it?.equipped) || Number(!!b.it) - Number(!!a.it) || b.score - a.score);
   if (!rows.length) return <p className="py-6 text-center text-[11.5px] text-zinc-500">이 부위의 착용 가능 장비가 없어요.</p>;
   return (
     <div className="mt-2 flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-2 px-0.5">
+        <span className="text-[11px] font-bold text-zinc-400">{basis === 'raw' ? '아바타 효과를 뺀 전투력' : '전투력 순'}</span>
+        <GearBasisToggle basis={basis} onChange={setBasis} />
+      </div>
       {rows.map((r) => (
         <div
           key={r.key}

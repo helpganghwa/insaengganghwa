@@ -99,6 +99,8 @@ export async function bestLoadoutOf(
   weakBonus: number = WORLD_BOSS_WEAK_BONUS,
   /** 개인 보스(0253) — 탑 규칙으로 값을 매기고 활성 장비만 후보(요구 장비 풀 = allowed). */
   solo?: { allowed: ReadonlySet<string> },
+  /** 장비만 추천(12-31, #747) — 아바타 효과를 빼고 가장 센 장비만 고른다(대표 아바타는 바꾸지 않음). */
+  rawOnly = false,
 ): Promise<BestLoadout | null> {
   const [rows, avRows] = await Promise.all([
     db.execute(sql`
@@ -120,7 +122,9 @@ export async function bestLoadoutOf(
     return r.id && keys ? [{ id: r.id, keys, active: !!r.active, south: r.south }] : [];
   });
   // 지금 대표가 없거나 기본 아바타면 '그대로(보너스 없음)'를 후보에 넣어 바꾸지 않는 선택지를 남긴다.
-  const cands: BestAvatar[] = customs.some((a) => a.active) ? customs : [{ id: null, keys: null, active: true }, ...customs];
+  const cands: BestAvatar[] = rawOnly
+    ? [{ id: null, keys: null, active: true }]
+    : customs.some((a) => a.active) ? customs : [{ id: null, keys: null, active: true }, ...customs];
   const plan = solo
     ? pickBestLoadoutBy(pieces, cands, (p, avMatch) => (solo.allowed.has(p.code) ? p.cp * (avMatch ? TOWER_AVATAR_MULT : 1) : 0))
     : pickBestLoadout(pieces, cands, known, weakBonus, legacy);
