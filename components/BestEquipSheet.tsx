@@ -8,7 +8,7 @@ import { ModalShell } from '@/components/ModalShell';
 
 /**
  * 추천 장착 고르기(01-01, #747) — [추천 장착]을 누르면 바로 장착하지 않고 두 가지를 보여 준다.
- * 위: 지금 아바타로 가장 센 조합([장착]) · 아래: 이 장비로 아바타를 새로 만들면 가장 센 조합([장착하고 아바타 만들기]).
+ * 위: 가진 아바타로 가장 센 조합([장착]) · 아래: 이 장비로 아바타를 새로 만들면 가장 센 조합([장착하고 아바타 만들기]).
  * 카르나스·여왕·월드보스 공통. 고르면 팝업은 바로 닫히고 장착은 낙관적으로 먼저 보인다(부모의 optimistic).
  */
 export type BestEquipPiece = { slot: string; name: string; src: string | null; changed: boolean };
@@ -39,7 +39,6 @@ function Icons({ pieces, tone }: { pieces: BestEquipPiece[]; tone: 'amber' | 'sk
 export function BestEquipSheet({
   from,
   now,
-  nowLabel = '지금 아바타로',
   fresh,
   onEquip,
   onCreate,
@@ -47,10 +46,8 @@ export function BestEquipSheet({
 }: {
   /** 지금 전투력 */
   from: number;
-  /** 지금 아바타로 가장 센 조합 — null이면 지금이 그 조합 */
+  /** 가진 아바타(지금 아바타 포함)로 가장 센 조합 — null이면 지금이 그 조합 */
   now: BestEquipOption | null;
-  /** 추천 조합이 대표 아바타까지 바꾸면 '가진 아바타로' */
-  nowLabel?: string;
   /** 새 아바타로 가장 센 조합 — null이면 보여 주지 않음(후보 장비 없음) */
   fresh: (BestEquipOption & { changed: boolean }) | null;
   onEquip: () => void;
@@ -70,7 +67,7 @@ export function BestEquipSheet({
         <div className="flex flex-col gap-2 p-1 text-left">
           <div className="rounded-xl border border-amber-300/50 bg-amber-950/25 px-3 py-2.5">
             <div className="flex items-baseline justify-between gap-2">
-              <b className="text-[12px] text-amber-100">{nowLabel}</b>
+              <b className="text-[12px] text-amber-100">가진 아바타로</b>
               {now ? (
                 <span className="text-[11px] tabular-nums">
                   <span className="text-slate-500">{n(from)} → </span>

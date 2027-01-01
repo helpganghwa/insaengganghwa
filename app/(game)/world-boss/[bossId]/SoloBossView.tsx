@@ -802,7 +802,6 @@ function Prep({ d, bgSrc, spriteSrc, bossName, onBack, onPick, onPattern, onEqui
           <BestEquipSheet
             from={total}
             now={me.bestPower != null ? { power: me.bestPower, pieces: b.lo.pieces.map((p) => ({ slot: p.slot, name: p.name, src: p.src, changed: p.key !== curKey(p.slot) })) } : null}
-            nowLabel={b.id && b.id !== curAv?.id ? '가진 아바타로' : undefined}
             fresh={fresh.picks.length ? { power: fresh.power, changed: fresh.changed, pieces: fresh.picks.map((it) => ({ slot: it.slot, name: it.name, src: it.src, changed: !it.equipped })) } : null}
             onEquip={() => {
               setBestOpen(false);

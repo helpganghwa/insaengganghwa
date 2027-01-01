@@ -1278,7 +1278,6 @@ function Prep({ d, me, part, bgSrc, onBack, onEquipBest, onFresh, onSlot, onAvat
         <BestEquipSheet
           from={power}
           now={bestPower != null ? { power: bestPower, pieces: sheetPieces(best.picks, picks) } : null}
-          nowLabel={best.id && best.id !== cur?.id ? '가진 아바타로' : undefined}
           fresh={freshOk ? { power: fresh.total, pieces: sheetPieces(fresh.picks, picks), changed: WEAK_SLOTS.some((sl) => fresh.picks[sl] && !fresh.picks[sl]!.on) } : null}
           onEquip={() => {
             setBestOpen(false);

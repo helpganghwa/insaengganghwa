@@ -130,7 +130,6 @@ export function WeakPanel({
         <BestEquipSheet
           from={mine.loadout.power}
           now={mine.best ? { power: mine.best.power, pieces: sheetPieces(mine.best.pieces) } : null}
-          nowLabel={mine.best?.avatarChange ? '가진 아바타로' : undefined}
           fresh={mine.fresh ? { power: mine.fresh.power, changed: mine.fresh.changed, pieces: sheetPieces(mine.fresh.pieces) } : null}
           onEquip={() => {
             setBestOpen(false);
