@@ -51,6 +51,7 @@ export async function getSoloBossDetail(bossId: string, serverId: number, userId
       ? (db.execute(sql`
           select c.nickname, (select p.public_code from profiles p where p.id = c.user_id) as code, c.representative_title_code as title,
                  (select up2.options->'faceBox' from user_profiles up2 where up2.id = c.active_profile_id) as fb,
+                 (select up2.rotations->>'south' from user_profiles up2 where up2.id = c.active_profile_id) as face,
                  (select json_build_object('name', g.name, 'emblem', g.emblem_url) from guild_members gm join guilds g on g.id = gm.guild_id where gm.user_id = c.user_id and gm.server_id = c.server_id) as guild,
                  (select row_to_json(x) from (
                     select r.best::text as best, r.best_at, r.final_rank, r.reward_diamond, r.reward_boxes,
@@ -84,7 +85,7 @@ export async function getSoloBossDetail(bossId: string, serverId: number, userId
             from characters c
            where c.user_id = ${userId}::uuid and c.server_id = ${serverId}`) as unknown as Promise<
           {
-            nickname: string | null; code: string | null; title: string | null; fb: unknown; guild: { name: string; emblem: string | null } | null;
+            nickname: string | null; code: string | null; title: string | null; fb: unknown; face: string | null; guild: { name: string; emblem: string | null } | null;
             rec: { best: string; best_at: string; final_rank: number | null; reward_diamond: number; reward_boxes: number; rank: number } | null;
             dealt: string | null; runs: { id: string; at: string; paid: boolean; score: string; hits: SoloHit[] }[]; runs_total: number; free_used: number; paid_used: number; bought: number;
             avatar: { south: string | null; snap: unknown; isDefault: boolean } | null;
@@ -144,6 +145,7 @@ export async function getSoloBossDetail(bossId: string, serverId: number, userId
       nickname: m.nickname ?? '',
       publicCode: m.code ?? null,
       faceBox: parseFaceBox(m.fb),
+      faceSouth: m.face,
       title: m.title,
       guildName: m.guild?.name ?? null,
       guildEmblem: m.guild?.emblem ?? null,

@@ -98,7 +98,12 @@ export function BestEquipSheet({
                 </span>
               </div>
               <Icons pieces={freshBetter.pieces} tone="sky" />
-              <button type="button" onClick={onCreate} className="mt-2.5 w-full rounded-lg bg-sky-500 py-2 text-[12px] font-black text-sky-950 active:scale-[.98]">
+              <button
+                type="button"
+                // 바꿀 장비가 없으면 팝업을 닫지 않고 바로 이동한다 — 닫으며 생기는 뒤로가기가 이동보다 늦게 처리되면 보스 화면으로 되돌아온다
+                // (modal-history: 라우트가 바뀐 뒤 언마운트되면 되돌리지 않는다). 바꿀 장비가 있으면 부모가 닫고 낙관적으로 장착한 뒤 이동한다.
+                onClick={freshBetter.changed ? onCreate : () => router.push('/me/create')}
+                className="mt-2.5 w-full rounded-lg bg-sky-500 py-2 text-[12px] font-black text-sky-950 active:scale-[.98]">
                 {freshBetter.changed ? '장착하고 아바타 만들기' : '이 장비로 아바타 만들기'}
               </button>
             </div>

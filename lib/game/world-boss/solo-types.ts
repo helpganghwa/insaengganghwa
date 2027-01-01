@@ -28,6 +28,8 @@ export type SoloDetail = {
     nickname: string;
     publicCode: string | null;
     faceBox: FaceBox | null;
+    /** 순위표 얼굴 = 대표 아바타 정면(faceBox와 짝, #748 — avatarSouth는 출전 아바타라 다를 수 있다). */
+    faceSouth: string | null;
     /** 대표 칭호 코드. */
     title: string | null;
     guildName: string | null;

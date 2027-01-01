@@ -253,7 +253,7 @@ export function SoloBossView({ detail, spriteSrc, bgSrc, fx, bossName }: { detai
       // 판 수·내 기록·순위·누적 피해를 응답값으로 바로 맞춘다(결과 카드를 닫은 뒤 순위표가 기다리지 않게).
       const meNow = d.me!;
       const dealt = ru.dealt;
-      const mine = { rank: ru.rank, reward: null, userId: '__me', nickname: meNow.nickname, publicCode: meNow.publicCode, best: ru.best, dealt, me: true, avatar: meNow.avatarSouth, faceBox: meNow.faceBox, guildName: meNow.guildName, guildEmblem: meNow.guildEmblem, title: meNow.title };
+      const mine = { rank: ru.rank, reward: null, userId: '__me', nickname: meNow.nickname, publicCode: meNow.publicCode, best: ru.best, dealt, me: true, avatar: meNow.faceSouth, faceBox: meNow.faceBox, guildName: meNow.guildName, guildEmblem: meNow.guildEmblem, title: meNow.title };
       const others = d.top.filter((x) => !x.me);
       const TOP = SOLO_TOP_SHOWN; // 순위표 상위 50명(서버 목록과 같은 수)
       const top = ru.rank <= TOP ? [...others.slice(0, ru.rank - 1), mine, ...others.slice(ru.rank - 1)].slice(0, TOP).map((x, i) => ({ ...x, rank: i + 1 })) : others.slice(0, TOP);
@@ -635,7 +635,7 @@ function Board({ d, stage }: { d: SoloDetail; stage: number }) {
           me.best != null && me.rank != null ? (
             <>
               <li className="border-b border-slate-800/80 py-0.5 text-center text-[10px] leading-none text-slate-600">⋮</li>
-              <Row total={total} stage={stage} serverId={d.serverId} r={{ rank: me.finalRank ?? me.rank, reward: me.reward, nick: me.nickname, publicCode: me.publicCode, score: me.best, dealt: me.dealt, me: true, avatar: me.avatarSouth, faceBox: me.faceBox, guildName: me.guildName, guildEmblem: me.guildEmblem, title: me.title }} />
+              <Row total={total} stage={stage} serverId={d.serverId} r={{ rank: me.finalRank ?? me.rank, reward: me.reward, nick: me.nickname, publicCode: me.publicCode, score: me.best, dealt: me.dealt, me: true, avatar: me.faceSouth, faceBox: me.faceBox, guildName: me.guildName, guildEmblem: me.guildEmblem, title: me.title }} />
             </>
           ) : (
             <li className="flex h-[56px] items-center justify-center text-[11.5px] text-slate-400">아직 내 기록이 없어요</li>
