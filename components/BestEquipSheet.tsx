@@ -58,10 +58,12 @@ export function BestEquipSheet({
   onClose: () => void;
 }) {
   const router = useRouter();
+  // 새 아바타가 지금 아바타 추천(없으면 지금 전투력)보다 세야만 보여 준다 — 같거나 약하면 같은 아바타를 또 만들게 되거나 더 약한 선택지다.
+  const freshBetter = fresh && fresh.power > (now?.power ?? from) ? fresh : null;
   // 아바타 만들기로 바로 넘어갈 수 있게 미리 받아 둔다(누른 뒤 화면 전환 대기를 줄인다).
   useEffect(() => {
-    if (fresh) router.prefetch('/me/create');
-  }, [fresh, router]);
+    if (freshBetter) router.prefetch('/me/create');
+  }, [freshBetter, router]);
   return (
     <ModalShell onClose={onClose} label="추천 장착">
       <ModalLayout title="추천 장착" subtitle="이 보스에서 가장 센 장비예요" footer={<ModalButton tone="neutral" onClick={onClose}>닫기</ModalButton>} bodyPad="sm">
@@ -89,18 +91,18 @@ export function BestEquipSheet({
               <p className="mt-1.5 text-[11px] text-slate-400">지금이 가장 센 조합이에요</p>
             )}
           </div>
-          {fresh ? (
+          {freshBetter ? (
             <div className="rounded-xl border border-sky-700/70 bg-sky-950/30 px-3 py-2.5">
               <div className="flex items-baseline justify-between gap-2">
                 <b className="text-[12px] text-sky-100">새 아바타로</b>
                 <span className="text-[11px] tabular-nums">
                   <span className="text-slate-500">{n(from)} → </span>
-                  <b className="text-[14px] text-sky-200">{n(fresh.power)}</b>
+                  <b className="text-[14px] text-sky-200">{n(freshBetter.power)}</b>
                 </span>
               </div>
-              <Icons pieces={fresh.pieces} tone="sky" />
+              <Icons pieces={freshBetter.pieces} tone="sky" />
               <button type="button" onClick={onCreate} className="mt-2.5 w-full rounded-lg bg-sky-500 py-2 text-[12px] font-black text-sky-950 active:scale-[.98]">
-                {fresh.changed ? '장착하고 아바타 만들기' : '이 장비로 아바타 만들기'}
+                {freshBetter.changed ? '장착하고 아바타 만들기' : '이 장비로 아바타 만들기'}
               </button>
             </div>
           ) : null}
