@@ -11,13 +11,13 @@ import { josa } from 'josa';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 
 import { ExtraBuyButton } from '@/components/ExtraBuyButton';
-import { GearBasisToggle, useGearBasis } from '@/components/GearBasisToggle';
 import { ModalButton, ModalLayout } from '@/components/ModalLayout';
 import { meleeFaceCropStyle, type FaceBox } from '@/components/faceCrop';
 import { TitleTag } from '@/components/TitleTag';
 import { BackFab } from '@/components/BackNav';
 import { GuildBadge } from '@/components/GuildBadge';
 import { ModalShell } from '@/components/ModalShell';
+import { BestEquipSheet } from '@/components/BestEquipSheet';
 import { assetUrl } from '@/lib/asset-versions';
 import { profileHref } from '@/lib/game/profile/href';
 import { Ticker } from '@/components/Ticker';
@@ -44,7 +44,7 @@ import {
 } from '@/lib/game/world-boss/solo';
 import type { SoloDetail } from '@/lib/game/world-boss/solo-types';
 
-import { soloEquipAction, soloEquipBestAction, soloPickAvatarAction, soloReplayAction, soloRunAction } from '../actions';
+import { soloEquipAction, soloEquipBestAction, soloEquipFreshAction, soloPickAvatarAction, soloReplayAction, soloRunAction } from '../actions';
 
 export type SoloFx = { idle: string; crouch: string; climb: string; bind: string; expose: string; webshot: string; webnet: string };
 type Run = Awaited<ReturnType<typeof soloRunAction>> extends infer R ? (R extends { status: 'success'; run: infer X } ? X : never) : never;
@@ -153,6 +153,15 @@ function bestOverall(me: SoloMe) {
   }
   return top!;
 }
+/** 새 아바타 추천(#747) — 이 장비로 아바타를 새로 만들면(세 부위 모두 ×2) 부위마다 가장 센 요구 장비. 서버 bestLoadoutOf fresh와 같은 규칙. */
+function freshOf(me: SoloMe) {
+  const picks = SLOTS.flatMap((slot) => {
+    let best: SoloMe['requiredItems'][number] | null = null;
+    for (const it of me.requiredItems) if (it.slot === slot && (!best || it.cp > best.cp || (it.cp === best.cp && it.equipped && !best.equipped))) best = it;
+    return best ? [best] : [];
+  });
+  return { picks, power: picks.reduce((a, it) => a + it.cp * 2, 0), changed: picks.some((it) => !it.equipped) };
+}
 /** 장착·아바타가 바뀐 뒤의 내 정보(낙관적) — 장착 표시·추천 장착 미리 보기까지 다시 맞춘다. */
 function meAfter(me: SoloMe, pieces: SoloMe['pieces'], avatarId: string | null): Partial<SoloMe> {
   const power = { weapon: 0, armor: 0, accessory: 0 };
@@ -254,7 +263,7 @@ export function SoloBossView({ detail, spriteSrc, bgSrc, fx, bossName }: { detai
     });
   }
   /** 낙관적 실행 — 먼저 patch, 실패하면 그 직전 상태로 되돌린다. */
-  function optimistic(p: Partial<SoloMe>, call: () => Promise<{ status: string; message?: string }>) {
+  function optimistic(p: Partial<SoloMe>, call: () => Promise<{ status: string; message?: string }>, onOk?: () => void) {
     const before = opt;
     patch({ me: p });
     start(async () => {
@@ -262,7 +271,9 @@ export function SoloBossView({ detail, spriteSrc, bgSrc, fx, bossName }: { detai
       if (r.status !== 'success') {
         setOpt(before);
         showError(r.message ?? '바꾸지 못했어요.');
+        return;
       }
+      onOk?.();
       // 성공이면 액션 응답이 이 페이지를 다시 그려 온다(revalidatePath) — router.refresh()는 같은 렌더를 한 번 더 부른다(CLAUDE §11.7).
     });
   }
@@ -270,6 +281,22 @@ export function SoloBossView({ detail, spriteSrc, bgSrc, fx, bossName }: { detai
     if (!me) return;
     const b = bestOverall(me);
     optimistic(meAfter(me, b.lo.pieces, b.id), () => soloEquipBestAction(d.id));
+  }
+  /** 새 아바타 추천(#747) — 장착은 먼저 바꿔 보이고(지금 아바타 기준 배수), 서버가 끝내면 아바타 만들기로. */
+  function equipFresh() {
+    if (!me) return;
+    const f = freshOf(me);
+    if (!f.changed) {
+      router.push('/me/create');
+      return;
+    }
+    const keys = me.avatars.find((a) => a.active)?.keys ?? null;
+    const pieces = f.picks.map((it) => {
+      const mult: 1 | 2 = keys && keys[it.slot] === it.key ? 2 : 1;
+      return { slot: it.slot, key: it.key, name: it.name, level: it.level, transcend: it.transcend, cp: it.cp, mult, score: it.cp * mult, src: it.src };
+    });
+    const rest = me.pieces.filter((p) => !pieces.some((x) => x.slot === p.slot));
+    optimistic(meAfter(me, [...pieces, ...rest], null), () => soloEquipFreshAction(d.id), () => router.push('/me/create'));
   }
   function equipOne(ueid: string) {
     if (!me) return;
@@ -373,6 +400,7 @@ export function SoloBossView({ detail, spriteSrc, bgSrc, fx, bossName }: { detai
           }}
           onPattern={() => setSheet('pattern')}
           onEquipBest={equipBest}
+          onFresh={equipFresh}
           onAvatar={() => setSheet('avatar')}
           onGo={challenge}
           pending={pending}
@@ -632,13 +660,16 @@ function expectRange(power: { weapon: number; armor: number; accessory: number }
   return [xs[Math.floor(xs.length * 0.2)]!, xs[Math.floor(xs.length * 0.8)]!];
 }
 
-function Prep({ d, bgSrc, spriteSrc, bossName, onBack, onPick, onPattern, onEquipBest, onAvatar, onGo, pending, runsLeft }: {
-  d: SoloDetail; bgSrc: string; spriteSrc: string; bossName: string; onBack: () => void; onPick: (slot: SoloSlot) => void; onPattern: () => void; onEquipBest: () => void; onAvatar: () => void; onGo: () => void; pending: boolean; runsLeft: number;
+function Prep({ d, bgSrc, spriteSrc, bossName, onBack, onPick, onPattern, onEquipBest, onFresh, onAvatar, onGo, pending, runsLeft }: {
+  d: SoloDetail; bgSrc: string; spriteSrc: string; bossName: string; onBack: () => void; onPick: (slot: SoloSlot) => void; onPattern: () => void; onEquipBest: () => void; onFresh: () => void; onAvatar: () => void; onGo: () => void; pending: boolean; runsLeft: number;
 }) {
   const me = d.me!;
   const total = me.power.weapon + me.power.armor + me.power.accessory;
   const required = d.pool.weapon.length + d.pool.armor.length + d.pool.accessory.length;
   const range = useMemo(() => expectRange(me.power), [me.power]);
+  const [bestOpen, setBestOpen] = useState(false);
+  const fresh = freshOf(me);
+  const curKey = (slot: SoloSlot) => me.pieces.find((p) => p.slot === slot)?.key;
   return (
     <>
       {/* 위쪽 얇은 무대 — 보스와 오늘 남은 도전(11-13 사용자 3안) */}
@@ -726,12 +757,16 @@ function Prep({ d, bgSrc, spriteSrc, bossName, onBack, onPick, onPattern, onEqui
         </button>
         <div className="flex items-center justify-between gap-2 py-2 text-[12px] tabular-nums">
           {/* 추천 장착 미리 보기 — 바꾸면 오르는 전투력을 버튼에 바로(11-13 사용자 2안). 더 오를 게 없으면 숨긴다. */}
-          {me.bestPower != null ? (
-            <button type="button" onClick={onEquipBest} disabled={pending} className="flex min-w-0 items-center gap-1.5 rounded-lg border border-violet-400/60 bg-violet-950/40 px-2 py-1 text-[11px] font-bold text-violet-200 disabled:opacity-50">
+          {me.bestPower != null || (fresh.picks.length > 0 && fresh.power > total) ? (
+            <button type="button" onClick={() => setBestOpen(true)} disabled={pending} className="flex min-w-0 items-center gap-1.5 rounded-lg border border-violet-400/60 bg-violet-950/40 px-2 py-1 text-[11px] font-bold text-violet-200 disabled:opacity-50">
               추천 장착
-              <span className="font-mono text-violet-100">
-                {man(total)} → <b className="text-violet-300">{man(me.bestPower)}</b>
-              </span>
+              {me.bestPower != null ? (
+                <span className="font-mono text-violet-100">
+                  {man(total)} → <b className="text-violet-300">{man(me.bestPower)}</b>
+                </span>
+              ) : (
+                <span className="text-violet-300">›</span>
+              )}
             </button>
           ) : (
             <span className="text-[10.5px] text-slate-500">지금이 가장 강력한 조합이에요</span>
@@ -760,6 +795,27 @@ function Prep({ d, bgSrc, spriteSrc, bossName, onBack, onPick, onPattern, onEqui
           ))}
         </div>
       </div>
+      {bestOpen ? (() => {
+        const b = bestOverall(me);
+        const curAv = me.avatars.find((x) => x.active);
+        return (
+          <BestEquipSheet
+            from={total}
+            now={me.bestPower != null ? { power: me.bestPower, pieces: b.lo.pieces.map((p) => ({ slot: p.slot, name: p.name, src: p.src, changed: p.key !== curKey(p.slot) })) } : null}
+            nowLabel={b.id && b.id !== curAv?.id ? '가진 아바타로' : undefined}
+            fresh={fresh.picks.length ? { power: fresh.power, changed: fresh.changed, pieces: fresh.picks.map((it) => ({ slot: it.slot, name: it.name, src: it.src, changed: !it.equipped })) } : null}
+            onEquip={() => {
+              setBestOpen(false);
+              onEquipBest();
+            }}
+            onCreate={() => {
+              setBestOpen(false);
+              onFresh();
+            }}
+            onClose={() => setBestOpen(false)}
+          />
+        );
+      })() : null}
       <FloatingBar>
         <SecondaryButton onClick={onPattern}>패턴 안내</SecondaryButton>
         <PrimaryButton onClick={onGo} disabled={pending || total <= 0 || runsLeft <= 0}>
@@ -1605,15 +1661,7 @@ function AvatarSheet({ me, onPick, onClose }: { me: SoloMe; onPick: (id: string)
 
 /** 요구 장비 고르기(탑의 착용 가능 장비 목록과 같은 방식, 11-13 사용자 1안) — 부위 탭 · 가진 것 먼저(장착 중 맨 위) · 못 가진 것은 흐리게. */
 function PoolSheet({ d, slot, onSlot, onEquip, pending, onClose }: { d: SoloDetail; slot: SoloSlot; onSlot: (s: SoloSlot) => void; onEquip: (ueid: string) => void; pending: boolean; onClose: () => void }) {
-  // 장비만(#747) — 아바타 ×2를 ×1로 보고 다시 줄 세운다(표시·정렬만, 실제 공격 전투력은 아바타 포함).
-  const [basis, setBasis] = useGearBasis();
-  const all = (d.me?.requiredItems ?? []).filter((x) => x.slot === slot);
-  const mine =
-    basis === 'raw'
-      ? all
-          .map((x) => (x.mult === 2 ? { ...x, mult: 1, score: x.cp } : x))
-          .sort((a, b) => Number(b.equipped) - Number(a.equipped) || b.score - a.score)
-      : all;
+  const mine = (d.me?.requiredItems ?? []).filter((x) => x.slot === slot);
   const ownedKeys = new Set(mine.map((x) => x.key));
   const missing = d.pool[slot].filter((x) => !ownedKeys.has(x.key));
   return (
@@ -1625,10 +1673,6 @@ function PoolSheet({ d, slot, onSlot, onEquip, pending, onClose }: { d: SoloDeta
               {SLOT_KO[s]} {(d.me?.requiredItems ?? []).filter((x) => x.slot === s).length}/{d.pool[s].length}
             </button>
           ))}
-        </div>
-        <div className="flex items-center justify-between gap-2 px-1 pt-1.5">
-          <span className="text-[11px] font-bold text-slate-400">{basis === 'raw' ? '아바타 효과를 뺀 전투력' : '전투력 순'}</span>
-          <GearBasisToggle basis={basis} onChange={setBasis} />
         </div>
         <div className="mt-1 flex flex-col gap-1.5 p-1">
           {mine.length === 0 ? <p className="py-3 text-center text-[11.5px] text-slate-500">이 부위의 요구 장비가 아직 없어요.</p> : null}

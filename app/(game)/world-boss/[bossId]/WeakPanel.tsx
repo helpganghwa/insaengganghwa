@@ -7,7 +7,9 @@
  * 내 장비(10-11 사용자 T1 — 무한의 탑 '내 장비' 줄 그대로): 부위마다 한 줄(그림 · 이름+강화 · 상태 칩 · 부위 전투력) → '아바타' 줄(만들 때 입은 장비 3칸, 지금 장착과 같으면 보라 빛 + 딱지) → 합.
  * 보너스가 둘이라 칩은 아바타(+50% 보라)·약점(+100% 주황)을 따로 달고, 줄 색은 약점 > 아바타 > 없음. 표기는 전부 +%(둘은 곱이 아니라 더해진다). weakBonus는 보스 특성(치명 약점이면 2.0 = +200%).
  */
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+
+import { BestEquipSheet } from '@/components/BestEquipSheet';
 
 import { WORLD_BOSS_AVATAR_BONUS, WORLD_BOSS_WEAK_BONUS } from '@/lib/game/guild/balance';
 import type { KnownWeak, LoadoutPiece } from '@/lib/game/world-boss/loadout';
@@ -92,6 +94,7 @@ export function WeakPanel({
   mine,
   avatarSrc,
   onEquipBest,
+  onFresh,
 }: {
   weakKnown: KnownWeak[];
   weakTotal: number;
@@ -102,7 +105,10 @@ export function WeakPanel({
   /** 대표 아바타 정면 전신(활성 프로필). 없으면 null → 👤. */
   avatarSrc: string | null;
   onEquipBest: () => void;
+  /** 새 아바타 추천(#747) — 장착하고 아바타 만들기로 */
+  onFresh: () => void;
 }) {
+  const [bestOpen, setBestOpen] = useState(false);
   const rowRef = useWheelToHorizontal(weakKnown.length > 0);
   // 합산 분해 — 기본(장비 3개 전투력 합) · 아바타(+50% 부위의 더해지는 값) · 약점(+100% 부위의 더해지는 값). loadout.power와 같은 식.
   const parts = (() => {
@@ -116,8 +122,27 @@ export function WeakPanel({
     }
     return { base: Math.round(base), av: Math.round(av), weak: Math.round(weak) };
   })();
+  const cur = new Map((mine?.loadout.pieces ?? []).map((p) => [p.slot, p.ueid] as const));
+  const sheetPieces = (ps: LoadoutPiece[]) => ps.map((p) => ({ slot: p.slot, name: p.name, src: p.src, changed: cur.get(p.slot) !== p.ueid }));
   return (
     <section className="mx-3 mt-3 rounded-xl border border-stone-800 bg-stone-900 px-3 py-2.5">
+      {bestOpen && mine ? (
+        <BestEquipSheet
+          from={mine.loadout.power}
+          now={mine.best ? { power: mine.best.power, pieces: sheetPieces(mine.best.pieces) } : null}
+          nowLabel={mine.best?.avatarChange ? '가진 아바타로' : undefined}
+          fresh={mine.fresh ? { power: mine.fresh.power, changed: mine.fresh.changed, pieces: sheetPieces(mine.fresh.pieces) } : null}
+          onEquip={() => {
+            setBestOpen(false);
+            onEquipBest();
+          }}
+          onCreate={() => {
+            setBestOpen(false);
+            onFresh();
+          }}
+          onClose={() => setBestOpen(false)}
+        />
+      ) : null}
       <div className="flex items-baseline justify-between gap-2">
         <b className="text-[13px] text-stone-100">약점</b>
         <span className="text-[11px] text-stone-500">
@@ -145,9 +170,9 @@ export function WeakPanel({
           {/* 내 장비 헤더 — 탑의 '착용 가능 장비 보기 ›' 자리에 추천 장착 링크. 낙관적: 누르면 상위에서 best가 비워져 링크가 바로 사라진다. */}
           <div className="mt-2 flex items-baseline justify-between border-t border-stone-800 pt-2.5 pb-1">
             <span className="text-[11px] font-bold text-stone-500">내 장비</span>
-            {mine.best && (
-              <button type="button" onClick={onEquipBest} className="min-h-8 text-[11px] text-stone-400">
-                {mine.best.avatarChange ? '추천 장비·아바타 장착' : '추천 장비 장착'} <b className="font-bold text-orange-300">{formatCompactKR(mine.best.power)} ›</b>
+            {(mine.best || (mine.fresh && mine.fresh.power > mine.loadout.power)) && (
+              <button type="button" onClick={() => setBestOpen(true)} className="min-h-8 text-[11px] text-stone-400">
+                추천 장착 {mine.best ? <b className="font-bold text-orange-300">{formatCompactKR(mine.best.power)} ›</b> : <b className="font-bold text-orange-300">›</b>}
               </button>
             )}
           </div>

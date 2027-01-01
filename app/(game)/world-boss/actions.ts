@@ -490,15 +490,12 @@ export async function guildEquipBestAction(bossId: string, part: string) {
   }
 }
 
-/** 길드 보스 장비만 추천 장착(12-31, #747) — 아바타 효과를 빼고 그 머리 추천(+100%)까지 넣은 가장 센 장비 3개로. 대표 아바타는 그대로. */
-export async function guildEquipRawBestAction(bossId: string, part: string) {
-  const g = await gate();
-  if ('status' in g) return g;
-  if (!isId(bossId) || typeof part !== 'string' || !isGuildPart(part)) return err('BAD_REQUEST');
+/**
+ * 새 아바타 추천 장착(01-01, #747) — 이 장비로 아바타를 새로 만든다고 보고 가장 센 장비 3개로. 대표 아바타는 그대로(화면이 성공 뒤 아바타 만들기로 보낸다).
+ * 카르나스·여왕·월드보스 공통 — 보스 종류별로 값 매기는 규칙만 다르다.
+ */
+async function equipFresh(g: { u: string; sid: number }, bossId: string, best: Awaited<ReturnType<typeof bestLoadoutOf>>, tag: string) {
   try {
-    const pb = await guildPrepBoss(bossId, g.sid, part);
-    if (pb.bad) return err(pb.bad);
-    const best = await bestLoadoutOf(g.sid, g.u, pb.rec, pb.legacy, GUILD_REC_BONUS, undefined, true);
     if (best && best.ueids.length) {
       await equipItems(g.u, best.ueids.map((id) => BigInt(id)), g.sid);
       after(() => grantEquipmentTitles(g.u, g.sid));
@@ -507,7 +504,59 @@ export async function guildEquipRawBestAction(bossId: string, part: string) {
     return { status: 'success' as const };
   } catch (e) {
     if (e instanceof EquipError) return err(e.code === 'SLOT_TAKEN' ? 'SLOT_TAKEN' : 'UNKNOWN');
-    return fail(e, 'guildEquipRawBest');
+    return fail(e, tag);
+  }
+}
+
+/** 카르나스 — 고른 머리 추천(+100%)까지 넣는다. */
+export async function guildEquipFreshAction(bossId: string, part: string) {
+  const g = await gate();
+  if ('status' in g) return g;
+  if (!isId(bossId) || typeof part !== 'string' || !isGuildPart(part)) return err('BAD_REQUEST');
+  try {
+    const pb = await guildPrepBoss(bossId, g.sid, part);
+    if (pb.bad) return err(pb.bad);
+    return equipFresh(g, bossId, await bestLoadoutOf(g.sid, g.u, pb.rec, pb.legacy, GUILD_REC_BONUS, undefined, { fresh: true }), 'guildEquipFresh');
+  } catch (e) {
+    return fail(e, 'guildEquipFresh');
+  }
+}
+
+/** 여왕(탑 규칙) — 요구 장비만, 아바타 장비 ×2. */
+export async function soloEquipFreshAction(bossId: string) {
+  const g = await gate();
+  if ('status' in g) return g;
+  if (!isId(bossId)) return err('BOSS_NOT_FOUND');
+  try {
+    const [b] = (await db.execute(sql`select server_id, status, pool, (leave_at > now()) as alive from world_bosses where id = ${bossId}::bigint`)) as unknown as {
+      server_id: number; status: string; pool: { weapon: string[]; armor: string[]; accessory: string[] } | null; alive: boolean;
+    }[];
+    if (!b || b.server_id !== g.sid || b.status === 'scheduled') return err('BOSS_NOT_FOUND');
+    if (!b.pool) return err('NOT_SOLO');
+    if (b.status !== 'active' || !b.alive) return err('BOSS_NOT_ACTIVE');
+    const allowed = new Set([...b.pool.weapon, ...b.pool.armor, ...b.pool.accessory]);
+    return equipFresh(g, bossId, await bestLoadoutOf(g.sid, g.u, new Set(), false, 0, { allowed }, { fresh: true }), 'soloEquipFresh');
+  } catch (e) {
+    return fail(e, 'soloEquipFresh');
+  }
+}
+
+/** 월드보스 — 공개된 약점·보스 특성(치명 약점) 기준. */
+export async function equipFreshAction(bossId: string) {
+  const g = await gate();
+  if ('status' in g) return g;
+  if (!isId(bossId)) return err('BOSS_NOT_FOUND');
+  try {
+    const [[b], knownRows] = await Promise.all([
+      db.execute(sql`select server_id, status, traits, avatar_strict, (leave_at > now()) as alive from world_bosses where id = ${bossId}::bigint`) as unknown as Promise<{ server_id: number; status: string; traits: unknown; avatar_strict: boolean; alive: boolean }[]>,
+      knownWeakOf(bossId),
+    ]);
+    if (!b || b.server_id !== g.sid || b.status === 'scheduled') return err('BOSS_NOT_FOUND');
+    if (b.status !== 'active' || !b.alive) return err('BOSS_NOT_ACTIVE');
+    const known = new Set(knownRows.map((w) => w.code));
+    return equipFresh(g, bossId, await bestLoadoutOf(g.sid, g.u, known, !b.avatar_strict, worldBossWeakBonus(parseWorldBossTraits(b.traits)), undefined, { fresh: true }), 'equipFresh');
+  } catch (e) {
+    return fail(e, 'equipFresh');
   }
 }
 

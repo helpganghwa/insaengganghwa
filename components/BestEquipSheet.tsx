@@ -1,0 +1,111 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
+
+import { ModalButton, ModalLayout } from '@/components/ModalLayout';
+import { ModalShell } from '@/components/ModalShell';
+
+/**
+ * 추천 장착 고르기(01-01, #747) — [추천 장착]을 누르면 바로 장착하지 않고 두 가지를 보여 준다.
+ * 위: 지금 아바타로 가장 센 조합([장착]) · 아래: 이 장비로 아바타를 새로 만들면 가장 센 조합([장착하고 아바타 만들기]).
+ * 카르나스·여왕·월드보스 공통. 고르면 팝업은 바로 닫히고 장착은 낙관적으로 먼저 보인다(부모의 optimistic).
+ */
+export type BestEquipPiece = { slot: string; name: string; src: string | null; changed: boolean };
+export type BestEquipOption = { pieces: BestEquipPiece[]; power: number };
+
+const PIX = { imageRendering: 'pixelated' } as const;
+const n = (v: number) => Math.round(v).toLocaleString('ko-KR');
+
+function Icons({ pieces, tone }: { pieces: BestEquipPiece[]; tone: 'amber' | 'sky' }) {
+  return (
+    <div className="mt-2 flex items-center gap-1.5">
+      {pieces.map((p) => (
+        <span
+          key={p.slot}
+          title={p.name}
+          className={`flex h-8 w-8 flex-none items-center justify-center rounded-md border ${
+            p.changed ? (tone === 'amber' ? 'border-amber-400/80 bg-amber-950/60' : 'border-sky-400/80 bg-sky-950/60') : 'border-slate-700 bg-slate-900'
+          }`}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {p.src ? <img src={p.src} alt={p.name} className="h-6 w-6" style={PIX} /> : null}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export function BestEquipSheet({
+  from,
+  now,
+  nowLabel = '지금 아바타로',
+  fresh,
+  onEquip,
+  onCreate,
+  onClose,
+}: {
+  /** 지금 전투력 */
+  from: number;
+  /** 지금 아바타로 가장 센 조합 — null이면 지금이 그 조합 */
+  now: BestEquipOption | null;
+  /** 추천 조합이 대표 아바타까지 바꾸면 '가진 아바타로' */
+  nowLabel?: string;
+  /** 새 아바타로 가장 센 조합 — null이면 보여 주지 않음(후보 장비 없음) */
+  fresh: (BestEquipOption & { changed: boolean }) | null;
+  onEquip: () => void;
+  onCreate: () => void;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  // 아바타 만들기로 바로 넘어갈 수 있게 미리 받아 둔다(누른 뒤 화면 전환 대기를 줄인다).
+  useEffect(() => {
+    if (fresh) router.prefetch('/me/create');
+  }, [fresh, router]);
+  return (
+    <ModalShell onClose={onClose} label="추천 장착">
+      <ModalLayout title="추천 장착" subtitle="이 보스에서 가장 센 장비예요" footer={<ModalButton tone="neutral" onClick={onClose}>닫기</ModalButton>} bodyPad="sm">
+        <div className="flex flex-col gap-2 p-1 text-left">
+          <div className="rounded-xl border border-amber-300/50 bg-amber-950/25 px-3 py-2.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <b className="text-[12px] text-amber-100">{nowLabel}</b>
+              {now ? (
+                <span className="text-[11px] tabular-nums">
+                  <span className="text-slate-500">{n(from)} → </span>
+                  <b className="text-[14px] text-amber-300">{n(now.power)}</b>
+                </span>
+              ) : (
+                <b className="text-[13px] tabular-nums text-amber-200">{n(from)}</b>
+              )}
+            </div>
+            {now ? (
+              <>
+                <Icons pieces={now.pieces} tone="amber" />
+                <button type="button" onClick={onEquip} className="mt-2.5 w-full rounded-lg bg-amber-500 py-2 text-[12px] font-black text-amber-950 active:scale-[.98]">
+                  장착
+                </button>
+              </>
+            ) : (
+              <p className="mt-1.5 text-[11px] text-slate-400">지금이 가장 센 조합이에요</p>
+            )}
+          </div>
+          {fresh ? (
+            <div className="rounded-xl border border-sky-700/70 bg-sky-950/30 px-3 py-2.5">
+              <div className="flex items-baseline justify-between gap-2">
+                <b className="text-[12px] text-sky-100">새 아바타로</b>
+                <span className="text-[11px] tabular-nums">
+                  <span className="text-slate-500">{n(from)} → </span>
+                  <b className="text-[14px] text-sky-200">{n(fresh.power)}</b>
+                </span>
+              </div>
+              <Icons pieces={fresh.pieces} tone="sky" />
+              <button type="button" onClick={onCreate} className="mt-2.5 w-full rounded-lg bg-sky-500 py-2 text-[12px] font-black text-sky-950 active:scale-[.98]">
+                {fresh.changed ? '장착하고 아바타 만들기' : '이 장비로 아바타 만들기'}
+              </button>
+            </div>
+          ) : null}
+        </div>
+      </ModalLayout>
+    </ModalShell>
+  );
+}

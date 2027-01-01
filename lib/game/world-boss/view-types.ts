@@ -140,7 +140,8 @@ export type WorldBossDetail = {
   /** 특성 코드(WORLD_BOSS_TRAITS) → 화면용. 없으면 빈 배열. */
   traits: WorldBossTraitView[];
   /** 내 장착 상태와 제안(장비 3개 + 대표 아바타, 10-12) — 보스가 머무는 중이고 캐릭터가 있을 때만. */
-  mine: { loadout: import('./loadout').Loadout; best: WorldBossBest | null } | null;
+  /** fresh = 새 아바타 추천(01-01, #747) — 이 장비로 아바타를 새로 만들면 가장 센 장비 3개와 그때 전투력(changed = 지금 장착과 다른 칸이 있음). */
+  mine: { loadout: import('./loadout').Loadout; best: WorldBossBest | null; fresh: { power: number; pieces: import('./loadout').LoadoutPiece[]; changed: boolean } | null } | null;
 };
 
 /** 출발한 원정대의 전투 기록 — 재생 화면(WorldBossReplay)이 쓴다. finale은 simulate.ts의 WorldBossFinale과 같은 모양. */

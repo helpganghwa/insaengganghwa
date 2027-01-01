@@ -25,6 +25,7 @@ import { WORLD_BOSS_AVATAR_BONUS, WORLD_BOSS_PARTY_INTRO_MAX, WORLD_BOSS_PARTY_M
 import { profileHref } from '@/lib/game/profile/href';
 import { formatCompactKR } from '@/lib/ui/format-number';
 import type { WorldBossBattle, WorldBossDetail, WorldBossMyParty, WorldBossPartyCard, WorldBossPerson, WorldBossMemberResult } from '@/lib/game/world-boss/view-types';
+import { piecePower } from '@/lib/game/world-boss/weak';
 import { worldBossBgEmberUrl, worldBossBgUrl, worldBossKind } from '@/lib/game/world-boss/bosses';
 import { assetUrl } from '@/lib/asset-versions';
 
@@ -34,6 +35,7 @@ import {
   decideJoinAction,
   departPartyAction,
   equipBestAction,
+  equipFreshAction,
   bossStatusAction,
   getBattleAction,
   kickMemberAction,
@@ -61,6 +63,7 @@ type Patch =
   | { t: 'kick'; userId: string }
   | { t: 'create'; intro: string }
   | { t: 'equipBest' }
+  | { t: 'equipFresh' }
   | { t: 'respondInvite'; partyId: string };
 
 const OPT_PARTY_ID = 'opt-create';
@@ -171,9 +174,36 @@ function applyPatch(s: WorldBossDetail, p: Patch): WorldBossDetail {
         mine: {
           loadout: { ...mine.loadout, pieces, power: best.power, hasAvatar, avatarGear, weakCount: pieces.filter((x) => x.weak).length, avatarCount: pieces.filter((x) => x.av || (s.avatarLegacy && hasAvatar && x.weak)).length },
           best: null,
+          fresh: mine.fresh ? { ...mine.fresh, changed: mine.fresh.pieces.some((x) => !pieces.some((y) => y.ueid === x.ueid)) } : null,
         },
         me: me?.person ? { ...me, person: { ...me.person, combat: me.person.combat + delta, ...face } } : me,
         myParty: mp ? { ...mp, members: mp.members.map((m) => (m.userId === myId ? { ...m, combat: m.combat + delta, ...face } : m)) } : mp,
+        parties: mp && myNick
+          ? s.parties.map((c) => (c.id === mp.partyId ? { ...c, combatSum: c.combatSum + delta, members: c.members.map((m) => (m.nickname === myNick ? { ...m, combat: m.combat + delta } : m)) } : c))
+          : s.parties,
+      };
+    }
+    case 'equipFresh': {
+      // 새 아바타 추천(#747) — 장비만 바뀌고 대표 아바타는 그대로. 아바타 보너스는 지금 대표 아바타 기준으로 다시 센다(서버 loadoutsOf와 같은 식).
+      const mine = s.mine;
+      if (!mine?.fresh?.changed) return s;
+      const lo = mine.loadout;
+      const gear = new Map(lo.avatarGear.map((g) => [g.slot, g.code] as const));
+      const pieces = mine.fresh.pieces.map((x) => ({ ...x, av: lo.hasAvatar && gear.get(x.slot) === x.code }));
+      const power = Math.round(pieces.reduce((a, x) => a + piecePower(x.cp, x.av, lo.hasAvatar, x.weak, s.avatarLegacy, s.weakBonus), 0));
+      const delta = power - lo.power;
+      const myId = me?.userId;
+      const mp = s.myParty;
+      const myNick = me?.person?.nickname ?? mp?.members.find((m) => m.userId === myId)?.nickname;
+      return {
+        ...s,
+        mine: {
+          loadout: { ...lo, pieces, power, avatarGear: lo.avatarGear.map((g) => ({ ...g, on: pieces.some((x) => x.slot === g.slot && x.code === g.code) })), weakCount: pieces.filter((x) => x.weak).length, avatarCount: pieces.filter((x) => x.av || (s.avatarLegacy && lo.hasAvatar && x.weak)).length },
+          best: null,
+          fresh: { ...mine.fresh, changed: false },
+        },
+        me: me?.person ? { ...me, person: { ...me.person, combat: me.person.combat + delta } } : me,
+        myParty: mp ? { ...mp, members: mp.members.map((m) => (m.userId === myId ? { ...m, combat: m.combat + delta } : m)) } : mp,
         parties: mp && myNick
           ? s.parties.map((c) => (c.id === mp.partyId ? { ...c, combatSum: c.combatSum + delta, members: c.members.map((m) => (m.nickname === myNick ? { ...m, combat: m.combat + delta } : m)) } : c))
           : s.parties,
@@ -311,7 +341,7 @@ export function WorldBossDetailView({
   const traitStatus = useMemo(() => (mp ? worldBossPartyTraitStatus(traitCodes, mp.members.map((m) => ({ guild: m.guildName }))) : []), [traitCodes, mp]);
   const partyMult = useMemo(() => (mp ? worldBossPartyTraitMult(traitCodes, mp.members.map((m) => ({ guild: m.guildName }))) : 1), [traitCodes, mp]);
 
-  const run = (fn: () => Promise<ActionRes>, ok?: { title: string; detail?: string }, p?: Patch) =>
+  const run = (fn: () => Promise<ActionRes>, ok?: { title: string; detail?: string }, p?: Patch, then?: () => void) =>
     start(async () => {
       if (p) patch(p);
       const r = await fn().catch(() => ({ status: 'error' as const, message: FAIL }));
@@ -321,6 +351,7 @@ export function WorldBossDetailView({
         return;
       }
       if (ok) showHeaderToast(ok); // 아이콘 없음(💎📦 외 이모지 지양, 10-11 사용자)
+      then?.();
     });
 
   const create = () => {
@@ -455,6 +486,7 @@ export function WorldBossDetailView({
           mine={d.mine}
           // me.person은 참가 전과 모집 중 내 원정대에서 채워진다(낙관 그리기용) — 참가 중이면 내 원정대 명단의 내 항목에서(10-11 사용자: 👤 노출 버그).
           avatarSrc={me?.person?.avatarSrc ?? mp?.members.find((x) => x.userId === me?.userId)?.avatarSrc ?? null}
+          onFresh={() => (d.mine?.fresh?.changed ? run(() => equipFreshAction(d.id), undefined, { t: 'equipFresh' }, () => router.push('/me/create')) : router.push('/me/create'))}
           onEquipBest={() => run(() => equipBestAction(d.id), { title: d.mine?.best?.avatarChange ? '추천 장비를 장착하고 대표 아바타를 바꿨어요' : '추천 장비를 장착했어요' }, { t: 'equipBest' })}
         />
       )}

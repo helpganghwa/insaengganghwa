@@ -258,11 +258,12 @@ export async function getWorldBossDetail(bossId: string, serverId: number, userI
   if (wantMe && userId) peopleIds.add(userId);
   const nameIds = new Set<string>();
   for (const p of partyRows) if (p.status !== 'recruiting') for (const r of rosterOf(p)) if (!peopleIds.has(r.uid)) nameIds.add(r.uid);
-  const [people, names, lo, best] = await Promise.all([
+  const [people, names, lo, best, fresh] = await Promise.all([
     peopleOn(serverId, [...peopleIds], known, avatarLegacy, weakBonus),
     namesOn(serverId, [...nameIds]),
     wantMe && userId ? loadoutsOf(serverId, [userId], known, avatarLegacy, weakBonus) : Promise.resolve(null),
     wantMe && userId ? bestLoadoutOf(serverId, userId, known, avatarLegacy, weakBonus) : Promise.resolve(null),
+    wantMe && userId ? bestLoadoutOf(serverId, userId, known, avatarLegacy, weakBonus, undefined, { fresh: true, always: true }) : Promise.resolve(null),
   ]);
 
   // 원정대 명단(10-10 사용자: 목록에서 누가 있는지 보이게) — 모집 중은 전투력(공개된 약점 기준), 완료는 그 전투의 피해. userId는 내리지 않는다(10-11 결정 ②).
@@ -313,7 +314,9 @@ export async function getWorldBossDetail(bossId: string, serverId: number, userI
     }
     // 내 장착 상태 — 이미 싸웠으면 바꿔도 의미가 없어 읽지 않는다.
     const l = lo?.get(userId);
-    if (l) mine = { loadout: l, best: best && best.power > l.power ? { power: best.power, pieces: best.pieces, avatar: best.avatar, avatarChange: best.avatarId != null, hasAvatar: best.hasAvatar } : null };
+    if (l) mine = { loadout: l, best: best && best.power > l.power ? { power: best.power, pieces: best.pieces, avatar: best.avatar, avatarChange: best.avatarId != null, hasAvatar: best.hasAvatar } : null,
+      fresh: fresh && fresh.pieces.length ? { power: fresh.power, pieces: fresh.pieces, changed: fresh.ueids.length > 0 } : null,
+    };
   }
 
   const total = Number(b.total);

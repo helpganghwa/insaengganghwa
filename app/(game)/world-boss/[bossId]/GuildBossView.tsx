@@ -13,10 +13,10 @@ import { useEffect, useId, useMemo, useRef, useState, useTransition } from 'reac
 
 import { BackFab } from '@/components/BackNav';
 import { type FaceBox, meleeFaceCropStyle } from '@/components/faceCrop';
-import { GearBasisToggle, useGearBasis } from '@/components/GearBasisToggle';
 import { GuildBadge } from '@/components/GuildBadge';
 import { ModalButton, ModalLayout } from '@/components/ModalLayout';
 import { ModalShell } from '@/components/ModalShell';
+import { BestEquipSheet } from '@/components/BestEquipSheet';
 import { useResourceToast } from '@/components/ResourceToast';
 import * as haptic from '@/lib/game/haptic';
 import { sounds } from '@/lib/game/sound';
@@ -28,7 +28,7 @@ import { WEAK_SLOTS, type WeakSlot, avatarBonusOn } from '@/lib/game/world-boss/
 import { assetUrl } from '@/lib/asset-versions';
 import { modalHistory } from '@/lib/ui/modal-history';
 
-import { guildEquipAction, guildEquipBestAction, guildEquipRawBestAction, guildPickAvatarAction, guildStepAction } from '../actions';
+import { guildEquipAction, guildEquipBestAction, guildEquipFreshAction, guildPickAvatarAction, guildStepAction } from '../actions';
 
 // 숫자 — 여왕·불사조 화면과 같은 고정폭 굵은 글씨(12-04: 따로 쓰던 Black Han Sans가 이질감).
 const NUM = { className: 'font-mono font-black tracking-tight' };
@@ -349,16 +349,15 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
     const b = bestOverall(me, rec);
     optimistic(meWith(me, b.picks, b.id, rec), () => guildEquipBestAction(d.id, sel));
   }
-  /** 장비만 추천 장착(#747) — 아바타 효과를 뺀 가장 센 장비로. create면 장착 뒤 아바타 만들기로(아바타는 장착 장비로 만들어진다). */
-  function equipRawBest(create: boolean) {
+  /** 새 아바타 추천(#747) — 장착은 먼저 바꿔 보이고, 서버가 장착을 끝내면 아바타 만들기로(아바타는 그때 장착한 장비로 만들어진다). */
+  function equipFresh() {
     if (!me || !sel) return;
-    const b = bestFor(me.owned, null, rec);
-    const changed = WEAK_SLOTS.some((sl) => b.picks[sl] && !b.picks[sl]!.on);
-    if (!changed) {
-      if (create) router.push('/me/create');
+    const f = freshFor(me.owned, rec);
+    if (!WEAK_SLOTS.some((sl) => f.picks[sl] && !f.picks[sl]!.on)) {
+      router.push('/me/create');
       return;
     }
-    optimistic(meWith(me, b.picks, null, rec), () => guildEquipRawBestAction(d.id, sel), create ? () => router.push('/me/create') : undefined);
+    optimistic(meWith(me, f.picks, null, rec), () => guildEquipFreshAction(d.id, sel), () => router.push('/me/create'));
   }
   function equipOne(ueid: string) {
     if (!me) return;
@@ -433,7 +432,7 @@ export function GuildBossView({ detail, bgSrc, fx, bossName }: { detail: GuildBo
           bgSrc={bgSrc}
           onBack={() => setView('board')}
           onEquipBest={equipBest}
-          onRawBest={equipRawBest}
+          onFresh={equipFresh}
           onSlot={(s) => {
             setGearSlot(s);
             setSheet('gear');
@@ -1020,6 +1019,26 @@ function bestOverall(me: Me, rec: Rec): { id: string | null; picks: Picks; total
   }
   return top!;
 }
+/** 새 아바타 추천(#747) — 이 장비로 아바타를 새로 만든다고 보고(세 부위 모두 아바타 +50%) 부위마다 가장 센 장비. 서버 bestLoadoutOf fresh와 같은 규칙. */
+function freshFor(owned: GuildOwnedPiece[], rec: Rec): { picks: Picks; total: number } {
+  const picks: Picks = {};
+  let total = 0;
+  for (const slot of WEAK_SLOTS) {
+    let best: { p: GuildOwnedPiece; v: number } | null = null;
+    for (const p of owned) {
+      if (p.slot !== slot) continue;
+      const v = guildPiecePower(p.cp, true, true, rec.has(p.code), rec.legacy);
+      if (!best || v > best.v || (v === best.v && p.on && !best.p.on)) best = { p, v };
+    }
+    if (best) {
+      picks[slot] = best.p;
+      total += best.v;
+    }
+  }
+  return { picks, total: Math.round(total) };
+}
+/** 추천 장착 팝업의 장비 칸 — 지금 장착과 다른 칸은 changed. */
+const sheetPieces = (picks: Picks, cur: Picks) => WEAK_SLOTS.flatMap((sl) => (picks[sl] ? [{ slot: sl, name: picks[sl]!.name, src: picks[sl]!.src, changed: picks[sl]!.ueid !== cur[sl]?.ueid }] : []));
 /** 장착·아바타가 바뀐 뒤의 내 정보(낙관적) — 장착 표시·전투력·추천 장착 미리 보기까지 다시 맞춘다. */
 function meWith(me: Me, picks: Picks, avatarId: string | null, rec: Rec): Me {
   const avatars = avatarId ? me.avatars.map((a) => ({ ...a, active: a.id === avatarId })) : me.avatars;
@@ -1038,121 +1057,12 @@ function meWith(me: Me, picks: Picks, avatarId: string | null, rec: Rec): Me {
   return { ...next, bestPower: best.total > power ? best.total : null };
 }
 
-/** 장비만 기준의 아래 칸(#747) — 아바타 효과를 뺀 가장 센 장비 카드: 바뀌는 부위·만들면 오르는 전투력·[장착만]/[장착하고 아바타 만들기]. */
-function RawBestBlock({ me, rec, picks, power, onEquip, onCreate }: { me: Me; rec: Rec; picks: Picks; power: number; onEquip: () => void; onCreate: () => void }) {
-  const best = bestFor(me.owned, null, rec);
-  const changes = WEAK_SLOTS.filter((sl) => best.picks[sl] && best.picks[sl]!.ueid !== picks[sl]?.ueid);
-  // 이 장비로 아바타를 만들면 세 부위 모두 아바타 효과가 붙는다(만든 아바타의 스냅샷 = 지금 장착).
-  const allKeys = Object.fromEntries(WEAK_SLOTS.flatMap((sl) => (best.picks[sl] ? [[sl, best.picks[sl]!.code]] : []))) as AvKeys;
-  const withAv = Math.round(WEAK_SLOTS.reduce((a, sl) => a + (best.picks[sl] ? scoreOf(best.picks[sl]!, allKeys, rec) : 0), 0));
-  return (
-    <>
-      <div className="flex items-center justify-between gap-2 py-2 text-[12px] tabular-nums">
-        <span className="text-[10.5px] text-slate-500">아바타 효과를 뺀 숫자예요</span>
-        <span className="flex-none pl-2 text-slate-400">
-          장비만 <b className="text-[14px] text-amber-100">{n(power)}</b>
-        </span>
-      </div>
-      {WEAK_SLOTS.some((sl) => best.picks[sl]) ? (
-        <div className="mb-2 rounded-xl border border-sky-800/70 bg-sky-950/25 px-2.5 py-2">
-          <div className="flex items-baseline justify-between">
-            <b className="text-[11.5px] text-sky-100">아바타 빼고 최고 장비</b>
-            <span className="text-[10px] text-slate-500">이 머리 기준</span>
-          </div>
-          <div className="mt-1.5 flex items-center gap-1.5">
-            {WEAK_SLOTS.map((sl) => {
-              const p = best.picks[sl];
-              if (!p) return null;
-              return (
-                <span key={sl} title={p.name} className={`flex h-8 w-8 flex-none items-center justify-center rounded-md border ${changes.includes(sl) ? 'border-sky-400/80 bg-sky-950/60' : 'border-slate-700 bg-slate-900'}`}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {p.src ? <img src={p.src} alt={p.name} className="h-6 w-6" style={PIX} /> : null}
-                </span>
-              );
-            })}
-            <span className="ml-auto text-right leading-tight tabular-nums">
-              <b className="block text-[13px] text-sky-100">{n(best.total)}</b>
-              {changes.length ? <span className="text-[10px] text-slate-500">지금 {n(power)}</span> : null}
-            </span>
-          </div>
-          {changes.length ? (
-            <p className="mt-1.5 text-[10.5px] leading-snug text-slate-400">
-              바뀌는 장비:{' '}
-              {changes.map((sl, i) => (
-                <span key={sl}>
-                  {i ? ' · ' : ''}
-                  {SLOT_KO[sl]} <span className="text-slate-200">{picks[sl] ? `${picks[sl]!.name} → ` : ''}{best.picks[sl]!.name}</span>
-                </span>
-              ))}
-            </p>
-          ) : (
-            <p className="mt-1.5 text-[10.5px] leading-snug text-slate-400">지금 장착이 아바타 빼고 가장 센 장비예요.</p>
-          )}
-          <p className="text-[10.5px] leading-snug text-slate-400">
-            이 장비로 아바타를 만들면 <b className="whitespace-nowrap text-amber-200">{n(withAv)}</b>까지 올라요.
-          </p>
-          <div className="mt-2 flex gap-1.5">
-            {changes.length ? (
-              <button type="button" onClick={onEquip} className="flex-1 rounded-lg border border-slate-600 bg-slate-800 py-1.5 text-[11px] font-black text-slate-100">
-                장착만
-              </button>
-            ) : null}
-            <button type="button" onClick={onCreate} className="flex-[1.6] rounded-lg bg-sky-500 py-1.5 text-[11px] font-black text-sky-950">
-              {changes.length ? '장착하고 아바타 만들기' : '이 장비로 아바타 만들기'}
-            </button>
-          </div>
-        </div>
-      ) : null}
-    </>
-  );
-}
-
-/** 장착하고 아바타 만들기 확인(#747) — 장착이 바뀌니 바뀌는 부위를 보여 주고 한 번 묻는다. 바뀔 게 없으면 바로 이동 안내만. */
-function RawAvatarConfirm({ me, rec, picks, onClose, onOk }: { me: Me; rec: Rec; picks: Picks; onClose: () => void; onOk: () => void }) {
-  const best = bestFor(me.owned, null, rec);
-  const changes = WEAK_SLOTS.filter((sl) => best.picks[sl] && best.picks[sl]!.ueid !== picks[sl]?.ueid);
-  return (
-    <ModalShell onClose={onClose} label="아바타 만들기">
-      <ModalLayout
-        title={changes.length ? '장비를 바꾸고 아바타 만들기로 갈까요?' : '아바타 만들기로 갈까요?'}
-        subtitle="아바타는 지금 장착한 장비로 만들어져요"
-        footer={
-          <>
-            <ModalButton tone="neutral" onClick={onClose}>
-              취소
-            </ModalButton>
-            <ModalButton onClick={onOk}>{changes.length ? '바꾸고 이동' : '이동'}</ModalButton>
-          </>
-        }
-      >
-        <div className="text-left">
-          {WEAK_SLOTS.map((sl) => {
-            const b = best.picks[sl];
-            const ch = changes.includes(sl);
-            return (
-              <div key={sl} className="flex items-center gap-2 py-1">
-                <span className="w-[38px] flex-none text-[10.5px] text-slate-400">{SLOT_KO[sl]}</span>
-                <span className={`min-w-0 flex-1 truncate text-[11.5px] ${ch ? 'font-bold text-sky-100' : 'text-slate-400'}`}>
-                  {ch ? `${picks[sl] ? `${picks[sl]!.name} → ` : ''}${b!.name}` : `${picks[sl]?.name ?? '장착 없음'} 그대로`}
-                </span>
-              </div>
-            );
-          })}
-          <p className="mt-2 text-[10.5px] leading-snug text-slate-500">지금 대표 아바타는 그대로예요. 새 아바타는 만들고 나서 고를 수 있어요.</p>
-        </div>
-      </ModalLayout>
-    </ModalShell>
-  );
-}
-
 /** 장비 고르기(여왕 요구 장비 목록과 같은 모양) — 부위 탭 · 장착 중 맨 위 · 나머지는 이 아바타 기준 센 순. */
 function GearSheet({ me, rec, slot, onSlot, onEquip, onClose }: { me: Me; rec: Rec; slot: WeakSlot; onSlot: (s: WeakSlot) => void; onEquip: (ueid: string) => void; onClose: () => void }) {
-  const [basis, setBasis] = useGearBasis();
-  const realKeys = me.avatars.find((a) => a.active)?.keys ?? null;
-  const keys = basis === 'raw' ? null : realKeys; // 장비만(#747) — 아바타 효과를 뺀 값·순서
+  const keys = me.avatars.find((a) => a.active)?.keys ?? null;
   const rows = me.owned
     .filter((x) => x.slot === slot)
-    .map((p) => ({ p, v: Math.round(scoreOf(p, keys, rec)), av: avOf(keys, slot, p.code, rec), rc: rec.has(p.code), off: basis === 'raw' && avOf(realKeys, slot, p.code, rec) }))
+    .map((p) => ({ p, v: Math.round(scoreOf(p, keys, rec)), av: avOf(keys, slot, p.code, rec), rc: rec.has(p.code) }))
     .sort((a, b) => Number(b.p.on) - Number(a.p.on) || b.v - a.v);
   return (
     <ModalShell onClose={onClose} label="장비">
@@ -1164,14 +1074,9 @@ function GearSheet({ me, rec, slot, onSlot, onEquip, onClose }: { me: Me; rec: R
             </button>
           ))}
         </div>
-        <div className="flex items-center justify-between gap-2 px-1 pt-1.5">
-          <span className="text-[11px] font-bold text-slate-400">전투력 순</span>
-          <GearBasisToggle basis={basis} onChange={setBasis} />
-        </div>
-        {basis === 'raw' ? <p className="px-1 pt-1 text-[10.5px] leading-snug text-slate-400">아바타 효과를 뺀 장비 전투력이에요.</p> : null}
         <div className="mt-1 flex flex-col gap-1.5 p-1">
           {rows.length === 0 ? <p className="py-3 text-center text-[11.5px] text-slate-500">이 부위 장비가 아직 없어요.</p> : null}
-          {rows.map(({ p, v, av, rc, off }) => (
+          {rows.map(({ p, v, av, rc }) => (
             <div key={p.ueid} className={`flex items-center gap-2 rounded-xl border px-2 py-1.5 ${p.on ? 'border-amber-300 bg-amber-950/30' : 'border-slate-800 bg-slate-950'}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {p.src ? <img src={p.src} alt="" className="h-9 w-9 flex-none rounded-md bg-slate-900" style={PIX} /> : <span className="h-9 w-9" />}
@@ -1184,7 +1089,7 @@ function GearSheet({ me, rec, slot, onSlot, onEquip, onClose }: { me: Me; rec: R
               </span>
               <span className="flex-none text-right leading-tight">
                 <b className={`block text-[13px] tabular-nums ${rc ? 'text-teal-200' : av ? 'text-amber-300' : 'text-slate-100'}`}>{n(v)}</b>
-                {rc || av ? <span className={`text-[9.5px] font-bold ${rc ? 'text-teal-300' : 'text-amber-300/90'}`}>{rc && av ? '추천·아바타' : rc ? '추천 +100%' : '아바타 +50%'}</span> : off ? <span className="text-[9.5px] font-bold text-slate-500">아바타 빼고</span> : null}
+                {rc || av ? <span className={`text-[9.5px] font-bold ${rc ? 'text-teal-300' : 'text-amber-300/90'}`}>{rc && av ? '추천·아바타' : rc ? '추천 +100%' : '아바타 +50%'}</span> : null}
               </span>
               {p.on ? (
                 <span className="w-[52px] flex-none text-center text-[10.5px] font-black text-amber-200">장착 중</span>
@@ -1244,15 +1149,11 @@ function AvatarSheet({ me, rec, onPick, onClose }: { me: Me; rec: Rec; onPick: (
 
 const SLOT_KO: Record<string, string> = { weapon: '무기', armor: '방어구', accessory: '장신구' };
 
-function Prep({ d, me, part, bgSrc, onBack, onEquipBest, onRawBest, onSlot, onAvatar, onParts, onGo }: {
-  d: GuildBossDetail; me: Me; part: GuildPart; bgSrc: string; onBack: () => void; onEquipBest: () => void; onRawBest: (create: boolean) => void; onSlot: (s: WeakSlot) => void; onAvatar: () => void; onParts: () => void; onGo: () => void;
+function Prep({ d, me, part, bgSrc, onBack, onEquipBest, onFresh, onSlot, onAvatar, onParts, onGo }: {
+  d: GuildBossDetail; me: Me; part: GuildPart; bgSrc: string; onBack: () => void; onEquipBest: () => void; onFresh: () => void; onSlot: (s: WeakSlot) => void; onAvatar: () => void; onParts: () => void; onGo: () => void;
 }) {
   const cur = me.avatars.find((a) => a.active) ?? null;
-  const [basis, setBasis] = useGearBasis();
-  const raw = basis === 'raw';
-  // 장비만(#747) = 아바타 효과를 뺀 값으로 보여 준다(keys 없음과 같은 계산). 실제 출발 전투력은 서버가 아바타 효과를 넣어 정한다.
-  const keys = raw ? null : (cur?.keys ?? null);
-  const [confirmAv, setConfirmAv] = useState(false);
+  const keys = cur?.keys ?? null;
   const v = d.parts.find((x) => x.part === part)!;
   const rec = recSetOf(v, d.avatarLegacy);
   // 전투력은 이 머리 기준(추천 장비 +100%)으로 화면에서 다시 센다 — 서버가 첫 타 때 같은 식(guildPowerOf)으로 정한다.
@@ -1260,6 +1161,9 @@ function Prep({ d, me, part, bgSrc, onBack, onEquipBest, onRawBest, onSlot, onAv
   const power = Math.round(WEAK_SLOTS.reduce((a, sl) => a + (picks[sl] ? scoreOf(picks[sl]!, keys, rec) : 0), 0));
   const best = bestOverall(me, rec);
   const bestPower = best.total > power ? best.total : null;
+  const fresh = freshFor(me.owned, rec);
+  const freshOk = WEAK_SLOTS.some((sl) => fresh.picks[sl]);
+  const [bestOpen, setBestOpen] = useState(false);
   const ownedCodes = new Set(me.owned.map((x) => x.code));
   return (
     <>
@@ -1308,10 +1212,7 @@ function Prep({ d, me, part, bgSrc, onBack, onEquipBest, onRawBest, onSlot, onAv
             </div>
           ))}
         </div>
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <span className="text-[11.5px] font-bold text-slate-300">내 장비 <span className="font-normal text-slate-500">· 눌러서 바꾸기</span></span>
-          <GearBasisToggle basis={basis} onChange={setBasis} />
-        </div>
+        <div className="mb-1 text-[11.5px] font-bold text-slate-300">내 장비 <span className="font-normal text-slate-500">· 눌러서 바꾸기</span></div>
         {WEAK_SLOTS.map((slot) => {
           const own = picks[slot];
           const pc = own ? { ...own, av: avOf(keys, slot, own.code, rec), rc: rec.has(own.code) } : undefined;
@@ -1353,16 +1254,17 @@ function Prep({ d, me, part, bgSrc, onBack, onEquipBest, onRawBest, onSlot, onAv
             <span className="ml-auto font-bold text-amber-200">변경 ›</span>
           </button>
         ) : null}
-        {raw ? (
-          <RawBestBlock me={me} rec={rec} picks={picks} power={power} onEquip={() => onRawBest(false)} onCreate={() => setConfirmAv(true)} />
-        ) : (
         <div className="flex items-center justify-between gap-2 py-2 text-[12px] tabular-nums">
-          {bestPower != null ? (
-            <button type="button" onClick={onEquipBest} className="flex min-w-0 items-center gap-1.5 rounded-lg border border-amber-300/60 bg-amber-950/30 px-2 py-1 text-[11px] font-bold text-amber-100 disabled:opacity-50">
+          {bestPower != null || (freshOk && fresh.total > power) ? (
+            <button type="button" onClick={() => setBestOpen(true)} className="flex min-w-0 items-center gap-1.5 rounded-lg border border-amber-300/60 bg-amber-950/30 px-2 py-1 text-[11px] font-bold text-amber-100 disabled:opacity-50">
               추천 장착
-              <span className="font-mono text-amber-50">
-                {man(power)} → <b className="text-amber-300">{man(bestPower)}</b>
-              </span>
+              {bestPower != null ? (
+                <span className="font-mono text-amber-50">
+                  {man(power)} → <b className="text-amber-300">{man(bestPower)}</b>
+                </span>
+              ) : (
+                <span className="text-amber-300">›</span>
+              )}
             </button>
           ) : (
             <span className="text-[10.5px] text-slate-500">지금이 가장 강력한 조합이에요</span>
@@ -1371,18 +1273,22 @@ function Prep({ d, me, part, bgSrc, onBack, onEquipBest, onRawBest, onSlot, onAv
             전투력 <b className="text-[14px] text-amber-100">{n(power)}</b>
           </span>
         </div>
-        )}
       </div>
-      {confirmAv ? (
-        <RawAvatarConfirm
-          me={me}
-          rec={rec}
-          picks={picks}
-          onClose={() => setConfirmAv(false)}
-          onOk={() => {
-            setConfirmAv(false);
-            onRawBest(true);
+      {bestOpen ? (
+        <BestEquipSheet
+          from={power}
+          now={bestPower != null ? { power: bestPower, pieces: sheetPieces(best.picks, picks) } : null}
+          nowLabel={best.id && best.id !== cur?.id ? '가진 아바타로' : undefined}
+          fresh={freshOk ? { power: fresh.total, pieces: sheetPieces(fresh.picks, picks), changed: WEAK_SLOTS.some((sl) => fresh.picks[sl] && !fresh.picks[sl]!.on) } : null}
+          onEquip={() => {
+            setBestOpen(false);
+            onEquipBest();
           }}
+          onCreate={() => {
+            setBestOpen(false);
+            onFresh();
+          }}
+          onClose={() => setBestOpen(false)}
         />
       ) : null}
       <FloatingBar>
