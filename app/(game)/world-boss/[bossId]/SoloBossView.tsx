@@ -797,7 +797,6 @@ function Prep({ d, bgSrc, spriteSrc, bossName, onBack, onPick, onPattern, onEqui
       </div>
       {bestOpen ? (() => {
         const b = bestOverall(me);
-        const curAv = me.avatars.find((x) => x.active);
         return (
           <BestEquipSheet
             from={total}
