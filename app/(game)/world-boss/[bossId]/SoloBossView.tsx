@@ -1621,7 +1621,7 @@ function AvatarSheet({ me, onPick, onClose }: { me: SoloMe; onPick: (id: string)
     .sort((x, y) => Number(y.a.active) - Number(x.a.active) || y.lo.total - x.lo.total);
   return (
     <ModalShell onClose={onClose} label="출전 아바타">
-      <ModalLayout title="출전 아바타" subtitle="이 보스에만 나가요 · 고르면 맞는 장비로 함께 바꿔요" bodyPad="sm" maxBodyClass="max-h-[56vh]" footer={<ModalButton tone="neutral" onClick={onClose}>닫기</ModalButton>}>
+      <ModalLayout title="출전 아바타" subtitle="이 보스에만 적용돼요 · 고르면 맞는 장비로 함께 바꿔요" bodyPad="sm" maxBodyClass="max-h-[56vh]" footer={<ModalButton tone="neutral" onClick={onClose}>닫기</ModalButton>}>
         <div className="flex flex-col gap-1.5">
           {rows.map(({ a, lo }) => (
             <button key={a.id} type="button" onClick={() => onPick(a.id)} className={`flex h-[56px] w-full items-center gap-2.5 rounded-xl border px-2.5 text-left ${a.active ? 'border-violet-400 bg-violet-500/10' : 'border-slate-800'}`}>
