@@ -262,8 +262,8 @@ export async function getWorldBossDetail(bossId: string, serverId: number, userI
     peopleOn(serverId, [...peopleIds], known, avatarLegacy, weakBonus),
     namesOn(serverId, [...nameIds]),
     wantMe && userId ? loadoutsOf(serverId, [userId], known, avatarLegacy, weakBonus) : Promise.resolve(null),
-    wantMe && userId ? bestLoadoutOf(serverId, userId, known, avatarLegacy, weakBonus) : Promise.resolve(null),
-    wantMe && userId ? bestLoadoutOf(serverId, userId, known, avatarLegacy, weakBonus, undefined, { fresh: true, always: true }) : Promise.resolve(null),
+    wantMe && userId ? bestLoadoutOf(serverId, userId, known, avatarLegacy, weakBonus, undefined, { kind: 'party' }) : Promise.resolve(null),
+    wantMe && userId ? bestLoadoutOf(serverId, userId, known, avatarLegacy, weakBonus, undefined, { fresh: true, always: true, kind: 'party' }) : Promise.resolve(null),
   ]);
 
   // 원정대 명단(10-10 사용자: 목록에서 누가 있는지 보이게) — 모집 중은 전투력(공개된 약점 기준), 완료는 그 전투의 피해. userId는 내리지 않는다(10-11 결정 ②).

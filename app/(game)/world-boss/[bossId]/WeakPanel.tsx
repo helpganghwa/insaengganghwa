@@ -3,7 +3,7 @@
 /**
  * 약점 패널(docs/WORLD-BOSS.md §3) — 이 보스에서 맞혀서 공개된 약점(묶음은 보스 하나에 하나, 10-11)과 내 장착 상태. 누가 밝혔는지는 보이지 않는다(10-10 사용자).
  * 공개 전 약점은 아무도 모른다. "추천 장비 장착"(10-11 사용자: 약점이 없을 때도 아바타 보너스로 추천하므로 '약점에 맞춰'가 아니다)은 공개된 약점과 아바타 보너스까지 계산한 가장 좋은 조합으로 바꾼다.
- * 보유 아바타 전부가 후보라 대표 아바타까지 함께 바뀔 수 있다(10-12, 탑 자동 장착과 같은 규칙) — 그때는 링크가 '추천 장비·아바타 장착'.
+ * 보유 아바타 전부가 후보라 출전 아바타까지 함께 바뀔 수 있다(10-12, 탑 자동 장착과 같은 규칙, 대표 아바타는 그대로 #748).
  * 내 장비(10-11 사용자 T1 — 무한의 탑 '내 장비' 줄 그대로): 부위마다 한 줄(그림 · 이름+강화 · 상태 칩 · 부위 전투력) → '아바타' 줄(만들 때 입은 장비 3칸, 지금 장착과 같으면 보라 빛 + 딱지) → 합.
  * 보너스가 둘이라 칩은 아바타(+50% 보라)·약점(+100% 주황)을 따로 달고, 줄 색은 약점 > 아바타 > 없음. 표기는 전부 +%(둘은 곱이 아니라 더해진다). weakBonus는 보스 특성(치명 약점이면 2.0 = +200%).
  */
@@ -102,7 +102,7 @@ export function WeakPanel({
   /** 옛 아바타 규칙으로 소환된 보스(약점 장비로 갈아입어도 아바타 보너스 유지). */
   avatarLegacy: boolean;
   mine: WorldBossDetail['mine'];
-  /** 대표 아바타 정면 전신(활성 프로필). 없으면 null → 👤. */
+  /** 원정대 보스 출전 아바타 정면 전신(#748, 없으면 대표). 없으면 null → 👤. */
   avatarSrc: string | null;
   onEquipBest: () => void;
   /** 새 아바타 추천(#747) — 장착하고 아바타 만들기로 */
@@ -180,7 +180,7 @@ export function WeakPanel({
           ))}
           {/* 아바타 줄 — 탑과 같이: '아바타' · 작은 전신 · 만들 때 입은 장비 3칸(지금 장착과 같으면 보라 빛 + 딱지, 아니면 흐리게). */}
           <div className="flex items-center gap-2 py-1.5 text-[12px]">
-            <span className="flex-none text-stone-400">아바타</span>
+            <span className="flex-none text-stone-400">출전 아바타</span>
             {avatarSrc ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={avatarSrc} alt="" decoding="async" draggable={false} className="h-8 w-auto" style={PIX} />
@@ -205,7 +205,7 @@ export function WeakPanel({
             ) : (
               <span className="text-[10.5px] text-stone-500">만들 때 입은 장비 없음</span>
             )}
-            <span className="ml-auto text-[10.5px] text-stone-500">{mine.loadout.hasAvatar ? `${avatarLegacy ? '같은 장비·약점 장비면' : '같은 장비면'} ${pct(WORLD_BOSS_AVATAR_BONUS)}` : `대표 아바타를 만들면 ${pct(WORLD_BOSS_AVATAR_BONUS)}`}</span>
+            <span className="ml-auto text-[10.5px] text-stone-500">{mine.loadout.hasAvatar ? `${avatarLegacy ? '같은 장비·약점 장비면' : '같은 장비면'} ${pct(WORLD_BOSS_AVATAR_BONUS)}` : `아바타를 만들면 ${pct(WORLD_BOSS_AVATAR_BONUS)}`}</span>
           </div>
           {/* 합 — 부위 전투력을 그대로 더한 값 = 월드보스에서 싸우는 전투력(공개된 약점 기준). */}
           <div className="mt-1 flex items-baseline justify-between border-t border-dashed border-stone-700 pt-2">

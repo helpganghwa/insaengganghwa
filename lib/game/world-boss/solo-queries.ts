@@ -12,6 +12,7 @@ import { parseFaceBox } from '@/components/faceCrop';
 import { avatarKeysOf, pickBestLoadoutBy, type BestAvatar } from './best-loadout';
 import { SOLO_FREE_RUNS_PER_DAY, SOLO_TOP_SHOWN, type SoloHit, type SoloPower, type SoloSlot } from './solo';
 import type { SoloDetail } from './solo-types';
+import { sortieProfileSql } from './sortie';
 
 const SLOTS: SoloSlot[] = ['weapon', 'armor', 'accessory'];
 const iso = (v: Date | string) => new Date(v).toISOString();
@@ -68,7 +69,7 @@ export async function getSoloBossDetail(bossId: string, serverId: number, userId
                    where z.server_id = ${serverId} and z.zone_id = ${b.zone_id} and u.user_id = ${userId}::uuid and u.kst_date = ${day}::date and u.created_at >= c.created_at) as paid_used,
                  (select coalesce(sum(count), 0)::int from point_extra_buys where user_id = ${userId}::uuid and server_id = ${serverId} and kst_date = ${day}::date and item = 'wb_retry' and slot = ${b.zone_id}) as bought,
                  (select json_build_object('south', up.rotations->>'south', 'snap', up.equipment_snapshot, 'isDefault', coalesce((up.options->>'isDefault')::boolean, false))
-                    from user_profiles up where up.id = c.active_profile_id) as avatar,
+                    from user_profiles up where up.id = ${sortieProfileSql('solo')}) as avatar,
                  coalesce((select json_agg(e) from (
                     select ci.code as key, ci.name, ci.slot::text as slot, ue.enhance_level as level, ue.transcend_level as transcend
                       from user_equipment ue join catalog_items ci on ci.id = ue.catalog_item_id
@@ -78,7 +79,7 @@ export async function getSoloBossDetail(bossId: string, serverId: number, userId
                       from user_equipment ue join catalog_items ci on ci.id = ue.catalog_item_id
                      where ue.user_id = c.user_id and ue.server_id = c.server_id and ci.active) o), '[]'::json) as owned,
                  coalesce((select json_agg(a) from (
-                    select up.id::text as id, up.rotations->>'south' as south, up.equipment_snapshot as snap, coalesce((up.options->>'isDefault')::boolean, false) as is_default, (up.id = c.active_profile_id) as active
+                    select up.id::text as id, up.rotations->>'south' as south, up.equipment_snapshot as snap, coalesce((up.options->>'isDefault')::boolean, false) as is_default, (up.id = ${sortieProfileSql('solo')}) as active, (up.id = c.active_profile_id) as rep
                       from user_profiles up where up.user_id = c.user_id and up.server_id = c.server_id) a), '[]'::json) as avatars
             from characters c
            where c.user_id = ${userId}::uuid and c.server_id = ${serverId}`) as unknown as Promise<
@@ -89,7 +90,7 @@ export async function getSoloBossDetail(bossId: string, serverId: number, userId
             avatar: { south: string | null; snap: unknown; isDefault: boolean } | null;
             eq: { key: string; name: string; slot: SoloSlot; level: number; transcend: number }[];
             owned: { ueid: string; key: string; name: string; slot: SoloSlot; level: number; transcend: number; on: boolean }[];
-            avatars: { id: string; south: string | null; snap: unknown; is_default: boolean; active: boolean }[];
+            avatars: { id: string; south: string | null; snap: unknown; is_default: boolean; active: boolean; rep: boolean }[];
           }[]
         >)
       : Promise.resolve(null),
@@ -163,7 +164,7 @@ export async function getSoloBossDetail(bossId: string, serverId: number, userId
       hasAvatar: !!keys,
       ownedRequired: [...allowed].filter((k) => owned.has(k)).length,
       requiredItems: ownedRequired,
-      avatars: m.avatars.map((a) => ({ id: a.id, south: a.south, isDefault: !!a.is_default, active: !!a.active, keys: !a.is_default ? avatarKeysOf(a.snap) : null })),
+      avatars: m.avatars.map((a) => ({ id: a.id, south: a.south, isDefault: !!a.is_default, active: !!a.active, rep: !!a.rep, keys: !a.is_default ? avatarKeysOf(a.snap) : null })),
       bestPower: plan.changed && Math.round(plan.power) > Math.round(power.weapon + power.armor + power.accessory) ? Math.round(plan.power) : null,
     };
   }

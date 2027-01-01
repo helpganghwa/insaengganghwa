@@ -18,6 +18,7 @@ import { WorldBossError } from './errors';
 import { simulateWorldBoss, type WorldBossFinale, type WorldBossItem, type WorldBossUnit } from './simulate';
 import type { WeakSlot } from './weak';
 import { ensureBossWeak } from './weak-server';
+import { sortieProfileSql } from './sortie';
 
 /**
  * 원정대(docs/WORLD-BOSS.md §2·§3·§4) — 만들기·참가 신청·수락/거절·나가기·출발.
@@ -353,13 +354,13 @@ export async function departParty(input: { leaderUserId: string; serverId: numbe
     const b = bossLocked[0];
     if (!b || b.status !== 'active' || !b.alive) throw new WorldBossError('BOSS_NOT_ACTIVE'); // DB 시계로 판정(정산과 같은 시계)
 
-    // 참가자(참가 순) + 닉네임·길드 + 대표 아바타(만들 때 입은 장비) — 전투력 규칙은 docs/WORLD-BOSS.md §3.
+    // 참가자(참가 순) + 닉네임·길드 + 원정대 보스 출전 아바타(만들 때 입은 장비, #748 — 없으면 대표) — 전투력 규칙은 docs/WORLD-BOSS.md §3.
     const members = (await tx.execute(sql`
       select m.user_id::text as uid, c.nickname, gm.guild_id::text as gid, g.name as gname,
              up.equipment_snapshot as snap, coalesce((up.options->>'isDefault')::boolean, false) as is_default
         from world_boss_party_members m
         join characters c on c.user_id = m.user_id and c.server_id = m.server_id
-        left join user_profiles up on up.id = c.active_profile_id
+        left join user_profiles up on up.id = ${sortieProfileSql('party')}
         left join guild_members gm on gm.user_id = m.user_id and gm.server_id = m.server_id
         left join guilds g on g.id = gm.guild_id
        where m.party_id = ${party.id}::bigint order by m.joined_at, m.user_id`)) as unknown as {

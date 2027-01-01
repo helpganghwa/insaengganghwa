@@ -16,6 +16,7 @@ import { WorldBossError, type WorldBossErrorCode } from '@/lib/game/world-boss/e
 import { cancelInvite, cancelJoinRequest, createParty, decideJoin, departParty, inviteToParty, kickMember, leaveParty, requestJoin, respondInvite } from '@/lib/game/world-boss/party';
 import { getWorldBossBattle, getWorldBossDepartedMore, getWorldBossInvitable, getWorldBossStatus } from '@/lib/game/world-boss/queries';
 import { bestLoadoutOf, knownWeakOf, soloLoadoutForAvatar } from '@/lib/game/world-boss/loadout';
+import { setSortieAvatar } from '@/lib/game/world-boss/sortie';
 import { runSolo } from '@/lib/game/world-boss/solo-server';
 import { guildStep } from '@/lib/game/world-boss/guild-server';
 import { worldBossIsGuild } from '@/lib/game/world-boss/bosses';
@@ -24,7 +25,6 @@ import { getSoloReplay } from '@/lib/game/world-boss/solo-queries';
 import { WORLD_BOSS_PARTY_MAX, parseWorldBossTraits, worldBossWeakBonus } from '@/lib/game/guild/balance';
 import { EquipError, equipItems } from '@/lib/game/equipment/equip';
 import { grantEquipmentTitles } from '@/lib/game/titles/equipment-titles';
-import { activateProfile } from '@/lib/game/profile/active';
 import { db } from '@/lib/db/client';
 import { sql } from 'drizzle-orm';
 
@@ -211,8 +211,8 @@ export async function getBattleAction(partyId: string) {
 }
 
 /**
- * 추천 장비 장착 — 가진 장비와 보유 아바타 전부를 후보로, 공개된 약점과 아바타 보너스까지 계산한 가장 좋은 조합(장비 3개 + 대표 아바타)으로 한 번에
- * (docs/WORLD-BOSS.md §3, 무한의 탑 자동 장착과 같은 규칙, 10-12). 장착·대표 아바타는 게임 전체에 적용된다. 판정은 서버가 다시 계산하므로 클라가 보낸 값은 없다.
+ * 추천 장비 장착 — 가진 장비와 보유 아바타 전부를 후보로, 공개된 약점과 아바타 보너스까지 계산한 가장 좋은 조합(장비 3개 + 원정대 보스 출전 아바타)으로 한 번에
+ * (docs/WORLD-BOSS.md §3, 무한의 탑 자동 장착과 같은 규칙, 10-12). 장착은 게임 전체에 적용되고, 아바타는 이 보스 종류의 출전 아바타만 바뀐다(대표 아바타는 그대로, #748). 판정은 서버가 다시 계산하므로 클라가 보낸 값은 없다.
  */
 /** 제안 계산과 적용 사이에 그 아바타가 반환·삭제됨 — 트랜잭션을 되돌리기 위한 신호. */
 class AvatarGoneError extends Error {
@@ -233,20 +233,16 @@ export async function equipBestAction(bossId: string) {
     if (b.status !== 'active' || !b.alive) return err('BOSS_NOT_ACTIVE'); // 종료 판정은 DB 시계(정산과 같은 시계)
     const known = new Set(knownRows.map((w) => w.code));
     // 약점 보너스는 보스 특성(치명 약점)에 따라 다르다 — 제안 계산도 같은 값으로.
-    const best = await bestLoadoutOf(g.sid, g.u, known, !b.avatar_strict, worldBossWeakBonus(parseWorldBossTraits(b.traits)));
+    const best = await bestLoadoutOf(g.sid, g.u, known, !b.avatar_strict, worldBossWeakBonus(parseWorldBossTraits(b.traits)), undefined, { kind: 'party' });
     if (!best) return err('ALREADY_EQUIPPED');
-    // 장비와 대표 아바타를 **한 트랜잭션**으로 — 출발 전투력은 대표 아바타 기준(party.ts)이라 둘이 따로 커밋되면 출발과 겹칠 때
+    // 장비와 출전 아바타(#748, 대표 아바타는 그대로)를 **한 트랜잭션**으로 — 출발 전투력은 출전 아바타 기준(party.ts)이라 둘이 따로 커밋되면 출발과 겹칠 때
     // 새 장비 + 옛 아바타로 계산될 수 있고, 제안 계산 뒤 아바타가 반환됐으면 장비만 바뀐 채 성공으로 알리게 된다(10-14 검수 M1·M2).
     const avatarId = best.avatarId;
     await equipItems(g.u, best.ueids.map((id) => BigInt(id)), g.sid, avatarId
-      ? async (tx) => { if (!(await activateProfile(g.u, g.sid, avatarId, tx))) throw new AvatarGoneError(); }
+      ? async (tx) => { if (!(await setSortieAvatar(g.u, g.sid, 'party', avatarId, tx))) throw new AvatarGoneError(); }
       : undefined);
     // 장비 칭호 즉시 확인(2026-11-06) — 인벤토리 장착과 같다(응답 뒤, 알림 없음).
     after(() => grantEquipmentTitles(g.u, g.sid));
-    if (avatarId) {
-      revalidatePath('/me');
-      revalidatePath('/me/profiles');
-    }
     rev(bossId);
     return { status: 'success' as const };
   } catch (e) {
@@ -369,7 +365,7 @@ export async function soloEquipAction(bossId: string, ueid: string) {
   }
 }
 
-/** 아바타 고르기(무한의 탑처럼) — 그 아바타를 대표로 하고, 그 아바타 기준 가장 센 요구 장비 조합으로 함께 맞춘다(한 트랜잭션). */
+/** 아바타 고르기(무한의 탑처럼) — 그 아바타를 여왕 출전 아바타로 하고(대표 아바타는 그대로, #748), 그 아바타 기준 가장 센 요구 장비 조합으로 함께 맞춘다(한 트랜잭션). */
 export async function soloPickAvatarAction(bossId: string, profileId: string) {
   const g = await gate();
   if ('status' in g) return g;
@@ -385,7 +381,7 @@ export async function soloPickAvatarAction(bossId: string, profileId: string) {
     const plan = await soloLoadoutForAvatar(g.sid, g.u, profileId, allowed);
     if (!plan) { rev(bossId); return err('AVATAR_GONE'); }
     await equipItems(g.u, plan.ueids.map((id) => BigInt(id)), g.sid, plan.activate
-      ? async (tx) => { if (!(await activateProfile(g.u, g.sid, profileId, tx))) throw new AvatarGoneError(); }
+      ? async (tx) => { if (!(await setSortieAvatar(g.u, g.sid, 'solo', profileId, tx))) throw new AvatarGoneError(); }
       : undefined);
     after(() => grantEquipmentTitles(g.u, g.sid));
     revalidatePath('/me');
@@ -412,17 +408,13 @@ export async function soloEquipBestAction(bossId: string) {
     if (!b.pool) return err('NOT_SOLO');
     if (b.status !== 'active' || !b.alive) return err('BOSS_NOT_ACTIVE');
     const allowed = new Set([...b.pool.weapon, ...b.pool.armor, ...b.pool.accessory]);
-    const best = await bestLoadoutOf(g.sid, g.u, new Set(), false, 0, { allowed });
+    const best = await bestLoadoutOf(g.sid, g.u, new Set(), false, 0, { allowed }, { kind: 'solo' });
     if (!best) return err('ALREADY_EQUIPPED');
     const avatarId = best.avatarId;
     await equipItems(g.u, best.ueids.map((id) => BigInt(id)), g.sid, avatarId
-      ? async (tx) => { if (!(await activateProfile(g.u, g.sid, avatarId, tx))) throw new AvatarGoneError(); }
+      ? async (tx) => { if (!(await setSortieAvatar(g.u, g.sid, 'solo', avatarId, tx))) throw new AvatarGoneError(); }
       : undefined);
     after(() => grantEquipmentTitles(g.u, g.sid));
-    if (avatarId) {
-      revalidatePath('/me');
-      revalidatePath('/me/profiles');
-    }
     rev(bossId);
     return { status: 'success' as const };
   } catch (e) {
@@ -462,7 +454,7 @@ async function guildPrepBoss(bossId: string, sid: number, part?: string): Promis
   return { bad: null, rec: new Set(rec ? [...rec.weapon, ...rec.armor, ...rec.accessory] : []), legacy: !b.avatar_strict };
 }
 
-/** 길드 보스 추천 장착 — 고른 머리의 추천 장비(+100%)·아바타 보너스까지 계산한 가장 센 조합(장비 3개 + 대표 아바타)으로 한 번에. */
+/** 길드 보스 추천 장착 — 고른 머리의 추천 장비(+100%)·아바타 보너스까지 계산한 가장 센 조합(장비 3개 + 카르나스 출전 아바타)으로 한 번에. */
 export async function guildEquipBestAction(bossId: string, part: string) {
   const g = await gate();
   if ('status' in g) return g;
@@ -470,17 +462,13 @@ export async function guildEquipBestAction(bossId: string, part: string) {
   try {
     const pb = await guildPrepBoss(bossId, g.sid, part);
     if (pb.bad) return err(pb.bad);
-    const best = await bestLoadoutOf(g.sid, g.u, pb.rec, pb.legacy, GUILD_REC_BONUS);
+    const best = await bestLoadoutOf(g.sid, g.u, pb.rec, pb.legacy, GUILD_REC_BONUS, undefined, { kind: 'guild' });
     if (!best) return err('ALREADY_EQUIPPED');
     const avatarId = best.avatarId;
     await equipItems(g.u, best.ueids.map((id) => BigInt(id)), g.sid, avatarId
-      ? async (tx) => { if (!(await activateProfile(g.u, g.sid, avatarId, tx))) throw new AvatarGoneError(); }
+      ? async (tx) => { if (!(await setSortieAvatar(g.u, g.sid, 'guild', avatarId, tx))) throw new AvatarGoneError(); }
       : undefined);
     after(() => grantEquipmentTitles(g.u, g.sid));
-    if (avatarId) {
-      revalidatePath('/me');
-      revalidatePath('/me/profiles');
-    }
     rev(bossId);
     return { status: 'success' as const };
   } catch (e) {
@@ -516,7 +504,7 @@ export async function guildEquipFreshAction(bossId: string, part: string) {
   try {
     const pb = await guildPrepBoss(bossId, g.sid, part);
     if (pb.bad) return err(pb.bad);
-    return equipFresh(g, bossId, await bestLoadoutOf(g.sid, g.u, pb.rec, pb.legacy, GUILD_REC_BONUS, undefined, { fresh: true }), 'guildEquipFresh');
+    return equipFresh(g, bossId, await bestLoadoutOf(g.sid, g.u, pb.rec, pb.legacy, GUILD_REC_BONUS, undefined, { fresh: true, kind: 'guild' }), 'guildEquipFresh');
   } catch (e) {
     return fail(e, 'guildEquipFresh');
   }
@@ -535,7 +523,7 @@ export async function soloEquipFreshAction(bossId: string) {
     if (!b.pool) return err('NOT_SOLO');
     if (b.status !== 'active' || !b.alive) return err('BOSS_NOT_ACTIVE');
     const allowed = new Set([...b.pool.weapon, ...b.pool.armor, ...b.pool.accessory]);
-    return equipFresh(g, bossId, await bestLoadoutOf(g.sid, g.u, new Set(), false, 0, { allowed }, { fresh: true }), 'soloEquipFresh');
+    return equipFresh(g, bossId, await bestLoadoutOf(g.sid, g.u, new Set(), false, 0, { allowed }, { fresh: true, kind: 'solo' }), 'soloEquipFresh');
   } catch (e) {
     return fail(e, 'soloEquipFresh');
   }
@@ -554,7 +542,7 @@ export async function equipFreshAction(bossId: string) {
     if (!b || b.server_id !== g.sid || b.status === 'scheduled') return err('BOSS_NOT_FOUND');
     if (b.status !== 'active' || !b.alive) return err('BOSS_NOT_ACTIVE');
     const known = new Set(knownRows.map((w) => w.code));
-    return equipFresh(g, bossId, await bestLoadoutOf(g.sid, g.u, known, !b.avatar_strict, worldBossWeakBonus(parseWorldBossTraits(b.traits)), undefined, { fresh: true }), 'equipFresh');
+    return equipFresh(g, bossId, await bestLoadoutOf(g.sid, g.u, known, !b.avatar_strict, worldBossWeakBonus(parseWorldBossTraits(b.traits)), undefined, { fresh: true, kind: 'party' }), 'equipFresh');
   } catch (e) {
     return fail(e, 'equipFresh');
   }
@@ -578,7 +566,7 @@ export async function guildEquipAction(bossId: string, ueid: string) {
   }
 }
 
-/** 길드 보스 아바타 고르기 — 그 아바타를 대표로 하고, 그 아바타 기준 가장 센 장비로 함께 맞춘다(한 트랜잭션, 여왕과 같은 흐름). */
+/** 길드 보스 아바타 고르기 — 그 아바타를 카르나스 출전 아바타로 하고(대표 아바타는 그대로, #748), 그 아바타 기준 가장 센 장비로 함께 맞춘다(한 트랜잭션, 여왕과 같은 흐름). */
 export async function guildPickAvatarAction(bossId: string, profileId: string, part?: string) {
   const g = await gate();
   if ('status' in g) return g;
@@ -589,7 +577,7 @@ export async function guildPickAvatarAction(bossId: string, profileId: string, p
     const plan = await soloLoadoutForAvatar(g.sid, g.u, profileId, null, pb.rec, pb.legacy);
     if (!plan) { rev(bossId); return err('AVATAR_GONE'); }
     await equipItems(g.u, plan.ueids.map((id) => BigInt(id)), g.sid, plan.activate
-      ? async (tx) => { if (!(await activateProfile(g.u, g.sid, profileId, tx))) throw new AvatarGoneError(); }
+      ? async (tx) => { if (!(await setSortieAvatar(g.u, g.sid, 'guild', profileId, tx))) throw new AvatarGoneError(); }
       : undefined);
     after(() => grantEquipmentTitles(g.u, g.sid));
     revalidatePath('/me');

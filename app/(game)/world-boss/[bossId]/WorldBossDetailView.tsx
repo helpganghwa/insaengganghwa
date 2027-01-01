@@ -164,27 +164,26 @@ function applyPatch(s: WorldBossDetail, p: Patch): WorldBossDetail {
       const myId = me?.userId;
       const mp = s.myParty;
       const myNick = me?.person?.nickname ?? mp?.members.find((m) => m.userId === myId)?.nickname;
-      // 대표 아바타까지 바뀌는 제안이면 아바타 줄과 내 얼굴도 그 아바타로(10-12) — 서버가 같은 상태를 다시 그려 준다.
+      // 출전 아바타까지 바뀌는 제안이면 아바타 줄도 그 아바타로(10-12) — 대표 아바타(내 얼굴·명단 얼굴)는 그대로(#748). 서버가 같은 상태를 다시 그려 준다.
       const hasAvatar = best.avatarChange ? best.hasAvatar : mine.loadout.hasAvatar;
       const avatarGear = best.avatarChange ? (best.avatar?.gear ?? []) : mine.loadout.avatarGear;
-      // 얼굴 크롭 좌표(faceBox)는 옛 아바타 것이라 비운다(기본 크롭) — 서버 재렌더가 새 좌표를 준다(10-14 검수 L1).
-      const face = best.avatarChange ? { avatarSrc: best.avatar?.src ?? null, faceBox: null } : {};
+      const avatarSrc = best.avatarChange ? (best.avatar?.src ?? null) : mine.loadout.avatarSrc;
       return {
         ...s,
         mine: {
-          loadout: { ...mine.loadout, pieces, power: best.power, hasAvatar, avatarGear, weakCount: pieces.filter((x) => x.weak).length, avatarCount: pieces.filter((x) => x.av || (s.avatarLegacy && hasAvatar && x.weak)).length },
+          loadout: { ...mine.loadout, pieces, power: best.power, hasAvatar, avatarGear, avatarSrc, weakCount: pieces.filter((x) => x.weak).length, avatarCount: pieces.filter((x) => x.av || (s.avatarLegacy && hasAvatar && x.weak)).length },
           best: null,
           fresh: mine.fresh ? { ...mine.fresh, changed: mine.fresh.pieces.some((x) => !pieces.some((y) => y.ueid === x.ueid)) } : null,
         },
-        me: me?.person ? { ...me, person: { ...me.person, combat: me.person.combat + delta, ...face } } : me,
-        myParty: mp ? { ...mp, members: mp.members.map((m) => (m.userId === myId ? { ...m, combat: m.combat + delta, ...face } : m)) } : mp,
+        me: me?.person ? { ...me, person: { ...me.person, combat: me.person.combat + delta } } : me,
+        myParty: mp ? { ...mp, members: mp.members.map((m) => (m.userId === myId ? { ...m, combat: m.combat + delta } : m)) } : mp,
         parties: mp && myNick
           ? s.parties.map((c) => (c.id === mp.partyId ? { ...c, combatSum: c.combatSum + delta, members: c.members.map((m) => (m.nickname === myNick ? { ...m, combat: m.combat + delta } : m)) } : c))
           : s.parties,
       };
     }
     case 'equipFresh': {
-      // 새 아바타 추천(#747) — 장비만 바뀌고 대표 아바타는 그대로. 아바타 보너스는 지금 대표 아바타 기준으로 다시 센다(서버 loadoutsOf와 같은 식).
+      // 새 아바타 추천(#747) — 장비만 바뀌고 출전 아바타는 그대로. 아바타 보너스는 지금 출전 아바타 기준으로 다시 센다(서버 loadoutsOf와 같은 식).
       const mine = s.mine;
       if (!mine?.fresh?.changed) return s;
       const lo = mine.loadout;
@@ -485,9 +484,9 @@ export function WorldBossDetailView({
           avatarLegacy={d.avatarLegacy}
           mine={d.mine}
           // me.person은 참가 전과 모집 중 내 원정대에서 채워진다(낙관 그리기용) — 참가 중이면 내 원정대 명단의 내 항목에서(10-11 사용자: 👤 노출 버그).
-          avatarSrc={me?.person?.avatarSrc ?? mp?.members.find((x) => x.userId === me?.userId)?.avatarSrc ?? null}
+          avatarSrc={d.mine?.loadout.avatarSrc ?? null}
           onFresh={() => (d.mine?.fresh?.changed ? run(() => equipFreshAction(d.id), undefined, { t: 'equipFresh' }, () => router.push('/me/create')) : router.push('/me/create'))}
-          onEquipBest={() => run(() => equipBestAction(d.id), { title: d.mine?.best?.avatarChange ? '추천 장비를 장착하고 대표 아바타를 바꿨어요' : '추천 장비를 장착했어요' }, { t: 'equipBest' })}
+          onEquipBest={() => run(() => equipBestAction(d.id), { title: d.mine?.best?.avatarChange ? '추천 장비를 장착하고 출전 아바타를 바꿨어요' : '추천 장비를 장착했어요' }, { t: 'equipBest' })}
         />
       )}
 

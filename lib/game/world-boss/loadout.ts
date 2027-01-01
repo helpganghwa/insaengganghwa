@@ -10,15 +10,17 @@ import { spritePath } from '@/lib/game/equipment/sprite-manifest';
 import { type BestAvatar, type BestPiece, avatarKeysOf, pickBestLoadout, pickBestLoadoutBy } from './best-loadout';
 import { WEAK_SLOTS, type WeakSlot, avatarBonusOn, piecePower } from './weak';
 import { guildPiecePower } from './guild';
+import { type SortieKind, sortieProfileSql } from './sortie';
 
 /**
  * 월드보스 장착 상태(docs/WORLD-BOSS.md §3) — 화면용 읽기. 전투 판정은 출발 트랜잭션(party.ts)이 따로 한다.
  * 화면에서 쓰는 "약점"은 **공개된 약점만**이다(공개 전 약점은 아무도 모른다).
  */
 export type LoadoutPiece = { ueid: string; slot: WeakSlot; code: string; name: string; cp: number; level: number; transcend: number; src: string | null; av: boolean; weak: boolean };
-/** 대표 아바타를 만들 때 입은 장비 한 칸 — on = 지금 그 부위에 같은 장비를 장착(탑 '아바타' 줄과 같은 표시, 10-11 T1). */
+/** 출전 아바타를 만들 때 입은 장비 한 칸 — on = 지금 그 부위에 같은 장비를 장착(탑 '아바타' 줄과 같은 표시, 10-11 T1). */
 export type AvatarGear = { slot: WeakSlot; code: string; src: string | null; on: boolean };
-export type Loadout = { pieces: LoadoutPiece[]; hasAvatar: boolean; avatarGear: AvatarGear[]; power: number; weakCount: number; avatarCount: number };
+/** avatarSrc = 출전 아바타 정면(0268, #748) — 대표 아바타와 다를 수 있다. */
+export type Loadout = { pieces: LoadoutPiece[]; hasAvatar: boolean; avatarGear: AvatarGear[]; power: number; weakCount: number; avatarCount: number; avatarSrc?: string | null };
 export type KnownWeak = { code: string; slot: WeakSlot; name: string; src: string | null };
 
 type EqRow = { uid: string; ueid: string; code: string; name: string; slot: string; el: number; tl: number };
@@ -38,7 +40,7 @@ export async function knownWeakOf(bossId: string): Promise<KnownWeak[]> {
   return rows.filter((r) => isSlot(r.slot)).map((r) => ({ code: r.code, slot: r.slot as WeakSlot, name: r.name, src: spritePath(r.code) }));
 }
 
-/** 사람들의 장착 상태(장착 3개 + 대표 아바타) — 공개된 약점 기준 전투력. */
+/** 사람들의 장착 상태(장착 3개 + 원정대 보스 출전 아바타, #748) — 공개된 약점 기준 전투력. */
 export async function loadoutsOf(serverId: number, userIds: string[], known: ReadonlySet<string>, legacy: boolean, weakBonus: number = WORLD_BOSS_WEAK_BONUS): Promise<Map<string, Loadout>> {
   const out = new Map<string, Loadout>();
   const ids = [...new Set(userIds)].filter((x) => /^[0-9a-f-]{36}$/i.test(x));
@@ -50,11 +52,12 @@ export async function loadoutsOf(serverId: number, userIds: string[], known: Rea
         from user_equipment ue join catalog_items ci on ci.id = ue.catalog_item_id
        where ue.server_id = ${serverId} and ue.equipped_slot is not null and ue.user_id = any(${arr}::uuid[])`) as unknown as Promise<EqRow[]>,
     db.execute(sql`
-      select c.user_id::text as uid, up.equipment_snapshot as snap, coalesce((up.options->>'isDefault')::boolean, false) as is_default
-        from characters c left join user_profiles up on up.id = c.active_profile_id
-       where c.server_id = ${serverId} and c.user_id = any(${arr}::uuid[])`) as unknown as Promise<{ uid: string; snap: unknown; is_default: boolean }[]>,
+      select c.user_id::text as uid, up.equipment_snapshot as snap, coalesce((up.options->>'isDefault')::boolean, false) as is_default, up.rotations->>'south' as south
+        from characters c left join user_profiles up on up.id = ${sortieProfileSql('party')}
+       where c.server_id = ${serverId} and c.user_id = any(${arr}::uuid[])`) as unknown as Promise<{ uid: string; snap: unknown; is_default: boolean; south: string | null }[]>,
   ]);
   const avatar = new Map<string, Record<string, unknown> | null>();
+  const south = new Map(avRows.map((r) => [r.uid, r.south] as const));
   for (const r of avRows) avatar.set(r.uid, !r.is_default && r.snap && typeof r.snap === 'object' && typeof (r.snap as Record<string, unknown>).weaponKey === 'string' ? (r.snap as Record<string, unknown>) : null);
   const byUser = new Map<string, EqRow[]>();
   for (const r of eqRows) (byUser.get(r.uid) ?? byUser.set(r.uid, []).get(r.uid)!).push(r);
@@ -71,12 +74,12 @@ export async function loadoutsOf(serverId: number, userIds: string[], known: Rea
           return typeof code === 'string' ? [{ slot, code, src: spritePath(code), on: pieces.some((p) => p.slot === slot && p.code === code) }] : [];
         })
       : [];
-    out.set(uid, { pieces, hasAvatar: !!snap, avatarGear, power, weakCount: pieces.filter((p) => p.weak).length, avatarCount: pieces.filter((p) => avatarBonusOn(p.av, !!snap, p.weak, legacy)).length });
+    out.set(uid, { pieces, hasAvatar: !!snap, avatarGear, power, weakCount: pieces.filter((p) => p.weak).length, avatarCount: pieces.filter((p) => avatarBonusOn(p.av, !!snap, p.weak, legacy)).length, avatarSrc: south.get(uid) ?? null });
   }
   return out;
 }
 
-/** 추천 조합 — "추천 장비 장착"의 제안. avatarId = 바꿀 대표 아바타(지금 대표 그대로면 null), avatar = 조합의 아바타(보너스 없음이면 null). */
+/** 추천 조합 — "추천 장비 장착"의 제안. avatarId = 바꿀 출전 아바타(지금 출전 아바타 그대로면 null), avatar = 조합의 아바타(보너스 없음이면 null). */
 export type BestLoadout = {
   ueids: string[];
   avatarId: string | null;
@@ -87,8 +90,8 @@ export type BestLoadout = {
 };
 
 /**
- * 가진 장비와 보유 아바타 전부를 후보로 공개된 약점·아바타 보너스까지 계산한 가장 좋은 조합(장비 3개 + 대표 아바타) — "추천 장비 장착" 버튼의 제안.
- * 무한의 탑 자동 장착과 같은 규칙(best-loadout.ts, 10-12). 지금 장착·대표와 같으면 null.
+ * 가진 장비와 보유 아바타 전부를 후보로 공개된 약점·아바타 보너스까지 계산한 가장 좋은 조합(장비 3개 + 출전 아바타) — "추천 장비 장착" 버튼의 제안.
+ * 무한의 탑 자동 장착과 같은 규칙(best-loadout.ts, 10-12). 지금 장착·출전 아바타와 같으면 null.
  */
 export async function bestLoadoutOf(
   serverId: number,
@@ -102,21 +105,22 @@ export async function bestLoadoutOf(
   /**
    * fresh = 새 아바타 추천(01-01, #747) — 이 장비로 아바타를 새로 만든다고 보고(세 부위 모두 아바타 효과) 가장 센 장비 3개. 대표 아바타는 바꾸지 않는다.
    * always = 지금 장착과 같아도 null 대신 그 조합을 돌려준다(화면 미리 보기용).
+   * kind = 어느 보스의 출전 아바타를 기준으로 하나(0268, #748). avatarId는 바꿀 출전 아바타다(대표 아바타는 그대로).
    */
-  opts: { fresh?: boolean; always?: boolean } = {},
+  opts: { fresh?: boolean; always?: boolean; kind: SortieKind } = { kind: 'party' },
 ): Promise<BestLoadout | null> {
   const [rows, avRows] = await Promise.all([
     db.execute(sql`
       select ue.id::text as ueid, ci.code, ci.name, ci.slot::text as slot, ue.enhance_level as el, ue.transcend_level as tl, ue.equipped_slot is not null as on_
         from user_equipment ue join catalog_items ci on ci.id = ue.catalog_item_id
        where ue.server_id = ${serverId} and ue.user_id = ${userId}::uuid ${solo ? sql`and ci.active` : sql``}`) as unknown as Promise<OwnRow[]>, // 비활성(교체된 옛) 장비도 후보 — 출발 전투력과 같은 기준(10-11 3차)
-    // 보유 아바타 전부(서버별 자산) + 지금 대표 표시. 아바타가 없는 캐릭터는 id가 null인 한 행.
+    // 보유 아바타 전부(서버별 자산) + 지금 출전 아바타 표시. 아바타가 없는 캐릭터는 id가 null인 한 행.
     db.execute(sql`
       select up.id::text as id, up.rotations->>'south' as south, up.equipment_snapshot as snap,
-             coalesce((up.options->>'isDefault')::boolean, false) as is_default, (up.id = c.active_profile_id) as active
+             coalesce((up.options->>'isDefault')::boolean, false) as is_default, (up.id = ${sortieProfileSql(opts.kind)}) as active
         from characters c left join user_profiles up on up.user_id = c.user_id and up.server_id = c.server_id
        where c.server_id = ${serverId} and c.user_id = ${userId}::uuid
-       order by (up.id = c.active_profile_id) desc nulls last, up.created_at`) as unknown as Promise<{ id: string | null; south: string | null; snap: unknown; is_default: boolean; active: boolean | null }[]>,
+       order by (up.id = ${sortieProfileSql(opts.kind)}) desc nulls last, up.created_at`) as unknown as Promise<{ id: string | null; south: string | null; snap: unknown; is_default: boolean; active: boolean | null }[]>,
   ]);
   // cp는 loadoutsOf와 같이 먼저 반올림 — 제안 전투력과 지금 전투력을 같은 자리에서 비교한다.
   const pieces: BestPiece[] = rows.filter((r) => isSlot(r.slot)).map((r) => ({ ueid: r.ueid, slot: r.slot as WeakSlot, code: r.code, cp: Math.round(pieceCombatPower(Number(r.el), Number(r.tl))), on: r.on_ }));
@@ -124,7 +128,7 @@ export async function bestLoadoutOf(
     const keys = r.id && !r.is_default ? avatarKeysOf(r.snap) : null;
     return r.id && keys ? [{ id: r.id, keys, active: !!r.active, south: r.south }] : [];
   });
-  // 지금 대표가 없거나 기본 아바타면 '그대로(보너스 없음)'를 후보에 넣어 바꾸지 않는 선택지를 남긴다.
+  // 지금 출전 아바타가 없거나 기본 아바타면 '그대로(보너스 없음)'를 후보에 넣어 바꾸지 않는 선택지를 남긴다.
   const cands: BestAvatar[] = opts.fresh
     ? [{ id: null, keys: null, active: true }]
     : customs.some((a) => a.active) ? customs : [{ id: null, keys: null, active: true }, ...customs];
@@ -163,7 +167,7 @@ export async function bestLoadoutOf(
 }
 
 /**
- * 아바타 고르기 — 고른 아바타를 대표로 했을 때 가장 센 장착. 바꿔 낄 장비 id와 대표 전환 여부. 아바타가 내 것이 아니거나 사라졌으면 null.
+ * 아바타 고르기 — 고른 아바타로 출전할 때 가장 센 장착. 바꿔 낄 장비 id와 출전 아바타 전환 여부(대표 아바타는 그대로, #748). 아바타가 내 것이 아니거나 사라졌으면 null.
  * allowed가 있으면 개인 보스(0253) 탑 규칙(활성 요구 장비만, 아바타 장비 ×2), null이면 길드 보스 규칙(가진 장비 전부, 아바타 장비 +50% — guildPowerOf와 같다).
  */
 export async function soloLoadoutForAvatar(
@@ -182,7 +186,7 @@ export async function soloLoadoutForAvatar(
         from user_equipment ue join catalog_items ci on ci.id = ue.catalog_item_id
        where ue.server_id = ${serverId} and ue.user_id = ${userId}::uuid ${allowed ? sql`and ci.active` : sql``}`) as unknown as Promise<OwnRow[]>,
     db.execute(sql`
-      select up.equipment_snapshot as snap, coalesce((up.options->>'isDefault')::boolean, false) as is_default, (up.id = c.active_profile_id) as active
+      select up.equipment_snapshot as snap, coalesce((up.options->>'isDefault')::boolean, false) as is_default, (up.id = ${sortieProfileSql(allowed ? 'solo' : 'guild')}) as active
         from user_profiles up join characters c on c.user_id = up.user_id and c.server_id = up.server_id
        where up.id = ${profileId}::uuid and up.user_id = ${userId}::uuid and up.server_id = ${serverId}`) as unknown as Promise<{ snap: unknown; is_default: boolean; active: boolean }[]>,
   ]);

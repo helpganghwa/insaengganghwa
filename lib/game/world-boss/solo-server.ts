@@ -4,7 +4,7 @@ import 'server-only';
  * 개인 월드보스(0253) 서버 판정 — 도전 1판(10타)을 한 트랜잭션에서 굴리고 저장한다. 화면은 저장된 10타를 받아 공격 버튼으로 하나씩 보여 준다.
  *
  * - 참가: 그 서버에 캐릭터가 있으면 누구나(거주 조건은 11-14 삭제). 보스마다 하루(KST) 무료 1판 + 산 재도전(wb_retry)만큼.
- * - 힘: 탑 규칙 — 장착 3개 중 보스 요구 장비 ×1, 그중 지금 아바타 생성에도 쓰인 장비 ×2, 그 밖 ×0. 아바타는 지금 고른 아바타(active_profile_id).
+ * - 힘: 탑 규칙 — 장착 3개 중 보스 요구 장비 ×1, 그중 지금 아바타 생성에도 쓰인 장비 ×2, 그 밖 ×0. 아바타는 여왕 출전 아바타(0268, #748 — 없으면 대표 아바타).
  * - 기록: (보스, 유저) 최고 점수만 남긴다(더 높을 때만 갱신, 동점은 먼저 세운 사람). 모든 판의 점수는 보스 누적 피해(공동 페이즈)에 쌓인다.
  * - 잠금: 유저별 권고 잠금(wb_solo:유저) — 같은 사람의 도전·재도전 구매를 직렬화. 보스 행은 마지막 누적 갱신 한 번만 잡는다(핫 행 대기 최소).
  */
@@ -19,6 +19,7 @@ import { kstDateString } from '@/lib/kst';
 import { WorldBossError } from './errors';
 import { rollSoloRun, soloPhaseFor, soloRunScore, SOLO_FREE_RUNS_PER_DAY, type SoloHit, type SoloPower } from './solo';
 import { cryptoRand } from './weak-server';
+import { sortieProfileSql } from './sortie';
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Pool = { weapon: string[]; armor: string[]; accessory: string[] };
@@ -144,7 +145,7 @@ export async function runSolo(userId: string, serverId: number, bossId: string, 
     const [boss] = (await tx.execute(sql`
       select b.id::text as id, b.zone_id, b.status, (b.status = 'active' and b.leave_at > now()) as open, b.pool,
              exists (select 1 from characters c where c.user_id = ${userId}::uuid and c.server_id = ${serverId}) as has_char,
-             (select c.active_profile_id::text from characters c where c.user_id = ${userId}::uuid and c.server_id = ${serverId}) as profile
+             (select (${sortieProfileSql('solo')})::text from characters c where c.user_id = ${userId}::uuid and c.server_id = ${serverId}) as profile
         from world_bosses b where b.id = ${bossId}::bigint and b.server_id = ${serverId} for key share of b`)) as unknown as (BossRow & { has_char: boolean; profile: string | null })[];
     // 예정 보스는 없는 보스와 같은 답으로 — 응답으로 출현 예정이 드러나지 않게(운영 소환 비노출, 11-14 검수).
     if (!boss || boss.status === 'scheduled') throw new WorldBossError('BOSS_NOT_FOUND');

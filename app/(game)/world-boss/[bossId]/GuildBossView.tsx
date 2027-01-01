@@ -1008,7 +1008,7 @@ function bestFor(owned: GuildOwnedPiece[], keys: AvKeys, rec: Rec): { picks: Pic
   }
   return { picks, total: Math.round(total) };
 }
-/** 추천 장착 — 보유 아바타 전부(+ 지금 대표가 기본이면 '그대로') 중 가장 센 조합(bestLoadoutOf와 같은 후보). */
+/** 추천 장착 — 보유 아바타 전부(+ 지금 출전 아바타가 기본이면 '그대로') 중 가장 센 조합(bestLoadoutOf와 같은 후보). */
 function bestOverall(me: Me, rec: Rec): { id: string | null; picks: Picks; total: number } {
   const customs = me.avatars.filter((a) => a.keys);
   const cands: { id: string | null; keys: AvKeys }[] = customs.some((a) => a.active) ? customs : [{ id: null, keys: null }, ...customs];
@@ -1110,15 +1110,18 @@ function GearSheet({ me, rec, slot, onSlot, onEquip, onClose }: { me: Me; rec: R
 function AvatarSheet({ me, rec, onPick, onClose }: { me: Me; rec: Rec; onPick: (id: string) => void; onClose: () => void }) {
   const rows = me.avatars.map((a) => ({ a, b: bestFor(me.owned, a.keys, rec) })).sort((x, y) => Number(y.a.active) - Number(x.a.active) || y.b.total - x.b.total);
   return (
-    <ModalShell onClose={onClose} label="아바타">
-      <ModalLayout title="아바타" subtitle="고르면 그 아바타에 맞는 장비로 함께 바꿔요" bodyPad="sm" maxBodyClass="max-h-[56vh]" footer={<ModalButton tone="neutral" onClick={onClose}>닫기</ModalButton>}>
+    <ModalShell onClose={onClose} label="출전 아바타">
+      <ModalLayout title="출전 아바타" subtitle="이 보스에만 나가요 · 고르면 맞는 장비로 함께 바꿔요" bodyPad="sm" maxBodyClass="max-h-[56vh]" footer={<ModalButton tone="neutral" onClick={onClose}>닫기</ModalButton>}>
         <div className="flex flex-col gap-1.5">
           {rows.map(({ a, b }) => (
             <button key={a.id} type="button" onClick={() => onPick(a.id)} className={`flex h-[56px] w-full items-center gap-2.5 rounded-xl border px-2.5 text-left ${a.active ? 'border-amber-300 bg-amber-500/10' : 'border-slate-800'}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               {a.south ? <img src={a.south} alt="" className="h-10 w-auto" style={PIX} /> : <span className="h-10 w-8" />}
               <span className="min-w-0 flex-1 leading-tight">
-                <b className="block text-[12px]">{a.isDefault ? '기본 아바타' : '나만의 아바타'}</b>
+                <b className="block text-[12px]">
+                  {a.isDefault ? '기본 아바타' : '나만의 아바타'}
+                  {a.rep ? <span className="ml-1 rounded bg-slate-700 px-1 align-[1px] text-[9.5px] font-bold text-slate-200">대표</span> : null}
+                </b>
                 {a.keys ? (
                   <span className="mt-1 flex gap-1">
                     {WEAK_SLOTS.map((sl) => {
@@ -1247,7 +1250,7 @@ function Prep({ d, me, part, bgSrc, onBack, onEquipBest, onFresh, onSlot, onAvat
         {/* 아바타 — 여왕 준비 화면처럼 이 자리에서 고른다(고르면 그 아바타 기준 가장 센 장비로 함께 맞춘다). */}
         {me.avatars.length > 0 ? (
           <button type="button" onClick={onAvatar} className="flex w-full items-center gap-2 border-b border-white/[.07] py-1.5 text-left text-[12px] active:bg-white/5">
-            <span className="flex-none text-slate-400">아바타</span>
+            <span className="flex-none text-slate-400">출전 아바타</span>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {cur?.south ? <img src={cur.south} alt="" className="h-8 w-auto" style={PIX} /> : null}
             <span className="text-[10.5px] text-slate-500">{cur?.keys ? '나만의 아바타' : '기본 아바타'}</span>

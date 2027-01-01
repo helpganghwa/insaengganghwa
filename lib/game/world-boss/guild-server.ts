@@ -44,6 +44,7 @@ import {
   rollGuildExtraHit,
 } from './guild';
 import { cryptoRand } from './weak-server';
+import { sortieProfileSql } from './sortie';
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type GuildPartsBoard = Record<GuildPart, GuildPartRow[]>;
@@ -181,7 +182,7 @@ export async function guildStep(
     const [boss] = (await tx.execute(sql`
       select b.id::text as id, b.status, b.boss_code::text as boss_code, b.weak, b.avatar_strict, (b.status = 'active' and b.leave_at > now()) as open,
              exists (select 1 from characters c where c.user_id = ${userId}::uuid and c.server_id = ${serverId}) as has_char,
-             (select c.active_profile_id::text from characters c where c.user_id = ${userId}::uuid and c.server_id = ${serverId}) as profile,
+             (select (${sortieProfileSql('guild')})::text from characters c where c.user_id = ${userId}::uuid and c.server_id = ${serverId}) as profile, -- 카르나스 출전 아바타(#748)
              (select gm.guild_id::text from guild_members gm where gm.user_id = ${userId}::uuid and gm.server_id = ${serverId}) as gid
         from world_bosses b where b.id = ${bossId}::bigint and b.server_id = ${serverId} for key share of b`)) as unknown as {
       id: string; status: string; boss_code: string; weak: unknown; avatar_strict: boolean; open: boolean; has_char: boolean; profile: string | null; gid: string | null;
