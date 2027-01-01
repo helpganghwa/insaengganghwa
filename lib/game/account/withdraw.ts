@@ -195,6 +195,8 @@ export async function withdrawAccount(userId: string): Promise<void> {
     await tx.execute(sql`delete from tower_battles where user_id = ${uid}`);
     await tx.execute(sql`delete from tower_claims where user_id = ${uid}`);
     await tx.execute(sql`delete from tower_progress where user_id = ${uid}`);
+    // 월드보스 출전 아바타(0268, #748) — 아바타를 고른 기록일 뿐이라 남길 이유가 없다.
+    await tx.execute(sql`delete from world_boss_sortie_avatars where user_id = ${uid}`);
     await tx.execute(sql`delete from tower_pool_rerolls where user_id = ${uid}`); // 0245 내가 다시 뽑은 요구 장비 — profiles는 마킹만이라 cascade가 안 돈다
     await tx.execute(sql`delete from title_legacy_locks where user_id = ${uid}`);
     await tx.execute(sql`delete from enhance_equip_stats where user_id = ${uid}`);
