@@ -185,7 +185,7 @@ async function loadJudgeBase(
 export const METRIC_QUERY_NAMES = [
   'enh', 'streaks', 'levels', 'supply', 'transcend', 'daily', 'social', 'money', 'lg', 'gh', 'f3', 'melee', 'raid',
   'avatar', 'misc', 'ranks', 'wallet', 'guildx', 'chatx', 'social2', 'streak2', 'enh3', 'flawless', 'supply3', 'melee3',
-  'cross3', 'conquest', 'exped', 'tower', 'firsts', 'wbx', 'chron', 'wbq', 'wbh',
+  'cross3', 'conquest', 'exped', 'tower', 'firsts', 'wbx', 'chron', 'wbq', 'wbh', 'sortie',
 ] as const;
 type MetricQueryName = (typeof METRIC_QUERY_NAMES)[number];
 
@@ -274,12 +274,12 @@ export const SKIPPABLE_QUERIES: Readonly<Partial<Record<MetricQueryName, { feeds
     cols: ['cq_attack', 'cq_attack_win', 'cq_defend_win', 'cq_tax'],
   },
   exped: {
-    feeds: ['exp_first', 'exp_50', 'exp_200', 'exp_500', 'exp_all_regions', 'exp_crit_10', 'exp_crit_30', 'exp_four_slots', 'exp_six_slots'],
+    feeds: ['exp_first', 'exp_50', 'exp_200', 'exp_500', 'exp_1000', 'exp_all_regions', 'exp_crit_10', 'exp_crit_30', 'exp_crit_100', 'exp_four_slots', 'exp_six_slots'],
     cols: ['exp_claims', 'exp_regions', 'exp_crit', 'exp_enh_sum'],
   },
   tower: {
-    feeds: ['tower_revive', 'tower_resonance', 'tower_flawless', 'tower_bare', 'tower_grit', 'tower_f10', 'tower_f60', 'tower_f100'],
-    cols: ['tw_revive_wins', 'tw_reso_wins', 'tw_flawless_day', 'tw_bare_best', 'tw_grit', 'tw_best'],
+    feeds: ['tower_revive', 'tower_resonance', 'tower_flawless', 'tower_bare', 'tower_grit', 'tower_f10', 'tower_f60', 'tower_f100', 'tower_reroll30'],
+    cols: ['tw_revive_wins', 'tw_reso_wins', 'tw_flawless_day', 'tw_bare_best', 'tw_grit', 'tw_best', 'tw_rerolls'],
   },
   // 최초 이정표는 행이 순위 목록이라 빈 결과(0행 = 순위 없음)가 중립이다.
   firsts: {
@@ -294,7 +294,7 @@ export const SKIPPABLE_QUERIES: Readonly<Partial<Record<MetricQueryName, { feeds
   chron: { feeds: ['chron_10', 'chron_20', 'chron_head'], cols: ['chron_n', 'chron_head'] },
   // 그림자 거미 여왕(개인 월드보스, 2026-11-14) — 첫 토벌도 이 쿼리의 도전 수를 함께 읽는다.
   wbq: {
-    feeds: ['wb_first', 'wb_kind_shadow_queen', 'wbq_rank1', 'wbq_top10', 'wbq_8m', 'wbq_dodge3', 'wbq_crit4', 'wbq_30'],
+    feeds: ['wb_first', 'wb_kind_shadow_queen', 'wbq_rank1', 'wbq_rank1_3', 'wbq_top10', 'wbq_8m', 'wbq_dodge3', 'wbq_crit4', 'wbq_30'],
     cols: ['wbq_runs', 'wbq_rank1', 'wbq_top10', 'wbq_best', 'wbq_dodge_max', 'wbq_crit_max'],
   },
   // 오두룡 카르나스(길드 토벌 월드보스, 2026-12-04 14종) — 첫 토벌도 이 쿼리의 공격 수를 함께 읽는다.
@@ -304,6 +304,8 @@ export const SKIPPABLE_QUERIES: Readonly<Partial<Record<MetricQueryName, { feeds
     cols: ['wbh_runs', 'wbh_extra_ok', 'wbh_stop7', 'wbh_max', 'wbh_lostbig', 'wbh_counters', 'wbh_parts',
       'wbh_head_crown', 'wbh_head_ice', 'wbh_head_bolt', 'wbh_head_stone', 'wbh_head_wave', 'wbh_allheads'],
   },
+  // 보스별 출전 아바타(0268, 2027-01-02 분신술사) — 정해 둔 출전 아바타가 서로 다른 개수.
+  sortie: { feeds: ['sortie_three'], cols: ['sortie_kinds'] },
 };
 
 /** 같은 컬럼의 0 행(firsts처럼 컬럼이 없으면 0행). */
@@ -883,7 +885,9 @@ async function collectMetrics(
                coalesce((select max(l) from (select count(*) filter (where not win) as l, bool_or(win) as w from b where not hunt group by floor) f
                  where f.w), 0)::int as tw_grit,
                -- 층 도달 칭호(10-01) — 진행도의 최고 도달 층(오르기로만 오름, 토벌은 올리지 않는다)
-               (select coalesce(max(best_floor), 0) from tower_progress where user_id=${u} and server_id=${s})::int as tw_best
+               (select coalesce(max(best_floor), 0) from tower_progress where user_id=${u} and server_id=${s})::int as tw_best,
+               -- 요구 장비 다시 뽑기 누적(2027-01-02 주사위 장인) — 포인트 상점 구매 기록. 같은 층을 다시 뽑아도 한 번씩 센다.
+               (select coalesce(sum(count), 0) from point_extra_buys where user_id=${u} and server_id=${s} and item='tower_reroll')::int as tw_rerolls
       `).catch((e: unknown) => {
         console.warn('[titles] 무한의 탑 조회 실패 — 탑 칭호 0으로 판정', (e as Error).message);
         return [];
@@ -1016,12 +1020,21 @@ async function collectMetrics(
       console.warn('[titles] 오두룡 카르나스 조회 실패 — 길드 토벌 월드보스 칭호 0으로 판정', (e as Error).message);
       return [];
     }),
+    // 보스별 출전 아바타(0268, #748) — 원정대 보스·여왕·카르나스에 정해 둔 아바타 중 서로 다른 것의 수(최대 3). 정하지 않은 보스는 대표
+    // 아바타로 나가지만 세지 않는다(세 보스 모두 직접 골라야 분신술사). 표 미적용 환경에서도 판정 전체가 멈추지 않게 0으로 본다.
+    () =>
+      db.execute(sql`
+        select count(distinct profile_id)::int as sortie_kinds from world_boss_sortie_avatars where user_id=${u} and server_id=${s}
+      `).catch((e: unknown) => {
+        console.warn('[titles] 출전 아바타 조회 실패 — 분신술사 0으로 판정', (e as Error).message);
+        return [];
+      }),
   ];
   if (thunks.length !== METRIC_QUERY_NAMES.length) {
     throw new Error(`[titles] 지표 쿼리 ${thunks.length}개 ≠ 이름 ${METRIC_QUERY_NAMES.length}개 — METRIC_QUERY_NAMES를 쿼리 배열과 맞출 것`);
   }
   // 보유 칭호로 건너뛰는 쿼리는 같은 컬럼의 0 행으로 채운다(SKIPPABLE_QUERIES 주석).
-  const [enh, streaks, levels, supply, transcend, daily, social, money, lg, gh, f3, melee, raid, avatar, misc, ranks, wallet, guildx, chatx, social2, streak2, enh3, flawless, supply3, melee3, cross3, conquest, exped, tower, firsts, wbx, chron, wbq, wbh] = await runLimited(
+  const [enh, streaks, levels, supply, transcend, daily, social, money, lg, gh, f3, melee, raid, avatar, misc, ranks, wallet, guildx, chatx, social2, streak2, enh3, flawless, supply3, melee3, cross3, conquest, exped, tower, firsts, wbx, chron, wbq, wbh, sortie] = await runLimited(
     thunks.map((t, i) => {
       const name = METRIC_QUERY_NAMES[i]!;
       return skip.has(name) ? async () => neutralRows(name) : t;
@@ -1038,7 +1051,7 @@ async function collectMetrics(
     so = g(social), mo = g(money), me = g(melee), ra = g(raid), av = g(avatar), mi = g(misc),
     wa = g(wallet), gx = g(guildx), cx = g(chatx), s2 = g(social2), k2 = g(streak2),
     e3 = g(enh3), fl = g(flawless), s3 = g(supply3), m3 = g(melee3), c3 = g(cross3), cq = g(conquest), ex = g(exped), tw = g(tower),
-    lgr = g(lg), ghs = g(gh), ft = g(f3), wb = g(wbx), ch = g(chron), wq = g(wbq), wh = g(wbh);
+    lgr = g(lg), ghs = g(gh), ft = g(f3), wb = g(wbx), ch = g(chron), wq = g(wbq), wh = g(wbh), so2 = g(sortie);
   // 랭킹 — 행 없는 지표는 순위 밖(9999)
   const pos: Record<string, number> = { max: 9999, sum: 9999, combat: 9999, raid: 9999, melee: 9999, tower: 9999, titles: 9999 };
   let combatValue = 0;
@@ -1074,7 +1087,7 @@ async function collectMetrics(
     exp_slots: expeditionSlotsFor(n(ex.exp_enh_sum)),
     // 무한의 탑(2026-09-29)
     tw_revive_wins: n(tw.tw_revive_wins), tw_reso_wins: n(tw.tw_reso_wins),
-    tw_flawless_day: n(tw.tw_flawless_day), tw_bare_best: n(tw.tw_bare_best), tw_grit: n(tw.tw_grit), tw_best: n(tw.tw_best),
+    tw_flawless_day: n(tw.tw_flawless_day), tw_bare_best: n(tw.tw_bare_best), tw_grit: n(tw.tw_grit), tw_best: n(tw.tw_best), tw_rerolls: n(tw.tw_rerolls),
     // 월드보스(2026-10-11)
     wb_departs: n(wb.wb_departs), wb_leads: n(wb.wb_leads), wb_reveals: n(wb.wb_reveals), wb_lucky: n(wb.wb_lucky),
     wb_alliance: n(wb.wb_alliance), wb_last: n(wb.wb_last), wb_shield: n(wb.wb_shield), wb_merc: n(wb.wb_merc), wb_kind_ember: n(wb.wb_kind_ember),
@@ -1088,6 +1101,7 @@ async function collectMetrics(
     wbh_lostbig: n(wh.wbh_lostbig), wbh_counters: n(wh.wbh_counters), wbh_parts: n(wh.wbh_parts),
     wbh_head_crown: n(wh.wbh_head_crown), wbh_head_ice: n(wh.wbh_head_ice), wbh_head_bolt: n(wh.wbh_head_bolt),
     wbh_head_stone: n(wh.wbh_head_stone), wbh_head_wave: n(wh.wbh_head_wave), wbh_allheads: n(wh.wbh_allheads),
+    sortie_kinds: n(so2.sortie_kinds),
     // 최초 이정표(2026-09-26) — fr_enh500 · fr_sum20k · fr_t30 · fr_combat10m
     ...firstRanksFrom(firsts as unknown as { milestone: string; rank: unknown }[]),
     // ── 판정 5차(2026-08-21) — 0166 이력 컬럼으로 열린 지표(PENDING 12종 해소) ──
@@ -1147,6 +1161,8 @@ export const RULES: Record<string, (m: Metrics) => boolean> = {
   exp_200: (m) => m.exp_claims >= 200,
   exp_crit_10: (m) => m.exp_crit >= 10,
   exp_crit_30: (m) => m.exp_crit >= 30,
+  exp_1000: (m) => m.exp_claims >= 1000, // 천리 원정대(2027-01-02)
+  exp_crit_100: (m) => m.exp_crit >= 100, // 신출귀몰(2027-01-02)
   exp_four_slots: (m) => m.exp_slots >= 4,
   exp_six_slots: (m) => m.exp_slots >= 6, // 원정 총사령관(2026-11-25)
   // 무한의 탑(2026-09-29) — 숨은 5종. 랭킹 1위(rank_tower)는 랭킹형 블록.
@@ -1159,6 +1175,7 @@ export const RULES: Record<string, (m: Metrics) => boolean> = {
   tower_f10: (m) => m.tw_best >= 10,
   tower_f60: (m) => m.tw_best >= 60,
   tower_f100: (m) => m.tw_best >= 100,
+  tower_reroll30: (m) => m.tw_rerolls >= 30, // 주사위 장인(2027-01-02)
   // 월드보스(2026-10-11) — 10종 영구. 길드 칭호 잿빛 금고(guild_wb_loot_5)는 guild-facts의 조건부.
   wb_first: (m) => m.wb_departs >= 1 || m.wbq_runs >= 1 || m.wbh_runs >= 1, // 2026-11-14 여왕 도전 · 2026-12-04 카르나스 공격도 첫 토벌로 센다
   wb_50: (m) => m.wb_departs >= 50,
@@ -1174,6 +1191,8 @@ export const RULES: Record<string, (m: Metrics) => boolean> = {
   wb_kind_shadow_queen: (m) => m.wbq_runs >= 1,
   wbq_30: (m) => m.wbq_runs >= 30, // 달빛 순례자(2026-11-25)
   wbq_rank1: (m) => m.wbq_rank1 >= 1,
+  wbq_rank1_3: (m) => m.wbq_rank1 >= 3, // 여왕 시해자(2027-01-02)
+  sortie_three: (m) => m.sortie_kinds >= 3, // 분신술사(2027-01-02) — 영구, 한 번 달성하면 출전 아바타를 바꿔도 남는다
   wbq_top10: (m) => m.wbq_top10 >= 1,
   wbq_8m: (m) => m.wbq_best >= 8_000_000,
   wbq_dodge3: (m) => m.wbq_dodge_max >= 3,

@@ -34,6 +34,11 @@ const PT_PRESETS: Record<string, string[]> = {
   p3bloom: ['--x:6%;--y:16%;--r:-12deg', '--x:94%;--y:74%;--r:18deg'],
   p3strike: ['--x:20%;--dx:-.5em;--dy:-.6em', '--x:42%;--dx:-.15em;--dy:-.85em', '--x:60%;--dx:.2em;--dy:-.8em', '--x:80%;--dx:.55em;--dy:-.55em'],
   p3crystal: ['--x:22%;--y:80%;--d:0s', '--x:50%;--y:50%;--d:.12s', '--x:78%;--y:20%;--d:.24s'],
+  // 소규모 업데이트 29(2027-01-02): 성좌의 주인 보석 별 3개 · 노을을 벤 검 가로 칼선(첫 점)+검은 깃털 5장 · 여왕 시해자 핏방울 3곳
+  p3jewel: ['--x:8%;--y:18%;--d:0s', '--x:55%;--y:80%;--d:-1.2s', '--x:94%;--y:12%;--d:-2.4s'],
+  p3feather: ['--x:0', '--x:4%;--d:0s;--t:6.4s;--w:1.7s;--r:10deg', '--x:28%;--d:-2.2s;--t:7.2s;--w:1.5s;--r:-8deg', '--x:50%;--d:-4.4s;--t:6.8s;--w:1.9s;--r:6deg',
+    '--x:72%;--d:-1.1s;--t:7.6s;--w:1.6s;--r:-12deg', '--x:94%;--d:-3.3s;--t:6.6s;--w:1.8s;--r:4deg'],
+  g9drop: ['--x:14%;--d:0s;--t:4.2s', '--x:50%;--d:-1.4s;--t:4.2s', '--x:84%;--d:-2.8s;--t:4.2s'],
 };
 const cssVars = (decl: string) => Object.fromEntries(decl.split(';').map((kv) => kv.split(':') as [string, string])) as React.CSSProperties;
 function PresetParticles({ preset }: { preset: string[] }) {
@@ -365,6 +370,8 @@ export function TitleTag({
     // data-t — 글자 복제 층(::before/::after content:attr)이 필요한 fx(백룡학살자 광택)용. 다른 fx엔 영향 없음.
     <span className={`fx fx-${def.style.fx}`} data-t={label}>
       {def.style.split ? <SplitLabel label={label} /> : label}
+      {/* 식지 않는 등불(2027-01-02) — 장비 그림의 검은 고양이 얼굴, 등불이 번질 때 눈이 밝아진다(title-fx.css .fx-p3lamp>.hang). */}
+      {def.style.fx === 'p3lamp' ? <i className="hang" aria-hidden /> : null}
     </span>
   ) : def.style.prefix ? (
     // 두 색 라벨(2026-09-01 지역 주인) — 앞부분(지역명)은 지역색, 뒷부분은 style.color.

@@ -929,6 +929,51 @@
     },
     "peak300_xm_hat": {
       "fx": "xgsnow"
+    },
+    "peak300_kingdom_coronation_gauntlets": {
+      "fx": "p3oath"
+    },
+    "peak300_angel_radiant_gown": {
+      "fx": "p3dawn"
+    },
+    "peak300_marsh_frog_blowgun": {
+      "fx": "p3dart"
+    },
+    "peak300_pumpkin_witch_staff": {
+      "fx": "p3lamp"
+    },
+    "peak300_angel_duskwing_sword": {
+      "fx": "p3dusk",
+      "pt": "p3feather"
+    },
+    "peak300_astrologer_starmap_coat": {
+      "fx": "p3regal",
+      "pt": "p3jewel"
+    },
+    "peak300_volcano_dragonhorn_circlet": {
+      "fx": "p3horn"
+    },
+    "peak300_necromancer_skull_staff": {
+      "fx": "p3soul"
+    },
+    "peak300_orc_grumble_tankard": {
+      "fx": "p3ale"
+    },
+    "tower_reroll30": {
+      "fx": "g9dice"
+    },
+    "exp_1000": {
+      "fx": "g9road"
+    },
+    "exp_crit_100": {
+      "fx": "g9blink"
+    },
+    "wbq_rank1_3": {
+      "fx": "g9blood",
+      "pt": "g9drop"
+    },
+    "sortie_three": {
+      "fx": "g9clone"
     }
   },
   "executor": "기존 ExecutorTag 유지(구역명=지역색+집행관 인디고)",

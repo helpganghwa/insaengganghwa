@@ -305,6 +305,9 @@ const FX_OG: Record<string, string> = {
   xmsanta: '#ff5a68', xmsnowman: '#f4f8ff', xmchristmas: '#ffd76a', xmwinter: '#cfe6ff', xmpolaris: '#d7e2ff', xmnight: '#f4f8ff',
   // 크리스마스 장비 칭호(2026-12-21)
   xgparade: '#e8434f', xggust: '#e6fff9', xgsnow: '#ff2d40',
+  // 소규모 업데이트 29 칭호 14종(2027-01-02)
+  p3oath: '#e5c07b', p3dawn: '#ffe2a8', p3dart: '#9fd86a', p3lamp: '#ffb347', p3dusk: '#ff9a70', p3regal: '#e5c07b', p3horn: '#ff5a36', p3soul: '#8fe3d0',
+  p3ale: '#f0a030', g9dice: '#f4ecdc', g9road: '#ffc870', g9blink: '#c8c8e0', g9blood: '#b07ae8', g9clone: '#a8b8e8',
   // 월드보스(2026-10-11) — 잿불 팔레트 강등색
   pyreglow: '#ff9d4d', pyrevert: '#ff9d4d', ashdrift: '#b9b0a8', allianceflow: '#ff9d4d', ashgoldvault: '#e5c07b',
   // 그림자 거미 여왕(2026-11-14) — 보라·은빛 강등색

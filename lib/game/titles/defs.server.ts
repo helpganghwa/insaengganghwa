@@ -4778,6 +4778,12 @@ export const TITLE_SECRETS: TitleSecret[] = [
   diff: "어려움"
  },
  {
+  code: "exp_1000",
+  cat: "파견",
+  cond: "파견 보상 누적 1,000회 수령",
+  diff: "어려움"
+ },
+ {
   code: "exp_all_regions",
   cat: "파견",
   cond: "여섯 지역 모두에서 파견 보상 수령",
@@ -4799,6 +4805,12 @@ export const TITLE_SECRETS: TitleSecret[] = [
   code: "exp_crit_30",
   cat: "파견",
   cond: "파견 대성공 30회",
+  diff: "어려움"
+ },
+ {
+  code: "exp_crit_100",
+  cat: "파견",
+  cond: "파견 대성공 100회",
   diff: "어려움"
  },
  {
@@ -5940,6 +5952,12 @@ export const TITLE_SECRETS: TitleSecret[] = [
   diff: "어려움"
  },
  {
+  code: "tower_reroll30",
+  cat: "무한의 탑",
+  cond: "무한의 탑 요구 장비 다시 뽑기 누적 30회",
+  diff: "중간"
+ },
+ {
   code: "wb_first",
   cat: "월드보스",
   cond: "월드보스 원정 1회 출발, 그림자 거미 여왕 1회 도전 또는 오두룡 카르나스 1회 공격",
@@ -6015,6 +6033,12 @@ export const TITLE_SECRETS: TitleSecret[] = [
   code: "wbq_rank1",
   cat: "월드보스",
   cond: "그림자 거미 여왕 최종 1위",
+  diff: "어려움"
+ },
+ {
+  code: "wbq_rank1_3",
+  cat: "월드보스",
+  cond: "그림자 거미 여왕 최종 1위 3회",
   diff: "어려움"
  },
  {
@@ -6580,6 +6604,12 @@ export const TITLE_SECRETS: TitleSecret[] = [
   diff: "중간"
  },
  {
+  code: "sortie_three",
+  cat: "월드보스",
+  cond: "원정대 보스·그림자 거미 여왕·오두룡 카르나스 출전 아바타를 모두 다르게 지정",
+  diff: "중간"
+ },
+ {
   code: "frog_lord",
   cat: "아이템 발동",
   cond: "개구리 탈 망토를 +200 이상으로 장착",
@@ -6721,6 +6751,114 @@ export const TITLE_SECRETS: TitleSecret[] = [
   req: {
    items: [
     "christmas_s1_acc"
+   ],
+   min: 300
+  }
+ },
+ {
+  code: "peak300_kingdom_coronation_gauntlets",
+  cat: "아이템 발동",
+  cond: "맹세를 쥔 손을 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "kingdom_coronation_gauntlets"
+   ],
+   min: 300
+  }
+ },
+ {
+  code: "peak300_angel_radiant_gown",
+  cat: "아이템 발동",
+  cond: "아침빛 예복을 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "angel_radiant_gown"
+   ],
+   min: 300
+  }
+ },
+ {
+  code: "peak300_marsh_frog_blowgun",
+  cat: "아이템 발동",
+  cond: "퉤! 하는 대롱을 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "marsh_frog_blowgun"
+   ],
+   min: 300
+  }
+ },
+ {
+  code: "peak300_pumpkin_witch_staff",
+  cat: "아이템 발동",
+  cond: "마녀의 등불을 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "pumpkin_witch_staff"
+   ],
+   min: 300
+  }
+ },
+ {
+  code: "peak300_angel_duskwing_sword",
+  cat: "아이템 발동",
+  cond: "노을이 앉는 검을 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "angel_duskwing_sword"
+   ],
+   min: 300
+  }
+ },
+ {
+  code: "peak300_astrologer_starmap_coat",
+  cat: "아이템 발동",
+  cond: "성좌의 망토를 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "astrologer_starmap_coat"
+   ],
+   min: 300
+  }
+ },
+ {
+  code: "peak300_volcano_dragonhorn_circlet",
+  cat: "아이템 발동",
+  cond: "화룡의 뿔관을 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "volcano_dragonhorn_circlet"
+   ],
+   min: 300
+  }
+ },
+ {
+  code: "peak300_necromancer_skull_staff",
+  cat: "아이템 발동",
+  cond: "초혼의 해골장을 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "necromancer_skull_staff"
+   ],
+   min: 300
+  }
+ },
+ {
+  code: "peak300_orc_grumble_tankard",
+  cat: "아이템 발동",
+  cond: "한 잔의 보람을 +300 이상으로 장착",
+  diff: "어려움",
+  req: {
+   items: [
+    "orc_grumble_tankard"
    ],
    min: 300
   }

@@ -4293,6 +4293,15 @@
     "diff": "어려움"
   },
   {
+    "code": "exp_1000",
+    "cat": "파견",
+    "kind": "영구",
+    "label": "천리 원정대",
+    "cond": "파견 보상 누적 1,000회 수령",
+    "hidden": false,
+    "diff": "어려움"
+  },
+  {
     "code": "exp_all_regions",
     "cat": "파견",
     "kind": "영구",
@@ -4325,6 +4334,15 @@
     "kind": "영구",
     "label": "노련한 지휘관",
     "cond": "파견 대성공 30회",
+    "hidden": false,
+    "diff": "어려움"
+  },
+  {
+    "code": "exp_crit_100",
+    "cat": "파견",
+    "kind": "영구",
+    "label": "신출귀몰",
+    "cond": "파견 대성공 100회",
     "hidden": false,
     "diff": "어려움"
   },
@@ -5418,6 +5436,15 @@
     "diff": "어려움"
   },
   {
+    "code": "tower_reroll30",
+    "cat": "무한의 탑",
+    "kind": "영구",
+    "label": "주사위 장인",
+    "cond": "무한의 탑 요구 장비 다시 뽑기 누적 30회",
+    "hidden": false,
+    "diff": "중간"
+  },
+  {
     "code": "wb_first",
     "cat": "월드보스",
     "kind": "영구",
@@ -5531,6 +5558,15 @@
     "kind": "영구",
     "label": "흑요석 왕관",
     "cond": "그림자 거미 여왕 최종 1위",
+    "hidden": false,
+    "diff": "어려움"
+  },
+  {
+    "code": "wbq_rank1_3",
+    "cat": "월드보스",
+    "kind": "영구",
+    "label": "여왕 시해자",
+    "cond": "그림자 거미 여왕 최종 1위 3회",
     "hidden": false,
     "diff": "어려움"
   },
@@ -6084,6 +6120,15 @@
     "diff": "중간"
   },
   {
+    "code": "sortie_three",
+    "cat": "월드보스",
+    "kind": "영구",
+    "label": "분신술사",
+    "cond": "원정대 보스·그림자 거미 여왕·오두룡 카르나스 출전 아바타를 모두 다르게 지정",
+    "hidden": false,
+    "diff": "중간"
+  },
+  {
     "code": "frog_lord",
     "cat": "아이템 발동",
     "kind": "영구",
@@ -6179,6 +6224,87 @@
     "kind": "영구",
     "label": "산타 할아버지",
     "cond": "산타 모자를 +300 이상으로 장착",
+    "hidden": false,
+    "diff": "어려움"
+  },
+  {
+    "code": "peak300_kingdom_coronation_gauntlets",
+    "cat": "아이템 발동",
+    "kind": "영구",
+    "label": "지켜낸 맹세",
+    "cond": "맹세를 쥔 손을 +300 이상으로 장착",
+    "hidden": false,
+    "diff": "어려움"
+  },
+  {
+    "code": "peak300_angel_radiant_gown",
+    "cat": "아이템 발동",
+    "kind": "영구",
+    "label": "새벽을 입은 자",
+    "cond": "아침빛 예복을 +300 이상으로 장착",
+    "hidden": false,
+    "diff": "어려움"
+  },
+  {
+    "code": "peak300_marsh_frog_blowgun",
+    "cat": "아이템 발동",
+    "kind": "영구",
+    "label": "늪의 명사수",
+    "cond": "퉤! 하는 대롱을 +300 이상으로 장착",
+    "hidden": false,
+    "diff": "어려움"
+  },
+  {
+    "code": "peak300_pumpkin_witch_staff",
+    "cat": "아이템 발동",
+    "kind": "영구",
+    "label": "식지 않는 등불",
+    "cond": "마녀의 등불을 +300 이상으로 장착",
+    "hidden": false,
+    "diff": "어려움"
+  },
+  {
+    "code": "peak300_angel_duskwing_sword",
+    "cat": "아이템 발동",
+    "kind": "영구",
+    "label": "노을을 벤 검",
+    "cond": "노을이 앉는 검을 +300 이상으로 장착",
+    "hidden": false,
+    "diff": "어려움"
+  },
+  {
+    "code": "peak300_astrologer_starmap_coat",
+    "cat": "아이템 발동",
+    "kind": "영구",
+    "label": "성좌의 주인",
+    "cond": "성좌의 망토를 +300 이상으로 장착",
+    "hidden": false,
+    "diff": "어려움"
+  },
+  {
+    "code": "peak300_volcano_dragonhorn_circlet",
+    "cat": "아이템 발동",
+    "kind": "영구",
+    "label": "화룡 강림",
+    "cond": "화룡의 뿔관을 +300 이상으로 장착",
+    "hidden": false,
+    "diff": "어려움"
+  },
+  {
+    "code": "peak300_necromancer_skull_staff",
+    "cat": "아이템 발동",
+    "kind": "영구",
+    "label": "혼을 부르는 자",
+    "cond": "초혼의 해골장을 +300 이상으로 장착",
+    "hidden": false,
+    "diff": "어려움"
+  },
+  {
+    "code": "peak300_orc_grumble_tankard",
+    "cat": "아이템 발동",
+    "kind": "영구",
+    "label": "마지막 한 잔",
+    "cond": "한 잔의 보람을 +300 이상으로 장착",
     "hidden": false,
     "diff": "어려움"
   }

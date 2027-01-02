@@ -5066,6 +5066,17 @@ export const TITLE_DEFS: TitleDef[] = [
   }
  },
  {
+  code: "exp_1000",
+  kind: "permanent",
+  label: "천리 원정대",
+  hidden: false,
+  cat: "파견",
+  style: {
+   fx: "g9road",
+   glow: true
+  }
+ },
+ {
   code: "exp_all_regions",
   kind: "permanent",
   label: "여섯 갈래 길",
@@ -5103,6 +5114,17 @@ export const TITLE_DEFS: TitleDef[] = [
   cat: "파견",
   style: {
    fx: "trailflow"
+  }
+ },
+ {
+  code: "exp_crit_100",
+  kind: "permanent",
+  label: "신출귀몰",
+  hidden: false,
+  cat: "파견",
+  style: {
+   fx: "g9blink",
+   glow: true
   }
  },
  {
@@ -6441,6 +6463,16 @@ export const TITLE_DEFS: TitleDef[] = [
   }
  },
  {
+  code: "tower_reroll30",
+  kind: "permanent",
+  label: "주사위 장인",
+  hidden: false,
+  cat: "무한의 탑",
+  style: {
+   fx: "g9dice"
+  }
+ },
+ {
   code: "wb_first",
   kind: "permanent",
   label: "첫 토벌",
@@ -6572,6 +6604,18 @@ export const TITLE_DEFS: TitleDef[] = [
   style: {
    fx: "qcrown",
    pt: "qtwinkle",
+   glow: true
+  }
+ },
+ {
+  code: "wbq_rank1_3",
+  kind: "permanent",
+  label: "여왕 시해자",
+  hidden: false,
+  cat: "월드보스",
+  style: {
+   fx: "g9blood",
+   pt: "g9drop",
    glow: true
   }
  },
@@ -7242,6 +7286,16 @@ export const TITLE_DEFS: TitleDef[] = [
   }
  },
  {
+  code: "sortie_three",
+  kind: "permanent",
+  label: "분신술사",
+  hidden: false,
+  cat: "월드보스",
+  style: {
+   fx: "g9clone"
+  }
+ },
+ {
   code: "frog_lord",
   kind: "permanent",
   label: "개구리 군주",
@@ -7355,6 +7409,107 @@ export const TITLE_DEFS: TitleDef[] = [
   cat: "아이템 발동",
   style: {
    fx: "xgsnow",
+   glow: true
+  }
+ },
+ {
+  code: "peak300_kingdom_coronation_gauntlets",
+  kind: "permanent",
+  label: "지켜낸 맹세",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "p3oath",
+   glow: true
+  }
+ },
+ {
+  code: "peak300_angel_radiant_gown",
+  kind: "permanent",
+  label: "새벽을 입은 자",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "p3dawn",
+   glow: true
+  }
+ },
+ {
+  code: "peak300_marsh_frog_blowgun",
+  kind: "permanent",
+  label: "늪의 명사수",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "p3dart",
+   glow: true
+  }
+ },
+ {
+  code: "peak300_pumpkin_witch_staff",
+  kind: "permanent",
+  label: "식지 않는 등불",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "p3lamp",
+   glow: true
+  }
+ },
+ {
+  code: "peak300_angel_duskwing_sword",
+  kind: "permanent",
+  label: "노을을 벤 검",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "p3dusk",
+   pt: "p3feather",
+   glow: true
+  }
+ },
+ {
+  code: "peak300_astrologer_starmap_coat",
+  kind: "permanent",
+  label: "성좌의 주인",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "p3regal",
+   pt: "p3jewel",
+   glow: true
+  }
+ },
+ {
+  code: "peak300_volcano_dragonhorn_circlet",
+  kind: "permanent",
+  label: "화룡 강림",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "p3horn",
+   glow: true
+  }
+ },
+ {
+  code: "peak300_necromancer_skull_staff",
+  kind: "permanent",
+  label: "혼을 부르는 자",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "p3soul",
+   glow: true
+  }
+ },
+ {
+  code: "peak300_orc_grumble_tankard",
+  kind: "permanent",
+  label: "마지막 한 잔",
+  hidden: false,
+  cat: "아이템 발동",
+  style: {
+   fx: "p3ale",
    glow: true
   }
  }
